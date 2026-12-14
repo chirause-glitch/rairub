@@ -5,7 +5,7 @@
 1. **ที่วางหน้าเว็บ** (GitHub Pages, Netlify หรือ Firebase Hosting) ต้องเป็น https
 2. **Google OAuth Client ID** เพื่อให้ล็อกอิน Google และเขียน Google Sheet ได้
 
-ในตัวอย่างนี้สมมติว่าเว็บอยู่ที่ `https://ชื่อผู้ใช้.github.io/rairub/`  ให้เปลี่ยนเป็น URL จริงของคุณ
+เว็บของเราอยู่ที่ `https://chirause-glitch.github.io/rairub/`
 
 ---
 
@@ -32,8 +32,8 @@
 
 1. ไปที่ **Clients → Create client**
 2. Application type: **Web application**
-3. **Authorized JavaScript origins**: `https://ชื่อผู้ใช้.github.io`  (ไม่มี / ต่อท้าย ไม่มี path)
-4. **Authorized redirect URIs**: `https://ชื่อผู้ใช้.github.io/rairub/`  (URL หน้าแอปเป๊ะๆ มี / ต่อท้าย)
+3. **Authorized JavaScript origins**: `https://chirause-glitch.github.io`  (ไม่มี / ต่อท้าย ไม่มี path)
+4. **Authorized redirect URIs**: `https://chirause-glitch.github.io/rairub/`  (URL หน้าแอปเป๊ะๆ มี / ต่อท้าย)
 5. กด **Create** แล้วคัดลอก **Client ID** (ลงท้ายด้วย `.apps.googleusercontent.com`)
    - Client secret ไม่ต้องใช้ แอปนี้ไม่มีเซิร์ฟเวอร์
 
