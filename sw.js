@@ -1,5 +1,5 @@
 // เก็บไฟล์แอปไว้ในเครื่อง ให้เปิดได้แม้ไม่มีเน็ต
-const CACHE = 'rairub-v2';
+const CACHE = 'rairub-v3';
 const FILES = ['./','index.html','app.css','app.js','config.js','manifest.webmanifest',
   'icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/apple-touch-icon.png','icons/favicon.png'];
 self.addEventListener('install', e => {

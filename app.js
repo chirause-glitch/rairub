@@ -23,7 +23,13 @@ const TABS = {
     toRow: o => [o.id,o.name,o.type||'',o.opening||0,o.order||0,o.hidden?1:0],
     fromRow: r => ({id:s(r[0]),name:s(r[1]),type:s(r[2]),opening:num(r[3]),order:num(r[4]),hidden:num(r[5])===1}) }
 };
-const REC_HEAD = ['id','รายการ','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','รอบ','ทุกกี่','เริ่ม','สิ้นสุด','จำนวนงวด','โหมด','ครั้งถัดไป','ปิดใช้'];
+const REC_HEAD = ['id','รายการ','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','รอบ','ทุกกี่','เริ่ม','สิ้นสุด','จำนวนงวด','โหมด','ครั้งถัดไป','ปิดใช้','กระเป๋าปลายทาง','โน้ต'];
+const ST_OK = 'บันทึกแล้ว', ST_WAIT = 'รอยืนยัน';
+const M_ASK = 'ถามก่อน', M_AUTO = 'บันทึกให้เลย';
+const UNITS = ['วัน','สัปดาห์','เดือน','ปี','ครั้งเดียว'];
+TABS.rec = { title: 'รายการประจำ', last: 'P', head: REC_HEAD,
+  toRow: o => [o.id,o.name,o.type,o.amount,o.cat||'',o.wallet||'',o.unit,o.every||1,o.start,o.end||'',o.count||'',o.mode||M_ASK,o.next||'',o.off?1:0,o.toWallet||'',o.note||''],
+  fromRow: r => ({id:s(r[0]),name:s(r[1]),type:s(r[2])||T_EXP,amount:num(r[3]),cat:s(r[4]),wallet:s(r[5]),unit:UNITS.includes(s(r[6]))?s(r[6]):'เดือน',every:Math.max(1,Math.floor(num(r[7]))||1),start:toDate(r[8])||today(),end:s(r[9])?toDate(r[9]):'',count:Math.floor(num(r[10]))||0,mode:s(r[11])===M_AUTO?M_AUTO:M_ASK,next:s(r[12])?toDate(r[12]):'',off:num(r[13])===1,toWallet:s(r[14]),note:s(r[15])}) };
 
 const SEED_CATS = [
   [T_EXP,'อาหาร'],[T_EXP,'เครื่องดื่ม'],[T_EXP,'เดินทาง'],[T_EXP,'ของใช้'],[T_EXP,'ช้อปปิ้ง'],[T_EXP,'บิล/ค่าน้ำไฟ'],
@@ -66,10 +72,11 @@ function parseAmount(str){
 const idb = {
   db: null,
   open(){ return new Promise((res,rej) => {
-    const r = indexedDB.open('rairub', 1);
-    r.onupgradeneeded = () => { const d = r.result;
-      d.createObjectStore('kv'); d.createObjectStore('tx',{keyPath:'id'}); d.createObjectStore('cats',{keyPath:'id'});
-      d.createObjectStore('wallets',{keyPath:'id'}); d.createObjectStore('queue',{keyPath:'seq',autoIncrement:true}); };
+    const r = indexedDB.open('rairub', 2);
+    r.onupgradeneeded = () => { const d = r.result; const has = n => d.objectStoreNames.contains(n);
+      if (!has('kv')) d.createObjectStore('kv');
+      ['tx','cats','wallets','rec'].forEach(n => { if (!has(n)) d.createObjectStore(n,{keyPath:'id'}); });
+      if (!has('queue')) d.createObjectStore('queue',{keyPath:'seq',autoIncrement:true}); };
     r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error);
   }); },
   run(store, mode, fn){ return new Promise((res,rej) => {
@@ -82,11 +89,11 @@ const idb = {
   put(st,v,k){ return this.run(st,'readwrite',x=>k===undefined?x.put(v):x.put(v,k)); },
   del(st,k){ return this.run(st,'readwrite',x=>x.delete(k)); },
   replace(st, items){ return this.run(st,'readwrite',x=>{ x.clear(); items.forEach(i=>x.put(i)); }); },
-  clearAll(){ return Promise.all(['kv','tx','cats','wallets','queue'].map(st=>this.run(st,'readwrite',x=>x.clear()))); }
+  clearAll(){ return Promise.all(['kv','tx','cats','wallets','rec','queue'].map(st=>this.run(st,'readwrite',x=>x.clear()))); }
 };
 // สำรอง: ถ้าเบราว์เซอร์เปิด IndexedDB ไม่ได้ (เช่นโหมดส่วนตัว) เก็บไว้ในหน่วยความจำแทน ปิดแอปแล้วหาย
 function memoryStore(){
-  const m = { kv:new Map(), tx:new Map(), cats:new Map(), wallets:new Map(), queue:new Map() }; let seq = 0;
+  const m = { kv:new Map(), tx:new Map(), cats:new Map(), wallets:new Map(), rec:new Map(), queue:new Map() }; let seq = 0;
   const key = (st,v,k) => k !== undefined ? k : st === 'queue' ? (v.seq || (v.seq = ++seq)) : v.id;
   return { memory: true,
     async all(st){ return [...m[st].values()].map(v => structuredClone(v)); },
@@ -99,13 +106,13 @@ function memoryStore(){
 const kv = { get: k => idb.get('kv',k), set: (k,v) => idb.put('kv',v,k) };
 
 /* ---------- สถานะในหน่วยความจำ ---------- */
-const S = { mode:null, email:'', sheetId:'', tx:new Map(), cats:new Map(), wallets:new Map(), queue:[],
+const S = { mode:null, email:'', sheetId:'', tx:new Map(), cats:new Map(), wallets:new Map(), rec:new Map(), queue:[],
   type:T_EXP, cat:'', wallet:'', toWallet:'', editing:null, view:'entry', month:today().slice(0,7),
   syncing:false, syncErr:'', needLogin:false, lastSync:0 };
 
 async function loadLocal(){
-  const [tx,cats,wallets,queue] = await Promise.all(['tx','cats','wallets','queue'].map(st=>idb.all(st)));
-  S.tx = new Map(tx.map(o=>[o.id,o])); S.cats = new Map(cats.map(o=>[o.id,o]));
+  const [tx,cats,wallets,rec,queue] = await Promise.all(['tx','cats','wallets','rec','queue'].map(st=>idb.all(st)));
+  S.tx = new Map(tx.map(o=>[o.id,o])); S.cats = new Map(cats.map(o=>[o.id,o])); S.rec = new Map(rec.map(o=>[o.id,o]));
   S.wallets = new Map(wallets.map(o=>[o.id,o])); S.queue = queue;
   S.mode = await kv.get('mode') || null; S.email = await kv.get('email') || ''; S.sheetId = await kv.get('sheetId') || '';
   S.lastSync = await kv.get('lastSync') || 0;
@@ -186,21 +193,37 @@ async function createSheet(){
   const id = sh.spreadsheetId;
   await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { rairub: 'main' } }) });
   const cats = seedCats(), wallets = seedWallets();
-  const X = "'รายการ'!";
-  const sum = (col, crit) => `SUMIFS(${X}D:D,${X}${col}:${col},B2:B,${X}C:C,"${crit}",${X}M:M,0)`;
-  const balance = `={"ยอดปัจจุบัน";ARRAYFORMULA(IF(B2:B="","",D2:D+${sum('F',T_INC)}-${sum('F',T_EXP)}-${sum('F',T_TRF)}+${sum('G',T_TRF)}+${sum('F',T_ADJ)}))}`;
-  const monthly = `=QUERY({ARRAYFORMULA(LEFT(${X}B2:B,7)),${X}C2:C,${X}D2:D,${X}M2:M},"select Col1, sum(Col3) where Col1 <> '' and Col4 = 0 and (Col2 = '${T_INC}' or Col2 = '${T_EXP}') group by Col1 pivot Col2 order by Col1 desc label Col1 'เดือน'",0)`;
-  const bycat = `=QUERY({ARRAYFORMULA(LEFT(${X}B2:B,7)),${X}E2:E,${X}D2:D,${X}M2:M,${X}C2:C},"select Col1, Col2, sum(Col3) where Col1 <> '' and Col4 = 0 and Col5 = '${T_EXP}' group by Col1, Col2 order by Col1 desc, sum(Col3) desc label Col1 'เดือน', Col2 'หมวดรายจ่าย', sum(Col3) 'รวม'",0)`;
+  const F = formulas();
   await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: [
     { range: "'รายการ'!A1", values: [TABS.tx.head] },
     { range: "'หมวด'!A1", values: [TABS.cats.head, ...cats.map(TABS.cats.toRow)] },
     { range: "'กระเป๋า'!A1", values: [TABS.wallets.head, ...wallets.map(TABS.wallets.toRow)] },
+    ...F
+  ] }) });
+  await kv.set('schema', 2);
+  return id;
+}
+// สูตรในชีต (ไม่นับรายการที่ลบแล้วหรือยังรอยืนยัน)
+function formulas(){
+  const X = "'รายการ'!";
+  const sum = (col, crit) => `SUMIFS(${X}D:D,${X}${col}:${col},B2:B,${X}C:C,"${crit}",${X}M:M,0,${X}I:I,"<>${ST_WAIT}")`;
+  const balance = `={"ยอดปัจจุบัน";ARRAYFORMULA(IF(B2:B="","",D2:D+${sum('F',T_INC)}-${sum('F',T_EXP)}-${sum('F',T_TRF)}+${sum('G',T_TRF)}+${sum('F',T_ADJ)}))}`;
+  const okRow = `Col4 = 0 and (Col5 is null or Col5 <> '${ST_WAIT}')`;
+  const monthly = `=QUERY({ARRAYFORMULA(LEFT(${X}B2:B,7)),${X}C2:C,${X}D2:D,${X}M2:M,${X}I2:I},"select Col1, sum(Col3) where Col1 <> '' and ${okRow} and (Col2 = '${T_INC}' or Col2 = '${T_EXP}') group by Col1 pivot Col2 order by Col1 desc label Col1 'เดือน'",0)`;
+  const bycat = `=QUERY({ARRAYFORMULA(LEFT(${X}B2:B,7)),${X}E2:E,${X}D2:D,${X}M2:M,${X}I2:I,${X}C2:C},"select Col1, Col2, sum(Col3) where Col1 <> '' and ${okRow} and Col6 = '${T_EXP}' group by Col1, Col2 order by Col1 desc, sum(Col3) desc label Col1 'เดือน', Col2 'หมวดรายจ่าย', sum(Col3) 'รวม'",0)`;
+  return [
     { range: "'กระเป๋า'!G1", values: [[balance]] },
-    { range: "'รายการประจำ'!A1", values: [REC_HEAD, ['','(เฟส 2: ตั้งรายการล่วงหน้าและรายการประจำจากแอป)']] },
+    { range: "'รายการประจำ'!A1", values: [REC_HEAD] },
     { range: "'สรุป'!A1", values: [[monthly]] },
     { range: "'สรุป'!F1", values: [[bycat]] }
-  ] }) });
-  return id;
+  ];
+}
+// อัปเดตชีตที่สร้างด้วยเวอร์ชันก่อน
+async function migrate(id){
+  if ((await kv.get('schema') || 1) >= 2) return;
+  await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'USER_ENTERED', data: [
+    ...formulas(), { range: "'รายการประจำ'!A2:B2", values: [['','']] } ] }) });
+  await kv.set('schema', 2);
 }
 function seedCats(){ let i = 0; return SEED_CATS.map(([type,name]) => ({ id: uid(), name, type, color: COLORS[(i) % COLORS.length], order: ++i, hidden: false })); }
 function seedWallets(){ return SEED_WALLETS.map(([name,type],i) => ({ id: uid(), name, type, opening: 0, order: i+1, hidden: false })); }
@@ -216,8 +239,10 @@ async function sync(){
   try {
     await ensureEmail();
     const id = await ensureSheet();
+    await migrate(id);
     await push(id);
     await pull(id);
+    await runRecurring();
     S.lastSync = Date.now(); await kv.set('lastSync', S.lastSync);
     S.needLogin = false;
   } catch (e) {
@@ -257,6 +282,7 @@ async function pull(id){
     const items = [];
     rows.forEach((r, j) => {
       if (!r.some(c => s(c).trim() !== '')) return;
+      if (kind === 'rec' && !s(r[0]) && s(r[1]).startsWith('(เฟส 2')) return;
       const o = T.fromRow(r);
       if (!o.id) { o.id = uid(); fixes.push({ range: "'"+T.title+"'!A"+(j+2), values: [[o.id]] }); }
       if (kind !== 'tx' && !o.name) return;
@@ -273,7 +299,8 @@ async function pull(id){
 }
 
 /* ---------- ข้อมูลที่ใช้แสดงผล ---------- */
-const liveTx = () => [...S.tx.values()].filter(t => !t.deleted);
+const liveTx = () => [...S.tx.values()].filter(t => !t.deleted && t.status !== ST_WAIT);
+const waitingTx = () => [...S.tx.values()].filter(t => !t.deleted && t.status === ST_WAIT).sort((a,b) => a.date.localeCompare(b.date));
 const catList = type => [...S.cats.values()].filter(c => c.type === type && !c.hidden).sort((a,b) => a.order - b.order);
 const walletList = () => [...S.wallets.values()].filter(w => !w.hidden).sort((a,b) => a.order - b.order);
 const catColor = (name, type) => { const c = [...S.cats.values()].find(c => c.name === name && c.type === type); return (c && c.color) || '#5a6390'; };
@@ -317,7 +344,8 @@ function renderEntry(){
     $('toWalletChips').innerHTML = ws.filter(w => w.name !== S.wallet).map(w => `<button type="button" data-tw="${esc(w.name)}" class="${w.name===S.toWallet?'on':''}">${esc(w.name)}</button>`).join('');
   }
   const editing = !!S.editing;
-  $('editNote').hidden = !editing; $('btnCancelEdit').hidden = !editing; $('btnDelete').hidden = !editing;
+  $('editNote').hidden = !editing;
+  $('editNote').textContent = editing && (S.tx.get(S.editing)||{}).status === ST_WAIT ? 'ตรวจยอดแล้วกดบันทึก เพื่อยืนยันรายการประจำ' : 'กำลังแก้ไขรายการ'; $('btnCancelEdit').hidden = !editing; $('btnDelete').hidden = !editing;
   $('btnSave').textContent = editing ? 'บันทึกการแก้ไข' : 'บันทึก';
   const td = today(), mo = td.slice(0,7); let dExp = 0, mExp = 0, mInc = 0;
   liveTx().forEach(t => { if (t.type === T_EXP) { if (t.date === td) dExp += t.amount; if (t.date.startsWith(mo)) mExp += t.amount; } if (t.type === T_INC && t.date.startsWith(mo)) mInc += t.amount; });
@@ -351,9 +379,9 @@ async function saveEntry(){
   if (!S.wallet) { toast('ยังไม่มีกระเป๋า เพิ่มที่แท็บกระเป๋า'); return; }
   if (S.type === T_TRF && (!S.toWallet || S.toWallet === S.wallet)) { toast('เลือกกระเป๋าปลายทาง'); return; }
   const base = S.editing ? { ...S.tx.get(S.editing) } : { id: uid(), createdAt: nowStamp(), status: 'บันทึกแล้ว', recId: '', deleted: false };
-  Object.assign(base, { date: $('date').value || today(), type: S.type, amount, cat: S.type === T_TRF ? '' : S.cat,
+  Object.assign(base, { status: ST_OK, date: $('date').value || today(), type: S.type, amount, cat: S.type === T_TRF ? '' : S.cat,
     wallet: S.wallet, toWallet: S.type === T_TRF ? S.toWallet : '', note: $('note').value.trim(), updatedAt: nowStamp() });
-  const was = !!S.editing;
+  const was = !!S.editing && S.tx.get(S.editing).status !== ST_WAIT;
   await saveObj('tx', base);
   resetForm(); renderAll();
   toast(was ? 'แก้ไขแล้ว' : 'บันทึกแล้ว ' + baht(amount));
@@ -433,6 +461,126 @@ function addCatDialog(){
   });
 }
 
+/* ---------- รายการประจำ / ล่วงหน้า ---------- */
+const parseYmd = d => { const [y,m,dd] = d.split('-').map(Number); return new Date(y, m-1, dd); };
+const daysIn = (y, m) => new Date(y, m+1, 0).getDate();
+// วันที่ของงวดที่ k (เริ่มที่ 0)
+function occ(rc, k){
+  if (!rc.start) return null;
+  if (rc.unit === 'ครั้งเดียว') return k === 0 ? rc.start : null;
+  const st = parseYmd(rc.start), n = rc.every || 1;
+  if (rc.unit === 'วัน' || rc.unit === 'สัปดาห์') {
+    const d = new Date(st); d.setDate(d.getDate() + k * n * (rc.unit === 'วัน' ? 1 : 7)); return ymd(d);
+  }
+  const months = k * n * (rc.unit === 'ปี' ? 12 : 1);
+  const y = st.getFullYear() + Math.floor((st.getMonth() + months) / 12), m = (st.getMonth() + months) % 12;
+  return ymd(new Date(y, m, Math.min(st.getDate(), daysIn(y, m))));
+}
+const inRange = (rc, k, d) => d && (!rc.end || d <= rc.end) && (!rc.count || k < rc.count);
+const occId = (rc, d) => rc.id + '-' + d.replace(/-/g,'');
+function nextOcc(rc, after){
+  for (let k = 0; k < 5000; k++) { const d = occ(rc, k); if (!inRange(rc, k, d)) return ''; if (d > after) return d; }
+  return '';
+}
+function upcoming(days = 30){
+  const td = today(), lim = ymd(new Date(Date.now() + days * 86400000)); const out = [];
+  [...S.rec.values()].filter(rc => !rc.off).forEach(rc => {
+    for (let k = 0; k < 5000; k++) { const d = occ(rc, k); if (!inRange(rc, k, d) || d > lim) break;
+      if (d > td && !S.tx.has(occId(rc, d))) out.push({ rc, d }); }
+  });
+  return out.sort((a,b) => a.d.localeCompare(b.d));
+}
+// โหมด Google: เรียกหลังดึงข้อมูลจากชีตเสร็จเท่านั้น เพื่อไม่เขียนทับงวดที่เครื่องอื่นยืนยันไปแล้ว
+let recRunning = false;
+// สร้างรายการที่ถึงกำหนดแล้ว (id คงที่ต่องวด เครื่องไหนสร้างก่อนก็ไม่ซ้ำ)
+async function runRecurring(){
+  if (recRunning) return; recRunning = true;
+  try {
+    const td = today(); let made = 0;
+    for (const rc of [...S.rec.values()]) {
+      if (rc.off) continue;
+      let n = 0;
+      for (let k = 0; k < 5000 && n < 100; k++) {
+        const d = occ(rc, k); if (!inRange(rc, k, d) || d > td) break;
+        const id = occId(rc, d); if (S.tx.has(id)) continue;
+        await saveObj('tx', { id, date: d, type: rc.type, amount: rc.amount, cat: rc.type === T_TRF ? '' : rc.cat, wallet: rc.wallet,
+          toWallet: rc.type === T_TRF ? rc.toWallet : '', note: rc.note || rc.name, status: rc.mode === M_AUTO ? ST_OK : ST_WAIT,
+          recId: rc.id, createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false });
+        n++; made++;
+      }
+      const nx = nextOcc(rc, td);
+      if (nx !== rc.next) await saveObj('rec', { ...rc, next: nx });
+    }
+    if (made) renderAll();
+  } finally { recRunning = false; }
+}
+async function confirmTx(id){ const t = S.tx.get(id); if (!t) return; await saveObj('tx', { ...t, status: ST_OK, updatedAt: nowStamp() }); renderAll(); toast('ยืนยันแล้ว ' + baht(t.amount)); }
+async function skipTx(id){ const t = S.tx.get(id); if (!t) return; await saveObj('tx', { ...t, deleted: true, updatedAt: nowStamp() }); renderAll(); toast('ข้ามงวดนี้แล้ว'); }
+function recDesc(rc){
+  const every = rc.unit === 'ครั้งเดียว' ? 'ครั้งเดียว ' + dayLabel(rc.start) : 'ทุก' + (rc.every > 1 ? ' ' + rc.every + ' ' : '') + rc.unit + (rc.unit === 'เดือน' ? ' วันที่ ' + (+rc.start.slice(8)) : '');
+  const end = rc.end ? ' · ถึง ' + dayLabel(rc.end) : rc.count ? ' · ' + rc.count + ' งวด' : '';
+  return every + end + ' · ' + (rc.mode === M_AUTO ? 'บันทึกให้เลย' : 'ถามก่อน');
+}
+function renderRec(){
+  const w = waitingTx();
+  $('waitList').innerHTML = w.length ? w.map(t => `<div class="wait"><span class="mid"><b>${esc(t.note || t.cat)}</b><small>${esc(dayLabel(t.date))} · ${esc(t.type === T_TRF ? t.wallet + ' → ' + t.toWallet : t.cat + ' · ' + t.wallet)}</small></span><span class="amt ${t.type === T_INC ? 'inc' : t.type === T_EXP ? 'exp' : ''}">${esc(baht(t.amount))}</span><span class="wbtn"><button type="button" class="btn primary" data-ok="${esc(t.id)}">ยืนยัน</button><button type="button" class="btn" data-tx="${esc(t.id)}">แก้</button><button type="button" class="btn" data-skip="${esc(t.id)}">ข้าม</button></span></div>`).join('') : '<div class="empty">ไม่มีรายการรอยืนยัน</div>';
+  $('waitHead').hidden = !w.length; $('waitList').hidden = !w.length;
+  const up = upcoming(30);
+  $('upList').innerHTML = up.length ? up.map(({rc,d}) => `<div class="item"><i style="background:${esc(rc.type === T_TRF ? '#0b1433' : catColor(rc.cat, rc.type))}">${esc(rc.type === T_TRF ? '⇄' : initial(rc.cat))}</i><span class="mid"><b>${esc(rc.name)}</b><small>${esc(dayLabel(d))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></div>`).join('') : '<div class="empty">ไม่มีรายการใน 30 วันข้างหน้า</div>';
+  const all = [...S.rec.values()].sort((a,b) => (a.off - b.off) || a.name.localeCompare(b.name, 'th'));
+  $('recList').innerHTML = all.length ? all.map(rc => `<button type="button" class="item${rc.off ? ' off' : ''}" data-rec="${esc(rc.id)}"><i style="background:${esc(rc.type === T_TRF ? '#0b1433' : catColor(rc.cat, rc.type))}">${esc(rc.type === T_TRF ? '⇄' : initial(rc.cat))}</i><span class="mid"><b>${esc(rc.name)}${rc.off ? ' <span class="pend">ปิดใช้</span>' : ''}</b><small>${esc(recDesc(rc))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></button>`).join('') : '<div class="empty">ยังไม่มีรายการประจำ เช่น เงินเดือน ค่าห้อง ค่าเน็ต</div>';
+}
+function recDialog(id){
+  const rc = id ? S.rec.get(id) : { name:'', type:T_EXP, amount:'', cat:'', wallet:(walletList()[0]||{}).name||'', toWallet:'', unit:'เดือน', every:1, start:today(), end:'', count:0, mode:M_ASK, note:'' };
+  const opt = (arr, v) => arr.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  const wn = walletList().map(w => w.name);
+  const endMode = rc.end ? 'date' : rc.count ? 'count' : 'none';
+  dialog(`<h3>${id ? 'แก้รายการประจำ' : 'เพิ่มรายการประจำ / ล่วงหน้า'}</h3>
+    <label><span>ชื่อรายการ</span><input name="name" required maxlength="40" value="${esc(rc.name)}" placeholder="เช่น เงินเดือน ค่าห้อง ค่าเน็ต"></label>
+    <div class="g2"><label><span>ประเภท</span><select name="type">${opt([T_EXP,T_INC,T_TRF], rc.type)}</select></label>
+    <label><span>จำนวนเงิน</span><input name="amount" inputmode="decimal" required value="${esc(rc.amount)}"></label></div>
+    <label data-f="cat"><span>หมวด</span><select name="cat"></select></label>
+    <div class="g2"><label><span data-f="wl">กระเป๋า</span><select name="wallet">${opt(wn, rc.wallet)}</select></label>
+    <label data-f="to"><span>ไปที่</span><select name="toWallet">${opt(wn, rc.toWallet)}</select></label></div>
+    <div class="g2"><label><span>ทำซ้ำ</span><select name="unit">${UNITS.map(u => `<option value="${u}"${u === rc.unit ? ' selected' : ''}>${u === 'ครั้งเดียว' ? 'ครั้งเดียว (ล่วงหน้า)' : 'ทุก ' + u}</option>`).join('')}</select></label>
+    <label data-f="every"><span>ทุกกี่<span data-f="unitlbl"></span></span><input name="every" inputmode="numeric" value="${esc(rc.every || 1)}"></label></div>
+    <label><span data-f="startlbl">เริ่มวันที่</span><input type="date" name="start" required value="${esc(rc.start)}" min="${id ? '' : today()}"></label>
+    <div data-f="endblock"><label><span>สิ้นสุด</span><select name="endMode"><option value="none"${endMode === 'none' ? ' selected' : ''}>ไม่มีกำหนด</option><option value="date"${endMode === 'date' ? ' selected' : ''}>ถึงวันที่</option><option value="count"${endMode === 'count' ? ' selected' : ''}>ครบจำนวนงวด</option></select></label>
+    <label data-f="endDate"><span>ถึงวันที่</span><input type="date" name="end" value="${esc(rc.end)}"></label>
+    <label data-f="endCount"><span>จำนวนงวด</span><input name="count" inputmode="numeric" value="${esc(rc.count || '')}"></label></div>
+    <label><span>เมื่อถึงกำหนด</span><select name="mode"><option${rc.mode === M_ASK ? ' selected' : ''}>${M_ASK}</option><option${rc.mode === M_AUTO ? ' selected' : ''}>${M_AUTO}</option></select></label>
+    <p>“ถามก่อน” เหมาะกับยอดที่เปลี่ยนทุกครั้ง เช่น ค่าไฟ แอปจะขึ้นให้กดยืนยันหรือแก้ยอดก่อนนับเข้ากระเป๋า</p>
+    <div class="dact">${id ? `<button class="btn" value="toggle" formnovalidate>${rc.off ? 'เปิดใช้' : 'ปิดใช้'}</button>` : ''}<button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
+    if (v === 'toggle') { await saveObj('rec', { ...rc, off: !rc.off }); renderAll(); toast(rc.off ? 'เปิดใช้แล้ว' : 'ปิดใช้แล้ว'); return; }
+    if (v !== 'ok') return;
+    const amount = parseAmount(f.amount.value);
+    if (!(amount > 0)) { toast('จำนวนเงินไม่ถูกต้อง'); return; }
+    const type = f.type.value;
+    if (type === T_TRF && f.wallet.value === f.toWallet.value) { toast('กระเป๋าต้นทางกับปลายทางต้องไม่ซ้ำกัน'); return; }
+    const em = f.endMode.value;
+    const o = { ...rc, id: rc.id || uid(), name: f.name.value.trim(), type, amount, cat: type === T_TRF ? '' : f.cat.value, wallet: f.wallet.value,
+      toWallet: type === T_TRF ? f.toWallet.value : '', unit: f.unit.value, every: Math.max(1, parseInt(f.every.value, 10) || 1), start: f.start.value || today(),
+      end: f.unit.value !== 'ครั้งเดียว' && em === 'date' ? f.end.value : '', count: f.unit.value !== 'ครั้งเดียว' && em === 'count' ? Math.max(1, parseInt(f.count.value, 10) || 1) : 0,
+      mode: f.mode.value, off: !!rc.off, note: rc.note || '' };
+    if (!o.name) { toast('ใส่ชื่อรายการ'); return; }
+    o.next = nextOcc(o, ymd(new Date(Date.now() - 86400000)));
+    await saveObj('rec', o); if (S.mode === 'demo') await runRecurring(); renderAll(); toast('บันทึกรายการประจำแล้ว');
+  });
+  const f = $('dlgForm');
+  let lastType = null;
+  const sync = () => {
+    const t = f.type.value, u = f.unit.value, once = u === 'ครั้งเดียว';
+    if (t !== lastType) { f.cat.innerHTML = opt(catList(t === T_TRF ? T_EXP : t).map(c => c.name), rc.type === t ? rc.cat : ''); lastType = t; }
+    f.querySelector('[data-f=cat]').hidden = t === T_TRF; f.querySelector('[data-f=to]').hidden = t !== T_TRF;
+    f.querySelector('[data-f=wl]').textContent = t === T_TRF ? 'จาก' : 'กระเป๋า';
+    f.querySelector('[data-f=every]').hidden = once; f.querySelector('[data-f=unitlbl]').textContent = once ? '' : ' ' + u;
+    f.querySelector('[data-f=startlbl]').textContent = once ? 'วันที่' : 'เริ่มวันที่';
+    f.querySelector('[data-f=endblock]').hidden = once;
+    f.querySelector('[data-f=endDate]').hidden = f.endMode.value !== 'date'; f.querySelector('[data-f=endCount]').hidden = f.endMode.value !== 'count';
+  };
+  f.type.onchange = sync; f.unit.onchange = sync; f.endMode.onchange = sync; sync();
+}
+
 /* ---------- UI: สรุป ---------- */
 function bars(map, color){
   const arr = [...map].filter(([,v]) => v).sort((a,b) => Math.abs(b[1]) - Math.abs(a[1]));
@@ -457,6 +605,136 @@ function renderSummary(){
   $('walBars').innerHTML = bars(wc, (k,v) => v < 0 ? '#e8452c' : '#1f9d6b');
 }
 
+/* ---------- ส่งออก Excel / PDF ---------- */
+// ตัวเขียนไฟล์ .xlsx ขนาดเล็ก (zip แบบไม่บีบอัด) ไม่ต้องโหลดไลบรารี ใช้ได้ตอนออฟไลน์
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b){ let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(files){
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const [name, text] of files) {
+    const nb = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)];
+    parts.push(new Uint8Array(head), nb, data);
+    cd.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+    off += head.length + nb.length + data.length;
+  }
+  const cdLen = cd.reduce((a, x) => a + x.length, 0);
+  return new Blob([...parts, ...cd, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdLen), ...u32(off), ...u16(0)])],
+    { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const xe = v => s(v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const colName = i => { let n = ''; i++; while (i) { const m = (i - 1) % 26; n = String.fromCharCode(65 + m) + n; i = Math.floor((i - 1) / 26); } return n; };
+// sheets: [{ name, cols:[width..], rows:[[cell..]] }]  cell = ค่า หรือ {v, b:true} (ตัวหนา)
+function xlsx(sheets){
+  const sheetXml = sh => {
+    const rows = sh.rows.map((row, ri) => '<row r="' + (ri + 1) + '">' + row.map((c, ci) => {
+      if (c == null || c === '') return '';
+      const o = typeof c === 'object' ? c : { v: c }; const ref = colName(ci) + (ri + 1);
+      if (typeof o.v === 'number') return `<c r="${ref}" s="${o.b ? 3 : 2}"><v>${o.v}</v></c>`;
+      return `<c r="${ref}" t="inlineStr" s="${o.b ? 1 : 0}"><is><t xml:space="preserve">${xe(o.v)}</t></is></c>`;
+    }).join('') + '</row>').join('');
+    const cols = sh.cols ? '<cols>' + sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' : '';
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${rows}</sheetData></worksheet>`;
+  };
+  const files = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((sh, i) => `<sheet name="${xe(sh.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Tahoma"/></font><font><b/><sz val="11"/><name val="Tahoma"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ...sheets.map((sh, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(sh)])
+  ];
+  return zip(files);
+}
+
+function periodOf(kind, f){
+  if (kind === 'month') { const m = f.month.value || S.month; const [y, mm] = m.split('-').map(Number); return { from: m + '-01', to: m + '-' + pad(daysIn(y, mm - 1)), label: monthLabel(m), key: m }; }
+  if (kind === 'quarter') { const y = +f.year.value, q = +f.quarter.value; const m1 = (q - 1) * 3 + 1; return { from: y + '-' + pad(m1) + '-01', to: y + '-' + pad(m1 + 2) + '-' + pad(daysIn(y, m1 + 1)), label: 'ไตรมาส ' + q + '/' + (y + 543), key: y + '-Q' + q }; }
+  if (kind === 'year') { const y = +f.year.value; return { from: y + '-01-01', to: y + '-12-31', label: 'ปี ' + (y + 543), key: String(y) }; }
+  const a = f.from.value || today(), b = f.to.value || today(); const [from, to] = a <= b ? [a, b] : [b, a];
+  return { from, to, label: dayLabel(from) + ' – ' + dayLabel(to), key: from + '_' + to };
+}
+function buildReport(pr){
+  const ts = liveTx().filter(t => t.date >= pr.from && t.date <= pr.to).sort((a,b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
+  let inc = 0, exp = 0; const ec = new Map(), ic = new Map(), wl = new Map(), mo = new Map();
+  const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+  const wadd = (k, i, o) => { const x = wl.get(k) || [0, 0]; x[0] += i; x[1] += o; wl.set(k, x); };
+  ts.forEach(t => { const m = t.date.slice(0, 7); if (!mo.has(m)) mo.set(m, [0, 0]);
+    if (t.type === T_INC) { inc += t.amount; add(ic, t.cat, t.amount); wadd(t.wallet, t.amount, 0); mo.get(m)[0] += t.amount; }
+    else if (t.type === T_EXP) { exp += t.amount; add(ec, t.cat, t.amount); wadd(t.wallet, 0, t.amount); mo.get(m)[1] += t.amount; }
+    else if (t.type === T_TRF) { wadd(t.wallet, 0, t.amount); wadd(t.toWallet, t.amount, 0); }
+    else if (t.type === T_ADJ) { if (t.amount > 0) wadd(t.wallet, t.amount, 0); else wadd(t.wallet, 0, -t.amount); } });
+  const sorted = m => [...m].sort((a, b) => b[1] - a[1]);
+  return { pr, ts, inc, exp, net: inc - exp, ec: sorted(ec), ic: sorted(ic), wl: [...wl].sort((a, b) => a[0].localeCompare(b[0], 'th')), mo: [...mo].sort((a, b) => a[0].localeCompare(b[0])) };
+}
+const rawHead = ['วันที่','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','กระเป๋าปลายทาง','โน้ต'];
+const rawRow = t => [t.date, t.type, t.amount, t.cat, t.wallet, t.toWallet, t.note];
+function excelFor(R, raw){
+  const B = v => ({ v, b: true });
+  const rawSheet = { name: 'รายการ', cols: [12, 10, 14, 18, 16, 16, 30], rows: [rawHead.map(B), ...R.ts.map(rawRow)] };
+  if (raw) return xlsx([rawSheet]);
+  const pct = v => R.exp ? Math.round(v / R.exp * 1000) / 10 : 0;
+  const rows = [[B('สรุปรายรับรายจ่าย')], [R.pr.label], ['พิมพ์เมื่อ ' + nowStamp()], [],
+    [B('รายรับ'), R.inc], [B('รายจ่าย'), R.exp], [B('คงเหลือ'), R.net], []];
+  if (R.mo.length > 1) { rows.push([B('รายเดือน')], ['เดือน','รายรับ','รายจ่าย','คงเหลือ'].map(B)); R.mo.forEach(([m, [i, e]]) => rows.push([monthLabel(m), i, e, i - e])); rows.push([]); }
+  rows.push([B('รายจ่ายตามหมวด')], ['หมวด','จำนวนเงิน','% ของรายจ่าย'].map(B)); R.ec.forEach(([k, v]) => rows.push([k, v, pct(v)])); rows.push([]);
+  rows.push([B('รายรับตามหมวด')], ['หมวด','จำนวนเงิน'].map(B)); R.ic.forEach(([k, v]) => rows.push([k, v])); rows.push([]);
+  rows.push([B('ตามกระเป๋า')], ['กระเป๋า','เงินเข้า','เงินออก','สุทธิ'].map(B)); R.wl.forEach(([k, [i, o]]) => rows.push([k, i, o, i - o]));
+  return xlsx([{ name: 'สรุป', cols: [24, 16, 16, 16], rows }, rawSheet]);
+}
+function printReport(R, raw){
+  const tb = (head, rows, numCols) => `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${numCols.includes(i) ? ' class="n"' : ''}>${esc(typeof c === 'number' ? nf.format(c) : c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const barRows = (arr, tot, color) => arr.map(([k, v]) => `<div class="rb"><span>${esc(k)}</span><span class="rt"><span style="width:${tot ? (v / tot * 100).toFixed(1) : 0}%;background:${color}"></span></span><b>${esc(nf.format(v))}</b></div>`).join('');
+  let h = `<h1>${raw ? 'รายการรายรับรายจ่าย' : 'สรุปรายรับรายจ่าย'}</h1><p class="per">${esc(R.pr.label)} · พิมพ์เมื่อ ${esc(nowStamp())}</p>`;
+  if (!raw) {
+    h += `<div class="rk"><div><span>รายรับ</span><b>${esc(baht(R.inc))}</b></div><div><span>รายจ่าย</span><b>${esc(baht(R.exp))}</b></div><div><span>คงเหลือ</span><b>${esc(baht(R.net))}</b></div></div>`;
+    if (R.mo.length > 1) h += '<h2>รายเดือน</h2>' + tb(['เดือน','รายรับ','รายจ่าย','คงเหลือ'], R.mo.map(([m, [i, e]]) => [monthLabel(m), i, e, i - e]), [1, 2, 3]);
+    h += '<h2>รายจ่ายตามหมวด</h2>' + (barRows(R.ec, R.exp, '#e8452c') || '<p>ไม่มี</p>');
+    h += '<h2>รายรับตามหมวด</h2>' + (barRows(R.ic, R.inc, '#1f9d6b') || '<p>ไม่มี</p>');
+    h += '<h2>ตามกระเป๋า</h2>' + tb(['กระเป๋า','เงินเข้า','เงินออก','สุทธิ'], R.wl.map(([k, [i, o]]) => [k, i, o, i - o]), [1, 2, 3]);
+  }
+  h += `<h2>รายการ (${R.ts.length})</h2>` + tb(rawHead, R.ts.map(rawRow), [2]);
+  $('report').innerHTML = h;
+  const old = document.title; document.title = 'rairub-' + (raw ? 'transactions-' : 'summary-') + R.pr.key;
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); document.title = old; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => { try { window.print(); } catch (e) { toast('เครื่องนี้สั่งพิมพ์ไม่ได้'); done(); } }, 60);
+}
+async function deliver(blob, name){
+  try {
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+function exportDialog(){
+  const y = +S.month.slice(0, 4), q = Math.floor((+S.month.slice(5) - 1) / 3) + 1;
+  const years = []; for (let i = y + 1; i >= y - 5; i--) years.push(i);
+  dialog(`<h3>ส่งออกไฟล์</h3>
+    <label><span>ช่วงเวลา</span><select name="kind"><option value="month">รายเดือน</option><option value="quarter">รายไตรมาส</option><option value="year">รายปี</option><option value="custom">เลือกช่วงเอง</option></select></label>
+    <label data-k="month"><span>เดือน</span><input type="month" name="month" value="${esc(S.month)}"></label>
+    <div class="g2" data-k="yq"><label><span>ปี</span><select name="year">${years.map(v => `<option value="${v}"${v === y ? ' selected' : ''}>${v + 543}</option>`).join('')}</select></label>
+    <label data-k="q"><span>ไตรมาส</span><select name="quarter">${[1,2,3,4].map(v => `<option value="${v}"${v === q ? ' selected' : ''}>Q${v}</option>`).join('')}</select></label></div>
+    <div class="g2" data-k="custom"><label><span>ตั้งแต่</span><input type="date" name="from" value="${esc(S.month)}-01"></label><label><span>ถึง</span><input type="date" name="to" value="${esc(today())}"></label></div>
+    <label><span>เนื้อหา</span><select name="what"><option value="sum">สรุป + รายการ</option><option value="raw">ข้อมูลดิบ (รายการอย่างเดียว)</option></select></label>
+    <p>Excel ดาวน์โหลดเป็นไฟล์ .xlsx ส่วน PDF จะเปิดหน้าพิมพ์ ให้เลือก “บันทึกเป็น PDF” หรือ “Save as PDF”</p>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn" value="pdf">PDF</button><button class="btn primary" value="xlsx">Excel</button></div>`, async (v, f) => {
+    if (v !== 'pdf' && v !== 'xlsx') return;
+    const pr = periodOf(f.kind.value, f), R = buildReport(pr), raw = f.what.value === 'raw';
+    // ชื่อไฟล์ภาษาอังกฤษ เพราะบางเบราว์เซอร์ตัดชื่อภาษาไทยทิ้ง
+    if (v === 'xlsx') await deliver(excelFor(R, raw), 'rairub-' + (raw ? 'transactions-' : 'summary-') + pr.key + '.xlsx');
+    else printReport(R, raw);
+  });
+  const f = $('dlgForm');
+  const sync = () => { const k = f.kind.value;
+    f.querySelector('[data-k=month]').hidden = k !== 'month'; f.querySelector('[data-k=yq]').hidden = k !== 'quarter' && k !== 'year';
+    f.querySelector('[data-k=q]').hidden = k !== 'quarter'; f.querySelector('[data-k=custom]').hidden = k !== 'custom'; };
+  f.kind.onchange = sync; sync();
+}
+
 /* ---------- แถบสถานะ / แบนเนอร์ ---------- */
 function renderBadge(){
   const b = $('syncBadge'); if (!b) return; b.className = 'badge';
@@ -475,16 +753,18 @@ function renderBanners(){
   if (S.mode === 'demo') out.push(`<div class="ban">โหมดทดลอง: ข้อมูลอยู่ในเครื่องนี้เท่านั้น<button data-act="signin">เข้าสู่ระบบ</button></div>`);
   if (S.mode === 'google' && S.needLogin && navigator.onLine) out.push(`<div class="ban warn">ต้องยืนยันบัญชี Google อีกครั้งเพื่อซิงค์${S.queue.length ? ` (${S.queue.length} รายการรออยู่)` : ''}<button data-act="relogin">ยืนยัน</button></div>`);
   if (S.mode === 'google' && S.syncErr) out.push(`<div class="ban warn">ซิงค์ไม่สำเร็จ ข้อมูลยังอยู่ในเครื่อง<button data-act="retry">ลองใหม่</button></div>`);
+  const wc = waitingTx().length;
+  if (wc && S.view !== 'rec') out.push(`<div class="ban warn">มี ${wc} รายการประจำรอยืนยัน<button data-act="gorec">ดู</button></div>`);
   const oldest = S.queue.reduce((m,q) => Math.min(m, q.ts||Date.now()), Date.now());
   if (S.queue.length && Date.now() - oldest > 86400000) out.push(`<div class="ban warn">มีรายการรอซิงค์ค้างเกิน 1 วัน อย่าล้างข้อมูลเบราว์เซอร์หรือลบแอปจนกว่าจะซิงค์</div>`);
   $('banners').innerHTML = out.join('');
 }
-function renderAll(){ renderEntry(); renderHistory(); renderWallets(); renderSummary(); renderBadge(); renderBanners(); }
+function renderAll(){ renderEntry(); renderHistory(); renderWallets(); renderSummary(); renderRec(); renderBadge(); renderBanners(); }
 
-const TITLES = { entry: 'บันทึก', history: 'ประวัติ', wallets: 'กระเป๋า', summary: 'สรุป' };
+const TITLES = { entry: 'บันทึก', history: 'ประวัติ', wallets: 'กระเป๋า', summary: 'สรุป', rec: 'รายการประจำ' };
 function showView(v){
   S.view = v;
-  ['entry','history','wallets','summary'].forEach(k => $('v-'+k).hidden = k !== v);
+  ['entry','history','wallets','summary','rec'].forEach(k => $('v-'+k).hidden = k !== v);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   $('viewTitle').textContent = TITLES[v];
 }
@@ -552,9 +832,14 @@ function bind(){
     const it = e.target.closest('[data-tx]'); if (it) return startEdit(it.dataset.tx);
     const mb = e.target.closest('[data-month]'); if (mb) { const [y,m] = S.month.split('-').map(Number); const d = new Date(y, m-1 + (+mb.dataset.month), 1); S.month = d.getFullYear()+'-'+pad(d.getMonth()+1); renderHistory(); renderSummary(); return; }
     const adj = e.target.closest('[data-adj]'); if (adj) return adjustDialog(adj.dataset.adj);
-    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'signin') startGoogle(); if (a === 'relogin') auth.login(); if (a === 'retry') scheduleSync(0); }
+    const ok = e.target.closest('[data-ok]'); if (ok) return confirmTx(ok.dataset.ok);
+    const sk = e.target.closest('[data-skip]'); if (sk) return skipTx(sk.dataset.skip);
+    const rc = e.target.closest('[data-rec]'); if (rc) return recDialog(rc.dataset.rec);
+    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'signin') startGoogle(); if (a === 'relogin') auth.login(); if (a === 'retry') scheduleSync(0); if (a === 'gorec') { showView('rec'); renderBanners(); window.scrollTo(0,0); } }
   });
-  $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; showView(b.dataset.view); window.scrollTo(0,0); };
+  $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; showView(b.dataset.view); renderBanners(); window.scrollTo(0,0); };
+  $('btnAddRec').onclick = () => recDialog(null);
+  $('btnExport').onclick = exportDialog;
   $('search').oninput = renderHistory;
   $('btnAddWallet').onclick = addWalletDialog;
   $('btnMenu').onclick = menuDialog;
@@ -567,7 +852,7 @@ function bind(){
 }
 function enterApp(){
   $('login').hidden = true; $('app').hidden = false;
-  resetForm(); showView('entry'); renderAll(); scheduleSync(0);
+  resetForm(); showView('entry'); renderAll(); if (S.mode === 'demo') runRecurring(); scheduleSync(0);
 }
 
 /* ---------- เริ่ม ---------- */
