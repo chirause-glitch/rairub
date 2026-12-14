@@ -125,11 +125,21 @@ main{max-width:560px;margin:auto;padding:12px 14px calc(96px + env(safe-area-ins
 .bar .fill{height:100%;border-radius:4px}
 
 /* tabs */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{border:0;background:transparent;min-height:58px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs button.on{color:var(--ink);font-weight:700}
 .tabs button.on svg{color:var(--r)}
+
+/* รายการประจำ */
+.wait{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.wait .mid b{display:block}.wait .mid small{color:var(--mut);font-size:13px}
+.wait .amt{font-weight:700;white-space:nowrap}
+.wait .wbtn{grid-column:1/-1;display:flex;gap:8px}
+.wait .wbtn .btn{flex:1;padding:8px 10px;min-height:40px}
+.item.off{opacity:.55}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+dialog{max-height:90dvh;overflow:auto}
 
 /* dialog + toast */
 dialog{border:0;border-radius:20px;padding:0;width:min(92vw,420px);background:var(--card);color:var(--ink)}
@@ -143,3 +153,27 @@ dialog label span{display:block;font-size:13px;color:var(--mut);margin-bottom:4p
 #toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-10px);background:var(--navy);color:var(--y);padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:20;max-width:90vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%)}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+
+/* รายงานสำหรับพิมพ์ / บันทึกเป็น PDF */
+#report{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  body.printing > *:not(#report){display:none!important}
+  body.printing{background:#fff;color:#111}
+  body.printing #report{display:block;font-size:12px;color:#111}
+  #report h1{font-size:22px;margin:0 0 2px}
+  #report h2{font-size:15px;margin:18px 0 6px;break-after:avoid}
+  #report .per{color:#555;margin:0 0 12px}
+  #report .rk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  #report .rk div{border:1px solid #ccc;border-radius:8px;padding:8px}
+  #report .rk span{display:block;color:#555;font-size:11px}#report .rk b{font-size:17px}
+  #report table{width:100%;border-collapse:collapse}
+  #report th,#report td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}
+  #report th{background:#f0f1f6}
+  #report td.n{text-align:right;white-space:nowrap}
+  #report tr{break-inside:avoid}
+  #report .rb{display:grid;grid-template-columns:30% 1fr 90px;gap:8px;align-items:center;padding:3px 0}
+  #report .rb b{text-align:right}
+  #report .rt{height:8px;background:#eee;border-radius:4px;overflow:hidden;display:block}
+  #report .rt span{display:block;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
