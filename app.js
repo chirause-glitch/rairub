@@ -10,10 +10,10 @@ const COLORS = ['#e8452c','#f08a24','#d6a400','#1f9d6b','#2aa7ad','#3b6fd8','#6b
 
 /* ---------- ชีต: ชื่อแท็บและคอลัมน์ ---------- */
 const TABS = {
-  tx: { title: 'รายการ', last: 'M',
-    head: ['id','วันที่','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','กระเป๋าปลายทาง','โน้ต','สถานะ','มาจากรายการประจำ','บันทึกเมื่อ','แก้ไขเมื่อ','ลบแล้ว'],
-    toRow: o => [o.id,o.date,o.type,o.amount,o.cat||'',o.wallet||'',o.toWallet||'',o.note||'',o.status||'บันทึกแล้ว',o.recId||'',o.createdAt||'',o.updatedAt||'',o.deleted?1:0],
-    fromRow: r => ({id:s(r[0]),date:toDate(r[1]),type:s(r[2]),amount:num(r[3]),cat:s(r[4]),wallet:s(r[5]),toWallet:s(r[6]),note:s(r[7]),status:s(r[8])||'บันทึกแล้ว',recId:s(r[9]),createdAt:s(r[10]),updatedAt:s(r[11]),deleted:num(r[12])===1}) },
+  tx: { title: 'รายการ', last: 'N',
+    head: ['id','วันที่','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','กระเป๋าปลายทาง','โน้ต','สถานะ','มาจากรายการประจำ','บันทึกเมื่อ','แก้ไขเมื่อ','ลบแล้ว','เวลา'],
+    toRow: o => [o.id,o.date,o.type,o.amount,o.cat||'',o.wallet||'',o.toWallet||'',o.note||'',o.status||'บันทึกแล้ว',o.recId||'',o.createdAt||'',o.updatedAt||'',o.deleted?1:0,o.time||''],
+    fromRow: r => ({id:s(r[0]),date:toDate(r[1]),type:s(r[2]),amount:num(r[3]),cat:s(r[4]),wallet:s(r[5]),toWallet:s(r[6]),note:s(r[7]),status:s(r[8])||'บันทึกแล้ว',recId:s(r[9]),createdAt:s(r[10]),updatedAt:s(r[11]),deleted:num(r[12])===1,time:toTime(r[13])}) },
   cats: { title: 'หมวด', last: 'H',
     head: ['id','ชื่อหมวด','ประเภท','สี','ลำดับ','ซ่อน','งบต่อเดือน','ไอคอน'],
     toRow: o => [o.id,o.name,o.type,o.color||'',o.order||0,o.hidden?1:0,o.budget||'',o.icon||''],
@@ -242,7 +242,7 @@ function formulas(){
   ];
 }
 // อัปเดตชีตที่สร้างด้วยเวอร์ชันก่อน (ทำซ้ำได้โดยไม่เสียข้อมูล)
-const SCHEMA = 5;
+const SCHEMA = 6;
 async function migrate(id){
   const cur = await kv.get('schema') || 1;
   if (cur >= SCHEMA) return;
@@ -268,6 +268,8 @@ async function migrate(id){
   }
   if (cur < 5)
     await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'หมวด'!H1", values: [['ไอคอน']] }] }) });
+  if (cur < 6)
+    await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'รายการ'!N1", values: [['เวลา']] }] }) });
   await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { schema: String(SCHEMA) } }) });
   await kv.set('schema', SCHEMA);
 }
@@ -397,7 +399,10 @@ function balances(){
   return b;
 }
 // ลำดับใหม่สุดก่อน ถ้าเวลาเท่ากันใช้ลำดับที่บันทึก (sort แบบ stable)
-const sortTx = arr => arr.reverse().sort((a,b) => (b.date+b.createdAt).localeCompare(a.date+a.createdAt));
+const txTime = t => t.time || s(t.createdAt).slice(11, 16);
+const sortTx = arr => arr.reverse().sort((a,b) => (b.date+txTime(b)+b.createdAt).localeCompare(a.date+txTime(a)+a.createdAt));
+// เวลาในชีตอาจมาเป็นเศษส่วนของวัน (ถ้ามีคนพิมพ์ในชีตเอง)
+function toTime(v){ if (typeof v === 'number' && v < 1) { const m = Math.round(v * 1440); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); } const x = s(v).match(/^(\d{1,2}):(\d{2})/); return x ? pad(+x[1]) + ':' + x[2] : ''; }
 
 /* ---------- UI: บันทึก ---------- */
 function renderEntry(){
@@ -424,8 +429,8 @@ function renderEntry(){
   $('btnSave').setAttribute('aria-label', editing ? 'บันทึกการแก้ไข' : 'บันทึก');
   $('amtCat').innerHTML = isTrf ? esc(S.wallet + ' → ' + S.toWallet) : S.cat ? '<i>' + catIcon(S.cat, S.type) + '</i>' + esc(S.cat) : 'เลือกหมวดด้านบน';
   $('pad').dataset.type = S.type;
-  const d = $('date').value || today();
-  $('dateLbl').textContent = d === today() ? 'วันนี้' : (+d.slice(8)) + ' ' + TH_MONTHS[+d.slice(5,7)-1];
+  const d = $('date').value || today(), tm = $('time').value;
+  $('dateLbl').textContent = (d === today() ? 'วันนี้' : (+d.slice(8)) + ' ' + TH_MONTHS[+d.slice(5,7)-1]) + (tm ? ' ' + tm : '');
   updateAmt();
   const td = today(), mo = td.slice(0,7); let dExp = 0, mExp = 0, mInc = 0;
   liveTx().forEach(t => { if (t.type === T_EXP) { if (t.date === td) dExp += t.amount; if (t.date.startsWith(mo)) mExp += t.amount; } if (t.type === T_INC && t.date.startsWith(mo)) mInc += t.amount; });
@@ -456,13 +461,13 @@ function itemHtml(t, pend){
 }
 function itemsHtml(list){ const p = pendingIds(); return list.map(t => itemHtml(t, p)).join(''); }
 function resetForm(){
-  S.editing = null; $('amount').value = ''; $('note').value = ''; $('date').value = today(); S.cat = ''; updateAmt();
+  S.editing = null; $('amount').value = ''; $('note').value = ''; $('date').value = today(); $('time').value = ''; S.cat = ''; updateAmt();
 }
 function startEdit(id){
   const t = S.tx.get(id); if (!t) return;
   if (t.type === T_ADJ) { askDeleteAdj(t); return; }
   S.editing = id; S.type = t.type; S.cat = t.cat; S.wallet = t.wallet; S.toWallet = t.toWallet;
-  $('amount').value = String(t.amount); $('note').value = t.note; $('date').value = t.date;
+  $('amount').value = String(t.amount); $('note').value = t.note; $('date').value = t.date; $('time').value = t.time || '';
   openEntry(); renderEntry();
 }
 // เปิดหน้าบันทึก (จากปุ่ม + หรือแตะรายการเพื่อแก้) แล้วกลับไปหน้าเดิมเมื่อบันทึกเสร็จ
@@ -486,12 +491,213 @@ async function saveEntry_(){
   if (S.type === T_TRF && (!S.toWallet || S.toWallet === S.wallet)) { toast('เลือกกระเป๋าปลายทาง'); return; }
   const base = S.editing ? { ...S.tx.get(S.editing) } : { id: uid(), createdAt: nowStamp(), status: 'บันทึกแล้ว', recId: '', deleted: false };
   Object.assign(base, { status: ST_OK, date: $('date').value || today(), type: S.type, amount, cat: S.type === T_TRF ? '' : S.cat,
-    wallet: S.wallet, toWallet: S.type === T_TRF ? S.toWallet : '', note: $('note').value.trim(), updatedAt: nowStamp() });
+    wallet: S.wallet, toWallet: S.type === T_TRF ? S.toWallet : '', note: $('note').value.trim(), time: $('time').value || (S.editing ? base.time || '' : nowStamp().slice(11, 16)), updatedAt: nowStamp() });
   const was = !!S.editing && S.tx.get(S.editing).status !== ST_WAIT;
   await saveObj('tx', base);
+  if (base.type !== T_TRF && base.note && (S.quickNote || !S.editing)) qRemember(base.note, base.type, base.cat);
+  S.quickNote = ''; $('quickHint').hidden = true;
   resetForm(); renderAll(); if (S.view === 'entry' && S.entryGen === gen) closeEntry();
   const bw = base.type === T_EXP ? budgetWarn(base.cat, base.date.slice(0,7)) : '';
   toast((was ? 'แก้ไขแล้ว' : 'บันทึกแล้ว ' + baht(amount)) + (bw ? ' · ' + bw : ''), !!bw);
+}
+/* ---------- บันทึกด่วน: พิมพ์หรือพูดเป็นประโยค ----------
+   แบบฟรี (ทำในเครื่อง ไม่ต้องมีเน็ต): แยกจำนวนเงิน หมวด กระเป๋า วันที่ จากคำในประโยค และจำคำที่เคยใช้กับหมวดไว้
+   แบบ Gemini (ไม่บังคับ): ใช้ key ของผู้ใช้เอง เก็บในเครื่องเท่านั้น */
+const QK = [
+  [/ข้าว|ก๋วยเตี๋ยว|ส้มตำ|กะเพรา|ผัด|ต้ม|แกง|ขนม|บุฟเฟ่|ชาบู|หมูกระทะ|ปิ้งย่าง|ซูชิ|ราเมง|พิซซ่า|เบอร์เกอร์|kfc|mk|อาหาร|กับข้าว|มื้อ|เช้า|เที่ยง|เย็น|ไก่ทอด|โจ๊ก|ข้าวมันไก่|ก๋วยจั๊บ|สุกี้/i, /อาหาร/],
+  [/กาแฟ|ชานม|ชาไทย|ชาเขียว|น้ำดื่ม|น้ำเปล่า|โกโก้|สตาร์บัค|starbucks|amazon|อเมซอน|นม|น้ำปั่น|เบียร์|โซดา/i, /เครื่องดื่ม|อาหาร/],
+  [/bts|mrt|รถไฟ|grab|แกร็บ|bolt|taxi|แท็กซี่|วิน|มอไซ|รถเมล์|เรือ|ทางด่วน|ที่จอด|น้ำมัน|เติมน้ำมัน|ค่ารถ|เดินทาง|ตั๋ว/i, /เดินทาง|น้ำมัน/],
+  [/ค่าไฟ|ค่าน้ำ|บิล|ค่าเน็ต|อินเทอร์เน็ต|ค่าโทร|ทรู|เอไอเอส|ais|dtac/i, /บิล|ค่าน้ำ|เน็ต/],
+  [/ค่าเช่า|ค่าห้อง|คอนโด|หอ|ที่พัก|โรงแรม/i, /ที่พัก|เช่า/],
+  [/ยา|หมอ|โรงพยาบาล|คลินิก|ทำฟัน|ตรวจ|วิตามิน/i, /สุขภาพ|รักษา/],
+  [/หนัง|ดูหนัง|คอนเสิร์ต|netflix|spotify|youtube|เกม|steam/i, /บันเทิง|เกม/],
+  [/ช้อป|ซื้อของ|เสื้อ|กางเกง|รองเท้า|กระเป๋า|shopee|lazada|ช้อปปี้|ลาซาด้า/i, /ช้อป|เสื้อ/],
+  [/สบู่|ยาสีฟัน|ผงซักฟอก|ทิชชู่|ของใช้|เซเว่น|7-11|โลตัส|บิ๊กซี|แม็คโคร/i, /ของใช้|ช้อป/],
+  [/ทำบุญ|บริจาค|ใส่ซอง|ซองงาน|ให้แม่|ให้พ่อ/i, /ทำบุญ|ครอบครัว|ให้/],
+  [/เรียน|หนังสือ|คอร์ส|ค่าเทอม/i, /การศึกษา|เรียน/],
+  [/เงินเดือน|ค่าจ้าง|salary/i, /เงินเดือน/],
+  [/โบนัส/i, /โบนัส/],
+  [/ขายได้|ขายของ|ฟรีแลนซ์|งานเสริม|รายได้เสริม/i, /เสริม/],
+  [/ปันผล|ดอกเบี้ย/i, /ปันผล|ดอกเบี้ย/],
+  [/คืนเงิน|ได้คืน|เงินคืน/i, /คืน/]
+];
+const INC_RE = /เงินเดือน|รายรับ|ได้เงิน|รับเงิน|โบนัส|ขายได้|ปันผล|ดอกเบี้ย|ได้คืน|คืนเงิน|เงินคืน|ค่าจ้าง|รายได้/;
+const qLearn = () => { try { return JSON.parse(localStorage.getItem('qlearn:' + curBookId()) || '{}'); } catch { return {}; } };
+function qRemember(note, type, cat){
+  const k = s(note).toLowerCase().replace(/\s+/g, ' ').trim(); if (!k || !cat || k.length > 40) return;
+  const m = qLearn(); m[k] = type + '|' + cat; const ks = Object.keys(m); if (ks.length > 400) delete m[ks[0]];
+  localStorage.setItem('qlearn:' + curBookId(), JSON.stringify(m));
+}
+function parseQuick(text){
+  let t = s(text).replace(/[๐-๙]/g, c => '๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).trim(); const low = t.toLowerCase();
+  const out = { type: '', amount: 0, cat: '', wallet: '', toWallet: '', date: '', time: '', note: '' };
+  let rest = t;
+  const cut = re => { rest = rest.replace(re, ' '); };
+  // วันที่
+  const dd = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+  if (/เมื่อวานซืน/.test(t)) { out.date = dd(-2); cut(/เมื่อวานซืน/); } else if (/เมื่อวาน/.test(t)) { out.date = dd(-1); cut(/เมื่อวาน/); }
+  else if (/พรุ่งนี้/.test(t)) { out.date = dd(1); cut(/พรุ่งนี้/); } else if (/วันนี้/.test(t)) cut(/วันนี้/);
+  const tm = rest.match(/(?:^|\s)(\d{1,2})[:.](\d{2})\s*(?:น\.?|นาฬิกา)?(?=\s|$)/);
+  if (tm && +tm[1] < 24 && +tm[2] < 60) { out.time = pad(+tm[1]) + ':' + tm[2]; cut(tm[0]); }
+  // จำนวนเงิน
+  const am = rest.replace(/(\d),(\d{3})/g, '$1$2').match(/(\d+(?:\.\d+)?)\s*(k|K|พัน|หมื่น|แสน)?\s*(?:บาท|฿|บ\.)?/);
+  if (am) { let v = parseFloat(am[1]); v *= { k: 1e3, K: 1e3, 'พัน': 1e3, 'หมื่น': 1e4, 'แสน': 1e5 }[am[2]] || 1; out.amount = Math.round(v * 100) / 100;
+    rest = rest.replace(/(\d),(\d{3})/g, '$1$2').replace(am[0], ' '); }
+  rest = rest.replace(/บาท|฿/g, ' ');
+  // กระเป๋า
+  const ws = walletList().slice().sort((a, b) => b.name.length - a.name.length);
+  const found = [];
+  ws.forEach(w => { const i = rest.toLowerCase().indexOf(w.name.toLowerCase()); if (i >= 0) { found.push([i, w.name]); rest = rest.slice(0, i) + ' ' + rest.slice(i + w.name.length); } });
+  if (!found.length) { const alias = [[/เงินสด|สด/, x => /สด/.test(x.name) || x.type === 'เงินสด'], [/บัตร|เครดิต|รูด/, x => /บัตร|เครดิต/.test(x.name + x.type)], [/ธนาคาร|โอนจ่าย|สแกน|แอป|พร้อมเพย์|scb|kbank|กสิกร|ไทยพาณิชย์|กรุงเทพ|กรุงไทย|กรุงศรี|ออมสิน|ttb/i, x => /ธนาคาร|บัญชี/.test(x.name + x.type)]];
+    for (const [re, fn] of alias) { const m = rest.match(re); const w = m && ws.find(fn); if (w) { found.push([m.index, w.name]); cut(re); break; } } }
+  found.sort((a, b) => a[0] - b[0]);
+  if (/โอน/.test(low) && found.length >= 2) { out.type = T_TRF; out.wallet = found[0][1]; out.toWallet = found[1][1]; cut(/โอน|ไป|เข้า|จาก/g); }
+  else if (found.length) out.wallet = found[0][1];
+  rest = rest.replace(/\s+/g, ' ').replace(/^(จ่าย|ซื้อ|ค่า)\s/, m => m).trim();
+  out.note = rest;
+  if (out.type !== T_TRF) {
+    // หมวด: คำที่เคยใช้ > ชื่อหมวดในประโยค > คำที่รู้จัก
+    const L = qLearn(), key = rest.toLowerCase();
+    const hit = L[key] || Object.entries(L).filter(([k]) => k.length >= 2 && key.includes(k)).sort((a, b) => b[0].length - a[0].length).map(x => x[1])[0];
+    if (hit) { const [ty, c] = hit.split('|'); if (catOf(c, ty)) { out.type = ty; out.cat = c; } }
+    if (!out.cat) { const cs = [...S.cats.values()].filter(c => !c.hidden).sort((a, b) => b.name.length - a.name.length);
+      const c = cs.find(c => c.name.length >= 2 && low.includes(c.name.toLowerCase())); if (c) { out.type = c.type; out.cat = c.name; } }
+    if (!out.cat) for (const [re, cre] of QK) { if (!re.test(low)) continue;
+      const ty = INC_RE.test(low) ? T_INC : T_EXP; const c = catList(ty).find(c => cre.test(c.name)); if (c) { out.type = ty; out.cat = c.name; break; } }
+    if (!out.type) out.type = INC_RE.test(low) ? T_INC : T_EXP;
+    if (!out.cat) { const o = catList(out.type).find(c => /อื่น/.test(c.name)); if (o) out.cat = o.name; }
+  }
+  return out;
+}
+function applyQuick(q, src){
+  if (q.type) { S.type = q.type; }
+  if (q.type === T_TRF) { if (q.wallet) S.wallet = q.wallet; if (q.toWallet) S.toWallet = q.toWallet; }
+  else { if (q.cat) S.cat = q.cat; if (q.wallet) S.wallet = q.wallet; }
+  if (q.amount) $('amount').value = String(q.amount);
+  if (q.note) $('note').value = q.note;
+  if (S.editing) { if (q.date) $('date').value = q.date; if (q.time) $('time').value = q.time; }
+  else { $('date').value = q.date || today(); $('time').value = q.time || ''; }
+  S.quickNote = q.note || '';
+  renderEntry(); updateAmt();
+  const miss = [!q.amount && 'จำนวนเงิน', q.type !== T_TRF && !q.cat && 'หมวด'].filter(Boolean);
+  const h = $('quickHint'); h.hidden = false;
+  h.textContent = (src === 'ai' ? 'Gemini กรอกให้แล้ว' : 'กรอกให้แล้ว') + (miss.length ? ' · ยังขาด ' + miss.join(' และ ') : ' ตรวจดูแล้วกด ✓ เพื่อบันทึก');
+  h.className = 'quickhint' + (miss.length ? ' warn' : '');
+}
+async function runQuick(){
+  const text = $('quick').value.trim(); if (!text) return;
+  let q = null, src = 'local';
+  if (geminiOn() && navigator.onLine) { $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังถาม Gemini…'; try { q = await geminiParse({ text }); src = 'ai'; } catch (e) { console.error(e); toast('Gemini ใช้ไม่ได้ตอนนี้ ใช้แบบในเครื่องแทน', true); } }
+  if (!q) q = parseQuick(text);
+  applyQuick(q, src); $('quick').value = '';
+}
+// ไมค์: ถ้ามี Gemini กดค้างเพื่ออัดเสียงส่งให้ AI  ไม่มีก็ใช้ระบบรู้จำเสียงของเครื่อง หรือไมค์บนคีย์บอร์ด
+let micRec = null;
+function micStart(){
+  if (geminiOn() && navigator.mediaDevices && window.MediaRecorder) {
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(st => {
+      const rec = new MediaRecorder(st), chunks = []; micRec = rec; $('btnMic').classList.add('rec'); $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังฟัง… ปล่อยนิ้วเมื่อพูดจบ';
+      rec.ondataavailable = e => chunks.push(e.data);
+      rec.onstop = async () => { st.getTracks().forEach(t => t.stop()); $('btnMic').classList.remove('rec'); micRec = null;
+        const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }); if (blob.size < 2000) { $('quickHint').textContent = 'สั้นไป กดค้างไว้แล้วพูด'; return; }
+        $('quickHint').textContent = 'กำลังให้ Gemini ฟัง…';
+        try { const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+          applyQuick(await geminiParse({ audio: { mime: blob.type.split(';')[0], data: b64 } }), 'ai'); }
+        catch (e) { console.error(e); $('quickHint').textContent = 'Gemini ฟังไม่สำเร็จ ลองพิมพ์แทน'; } };
+      rec.start();
+    }).catch(() => toast('ไม่ได้อนุญาตไมค์', true));
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { $('quick').focus(); toast('กดไมค์บนคีย์บอร์ดเพื่อพูดแทนการพิมพ์ได้เลย'); return; }
+  const r = new SR(); r.lang = 'th-TH'; r.interimResults = false; r.maxAlternatives = 1;
+  $('btnMic').classList.add('rec'); $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังฟัง… พูดได้เลย';
+  r.onresult = e => { $('quick').value = e.results[0][0].transcript; runQuick(); };
+  r.onerror = () => { $('quickHint').textContent = 'ฟังไม่ได้ ลองกดไมค์บนคีย์บอร์ดแทน'; };
+  r.onend = () => $('btnMic').classList.remove('rec');
+  try { r.start(); } catch { $('btnMic').classList.remove('rec'); }
+}
+function micStop(){ if (micRec && micRec.state === 'recording') micRec.stop(); }
+
+/* ---------- Gemini (ไม่บังคับ ใช้ key ของแต่ละคน) ---------- */
+const gemCfg = () => { try { return JSON.parse(localStorage.getItem('gemini') || 'null'); } catch { return null; } };
+const geminiOn = () => { const c = gemCfg(); return !!(c && c.key && c.on !== false); };
+async function geminiCall(cfg, parts){
+  const model = cfg.model || 'gemini-flash-latest';
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
+    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + r.status);
+  const txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join('');
+  return JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());
+}
+async function geminiParse({ text, audio }){
+  const cfg = gemCfg();
+  const ex = catList(T_EXP).map(c => c.name), inc = catList(T_INC).map(c => c.name), ws = walletList().map(w => w.name);
+  const prompt = `คุณช่วยกรอกรายการรายรับรายจ่ายภาษาไทย วันนี้คือ ${today()} เวลา ${nowStamp().slice(11, 16)}
+${audio ? 'ฟังเสียงที่แนบมา แล้ว' : 'อ่านข้อความนี้ แล้ว'}ตอบเป็น JSON เท่านั้น รูปแบบ {"type":"รายจ่าย|รายรับ|โอน","amount":ตัวเลข,"category":"","wallet":"","toWallet":"","date":"YYYY-MM-DD","time":"HH:MM หรือว่าง","note":"สั้นๆ"}
+หมวดรายจ่ายที่มี: ${ex.join(', ')}
+หมวดรายรับที่มี: ${inc.join(', ')}
+กระเป๋าที่มี: ${ws.join(', ')}
+เลือก category และ wallet จากรายการที่มีเท่านั้น ถ้าไม่แน่ใจ wallet ให้เว้นว่าง ถ้าไม่บอกวันที่ใช้วันนี้${text ? '\nข้อความ: ' + text : ''}`;
+  const parts = [{ text: prompt }]; if (audio) parts.push({ inlineData: { mimeType: audio.mime, data: audio.data } });
+  const j = await geminiCall(cfg, parts);
+  const type = [T_EXP, T_INC, T_TRF].includes(j.type) ? j.type : T_EXP;
+  const okW = n => ws.includes(n) ? n : '';
+  return { type, amount: Math.abs(num(j.amount)) || 0, cat: catOf(s(j.category), type) ? s(j.category) : '', wallet: okW(s(j.wallet)), toWallet: okW(s(j.toWallet)),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(s(j.date)) ? s(j.date) : '', time: /^\d{2}:\d{2}$/.test(s(j.time)) ? s(j.time) : '', note: s(j.note).slice(0, 80) };
+}
+function geminiDialog(){
+  const c = gemCfg() || {};
+  dialog(`<h3>ผู้ช่วย AI (Gemini)</h3>
+    <p class="small">ไม่บังคับ ถ้าใส่ key จะให้ Gemini ช่วยอ่านประโยคและฟังเสียง (กดค้างที่ไมค์) แม่นกว่าแบบในเครื่อง ใช้ key ของคุณเอง Google มีโควตาฟรีให้ใช้ ถ้าไม่ใส่ แอปยังกรอกจากประโยคได้แบบในเครื่อง ไม่ต้องมีเน็ต</p>
+    <a class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;color:inherit" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">เชื่อมต่อ Gemini: ไปสร้าง API key</a>
+    <label><span>API key</span><input name="key" autocomplete="off" value="${esc(c.key || '')}" placeholder="วาง key ที่ได้จาก AI Studio"></label>
+    <label><span>รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</span><input name="model" autocomplete="off" value="${esc(c.model || 'gemini-flash-latest')}"></label>
+    <label class="chk"><input type="checkbox" name="on"${c.on !== false ? ' checked' : ''}> ใช้ Gemini ตอนบันทึกด่วน</label>
+    <p class="small muted" id="gemStat">key เก็บในเครื่องนี้เท่านั้น ไม่ขึ้น Google Sheet ข้อความ/เสียงที่ใช้บันทึกด่วนจะถูกส่งไปให้ Google ประมวลผล</p>
+    <div class="dact">${c.key ? '<button class="btn danger" value="clear" formnovalidate>เลิกใช้</button>' : ''}<button class="btn" type="button" id="gemTest">ทดสอบ</button><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
+    if (v === 'clear') { localStorage.removeItem('gemini'); toast('เลิกใช้ Gemini แล้ว'); return; }
+    if (v !== 'ok') return; const key = f.key.value.trim(); if (!key) { localStorage.removeItem('gemini'); return; }
+    localStorage.setItem('gemini', JSON.stringify({ key, model: f.model.value.trim() || 'gemini-flash-latest', on: f.on.checked })); toast('บันทึกแล้ว');
+  });
+  const f = $('dlgForm');
+  $('gemTest').onclick = async () => { const st = $('gemStat'); st.textContent = 'กำลังทดสอบ…';
+    try { const j = await geminiCall({ key: f.key.value.trim(), model: f.model.value.trim() }, [{ text: 'ตอบ JSON {"ok":true}' }]); st.textContent = j && j.ok ? '✓ ใช้ได้' : 'ตอบกลับมาแปลก ลองใหม่'; }
+    catch (e) { st.textContent = 'ใช้ไม่ได้: ' + e.message; } };
+}
+/* ---------- เลือกวันและเวลา ---------- */
+function dateTimeDialog(d0, t0, done){
+  let [y, m] = d0.split('-').map(Number), sel = d0;
+  const hh = +t0.slice(0, 2) || 0, mm = +t0.slice(3, 5) || 0;
+  const wheel = (n, cur, name) => `<div class="wheel" data-w="${name}">${Array.from({ length: n }, (_, i) => `<div class="wi${i === cur ? ' on' : ''}" data-v="${i}">${pad(i)}</div>`).join('')}</div>`;
+  dialog(`<h3>วันและเวลา</h3>
+    <div class="calnav"><button type="button" data-cm="-12" aria-label="ปีก่อน">«</button><button type="button" data-cm="-1" aria-label="เดือนก่อน">‹</button><b id="dtMon"></b><button type="button" data-cm="1" aria-label="เดือนถัดไป">›</button><button type="button" data-cm="12" aria-label="ปีถัดไป">»</button></div>
+    <div class="dtcal" id="dtCal"></div>
+    <div class="dttime"><span>เวลา</span>${wheel(24, hh, 'h')}<b>:</b>${wheel(60, mm, 'm')}<button type="button" class="btn ghost" id="dtNow">ตอนนี้</button></div>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">ยืนยัน</button></div>`, v => {
+    if (v !== 'ok') return; done(sel, pad(val.h) + ':' + pad(val.m));
+  });
+  const f = $('dlgForm'), ROW = 40, val = { h: hh, m: mm }; // จำค่าไว้ เพราะตอนปิดหน้าต่างอ่านตำแหน่งเลื่อนไม่ได้แล้ว
+  const pick = n => { const w = f.querySelector(`[data-w=${n}]`); return Math.max(0, Math.min(n === 'h' ? 23 : 59, Math.round(w.scrollTop / ROW))); };
+  const setW = (n, v, smooth) => { const w = f.querySelector(`[data-w=${n}]`); w.scrollTo({ top: v * ROW, behavior: smooth ? 'smooth' : 'auto' }); };
+  f.querySelectorAll('.wheel').forEach(w => { let t; w.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const v = pick(w.dataset.w); val[w.dataset.w] = v; w.querySelectorAll('.wi').forEach(x => x.classList.toggle('on', +x.dataset.v === v)); }, 60); }, { passive: true });
+    w.onclick = e => { const x = e.target.closest('.wi'); if (x) { val[w.dataset.w] = +x.dataset.v; setW(w.dataset.w, +x.dataset.v, true); } }; });
+  requestAnimationFrame(() => { setW('h', hh); setW('m', mm); });
+  const draw = () => {
+    $('dtMon').textContent = TH_MONTHS[m - 1] + ' ' + (y + 543);
+    const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+    let h = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'].map(x => `<span class="wd">${x}</span>`).join('');
+    for (let i = 0; i < first; i++) h += '<span></span>';
+    for (let dd = 1; dd <= days; dd++) { const ds = y + '-' + pad(m) + '-' + pad(dd);
+      h += `<button type="button" data-dd="${ds}" class="${ds === sel ? 'on' : ''}${ds === today() ? ' today' : ''}">${dd}</button>`; }
+    $('dtCal').innerHTML = h;
+  };
+  f.querySelector('.calnav').onclick = e => { const b = e.target.closest('[data-cm]'); if (!b) return; const d = new Date(y, m - 1 + (+b.dataset.cm), 1); y = d.getFullYear(); m = d.getMonth() + 1; draw(); };
+  $('dtCal').onclick = e => { const b = e.target.closest('[data-dd]'); if (!b) return; sel = b.dataset.dd; draw(); };
+  $('dtNow').onclick = () => { const n = nowStamp(); sel = today(); y = +sel.slice(0, 4); m = +sel.slice(5, 7); draw(); val.h = +n.slice(11, 13); val.m = +n.slice(14, 16); setW('h', val.h, true); setW('m', val.m, true); };
+  draw();
 }
 /* ---------- งบประมาณรายหมวด ---------- */
 const budgetOf = name => { const c = catList(T_EXP).find(c => c.name === name); return c ? c.budget || 0 : 0; };
@@ -610,7 +816,7 @@ function renderHistory(){
     const exp = ts.filter(t => t.type === T_EXP).reduce((a,t) => a + t.amount, 0);
     const inc = ts.filter(t => t.type === T_INC).reduce((a,t) => a + t.amount, 0);
     const [y,m,dd] = d.split('-').map(Number), wd = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][new Date(y,m-1,dd).getDay()];
-    return `<div class="day"><div class="dayhead"><b>${dd} ${esc(TH_MONTHS[m-1])}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(s(t.createdAt).slice(11,16))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
+    return `<div class="day"><div class="dayhead"><b>${dd} ${esc(TH_MONTHS[m-1])}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(txTime(t))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
   }).join('');
 }
 
@@ -624,13 +830,16 @@ function renderHome(){
     const per = new Map(ws.map(w => [w.name, { mi: 0, mx: 0, dx: 0 }]));
     liveTx().forEach(t => { if (!t.date.startsWith(mo)) return; const p = per.get(t.wallet); if (!p) return;
       if (t.type === T_INC) p.mi += t.amount; if (t.type === T_EXP) { p.mx += t.amount; if (t.date === today()) p.dx += t.amount; } });
-    const sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name))).join('|');
+    const sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id))).join('|');
     const car = $('homeCar');
     if (car.dataset.sig !== sig) {
       car.dataset.sig = sig;
-      car.innerHTML = ws.map(w => { const v = b.get(w.name) || 0, p = per.get(w.name);
-        return `<div class="hero homehero hslide" data-wid="${esc(w.id)}"><span>${esc(w.name)}${w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 ? 'neg' : ''}">${esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
-          <div class="hk"><div><small>เดือนนี้รับ</small><b>${esc(baht(p.mi))}</b></div><div><small>เดือนนี้จ่าย</small><b>${esc(baht(p.mx))}</b></div><div><small>วันนี้จ่าย</small><b>${esc(baht(p.dx))}</b></div></div></div>`; }).join('');
+      car.innerHTML = ws.map(w => { const v = b.get(w.name) || 0, p = per.get(w.name), cf = cardCfg(w.id);
+        const val = { mi: p.mi, mx: p.mx, dx: p.dx, net: p.mi - p.mx, op: w.opening || 0 };
+        const figs = cf.show.filter(k => CARD_FIGS[k]).slice(0, 3);
+        return `<div class="hero homehero hslide card-${esc(cf.theme)}" data-wid="${esc(w.id)}"><button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+          <span>${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}">${cf.hide ? '฿ ••••' : esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
+          ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CARD_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(baht(val[k]))}</b></div>`).join('')}</div>` : ''}</div>`; }).join('');
       requestAnimationFrame(() => { car.scrollLeft = idx * car.clientWidth; });
     }
     $('homeDots').innerHTML = ws.length > 1 ? ws.map((w, i) => `<button type="button" class="${i === idx ? 'on' : ''}" data-hw="${i}" aria-label="${esc(w.name)}"></button>`).join('') : '';
@@ -643,6 +852,27 @@ function renderHome(){
   $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
   const recent = liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
   $('homeList').innerHTML = recent.length ? itemsHtml(recent) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + มุมขวาล่างเพื่อเริ่มบันทึก</div>';
+}
+/* ---------- ปรับแต่งการ์ดกระเป๋า (เก็บในเครื่อง) ---------- */
+const CARD_FIGS = { mi: 'เดือนนี้รับ', mx: 'เดือนนี้จ่าย', dx: 'วันนี้จ่าย', net: 'เดือนนี้คงเหลือ', op: 'ยอดยกมา' };
+const CARD_THEMES = [['navy','กรมท่า'],['ocean','ทะเล'],['forest','ป่า'],['sunset','ส้ม'],['berry','เบอร์รี่'],['graphite','กราไฟต์'],['gold','ทอง']];
+const cardKey = id => 'card:' + curBookId() + ':' + id;
+function cardCfg(id){ let c = null; try { c = JSON.parse(localStorage.getItem(cardKey(id)) || 'null'); } catch {} return Object.assign({ theme: 'navy', show: ['mi','mx','dx'], hide: false, label: '' }, c || {}); }
+function cardDialog(id){
+  const w = S.wallets.get(id); if (!w) return; const c = cardCfg(id);
+  dialog(`<h3>ปรับแต่งการ์ด “${esc(w.name)}”</h3>
+    <div><span class="lbl2">สี</span><div class="themes">${CARD_THEMES.map(([k, n]) => `<label class="th card-${k}"><input type="radio" name="theme" value="${k}"${c.theme === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
+    <label><span>ข้อความบนการ์ด (เว้นว่าง = ชื่อกระเป๋า)</span><input name="label" maxlength="30" value="${esc(c.label)}"></label>
+    <div><span class="lbl2">ตัวเลขที่จะโชว์ (เลือกได้สูงสุด 3)</span>${Object.entries(CARD_FIGS).map(([k, n]) => `<label class="chk"><input type="checkbox" name="show" value="${k}"${c.show.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
+    <label class="chk"><input type="checkbox" name="hide"${c.hide ? ' checked' : ''}> ซ่อนตัวเลข (เวลาเปิดแอปต่อหน้าคนอื่น)</label>
+    <div class="dact"><button class="btn" value="reset" formnovalidate>ค่าเริ่มต้น</button><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
+    if (v === 'reset') { localStorage.removeItem(cardKey(id)); renderHome(); return; }
+    if (v !== 'ok') return;
+    const show = [...f.querySelectorAll('[name=show]:checked')].map(x => x.value).slice(0, 3);
+    localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || 'navy', show, hide: f.hide.checked, label: f.label.value.trim() }));
+    renderHome(); toast('บันทึกแล้ว');
+  });
+  const f = $('dlgForm'); f.addEventListener('change', e => { if (e.target.name !== 'show') return; const on = f.querySelectorAll('[name=show]:checked'); if (on.length > 3) { e.target.checked = false; toast('เลือกได้สูงสุด 3 ตัว'); } });
 }
 // เลื่อนการ์ดกระเป๋า: นิ้วปัด (มือถือ) หรือลูกศร/จุด (คอม)
 function homeGo(i){ const ws = walletList(); if (!ws[i]) return; const car = $('homeCar'); car.scrollTo({ left: i * car.clientWidth, behavior: 'smooth' }); }
@@ -1806,7 +2036,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.9.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.9.0', '15 ธ.ค. 2569', ['หน้าแรกเลื่อนดูทีละกระเป๋า (ปัดซ้ายขวา หรือลูกศรบนคอม) พร้อมจุดบอกตำแหน่ง', 'ลบกระเป๋าได้ และปิด/ออกจากบัญชีร่วมได้', 'หลายบัญชี: สร้างบัญชีใหม่แยกข้อมูลกันหมด สลับได้ที่มุมขวาบนหน้าแรก', 'สร้างบัญชีร่วมง่ายขึ้น: ตั้งชื่อเอง แล้วเลือก หนี้ หรือ เก็บเงินรวม', 'ปุ่มกลับใหญ่ขึ้น หน้าต่างเลื่อนได้บนมือถือ']],
+  ['0.9.0', '15 ธ.ค. 2569', ['หน้าแรกเลื่อนดูทีละกระเป๋า (ปัดซ้ายขวา หรือลูกศรบนคอม) พร้อมจุดบอกตำแหน่ง', 'ลบกระเป๋าได้ และปิด/ออกจากบัญชีร่วมได้', 'หลายบัญชี: สร้างบัญชีใหม่แยกข้อมูลกันหมด สลับได้ที่มุมขวาบนหน้าแรก', 'สร้างบัญชีร่วมง่ายขึ้น: ตั้งชื่อเอง แล้วเลือก หนี้ หรือ เก็บเงินรวม', 'ปุ่มกลับใหญ่ขึ้น หน้าต่างเลื่อนได้บนมือถือ', 'บันทึกด่วน: พิมพ์หรือพูดเป็นประโยค เช่น “ข้าวมันไก่ 50 เงินสด” แอปกรอกให้ (ใช้ได้ไม่ต้องมีเน็ต) หรือใช้ Gemini ด้วย key ของตัวเอง', 'เลือกวันและเวลาของรายการได้', 'ฟันเฟืองบนการ์ดกระเป๋า: เปลี่ยนสี ข้อความ และตัวเลขที่จะโชว์', 'ส่งฟีดแบ็กในแอปได้เลย พิมพ์แล้วกดส่ง']],
   ['0.8.1', '15 ธ.ค. 2569', ['แอปอัปเดตเป็นเวอร์ชันใหม่ให้เองเมื่อเปิดแอป ไม่ต้องปิดเปิดหลายรอบ']],
   ['0.8.0', '15 ธ.ค. 2569', ['หน้าแรกใหม่: ดูยอดเดือนนี้และรายการล่าสุด กดปุ่ม + มุมขวาล่างเพื่อบันทึก', 'บัญชีร่วมแบบ “ต้องแนบสลิปเท่านั้น” ยอดเปลี่ยนได้เฉพาะรายการที่มีสลิปและอีกฝ่ายยืนยัน', 'ใส่ SlipOK ของตัวเองเพื่อตรวจสลิปกับธนาคารได้ (ไม่บังคับ)']],
   ['0.7.0', '15 ธ.ค. 2569', ['สำรองข้อมูลลง Google Drive อัตโนมัติวันละครั้ง และกดสำรองเองได้ เก็บ 30 ชุดล่าสุด', 'กู้คืนข้อมูลสำรอง เลือกได้ว่าจะกู้ข้อมูลส่วนตัวหรือบัญชีร่วมใบไหน', 'บัญชีร่วมมีแท็บ “บันทึก” จดว่าใครทำอะไรเมื่อไรอัตโนมัติ', 'ปุ่มส่งฟีดแบ็ก และเลขเวอร์ชัน']],
@@ -1821,10 +2051,30 @@ function changelogDialog(){
   dialog(`<h3>มีอะไรใหม่</h3><div class="chlog">${CHANGELOG.map(([v, d, items]) => `<h4>เวอร์ชัน ${esc(v)} <small>${esc(d)}</small></h4><ul>${items.map(x => '<li>' + esc(x) + '</li>').join('')}</ul>`).join('')}</div>
     <div class="dact"><button class="btn" value="close">ปิด</button></div>`, () => {});
 }
-function feedbackUrl(){
-  const u = s(CFG.FEEDBACK_URL); if (!u) return '';
-  const info = 'v' + APP_VERSION + ' ' + (navigator.userAgent.match(/\(([^)]+)\)/) || ['', ''])[1];
-  return u.replace(/\{v\}/g, encodeURIComponent(info));
+// ฟีดแบ็กส่งเข้า Google Form ของเจ้าของแอปเบื้องหลัง ไม่ต้องออกจากแอป
+// CFG.FEEDBACK_URL = ลิงก์ “กรอกข้อมูลล่วงหน้า” ของฟอร์ม โดยกรอกช่องข้อความว่า MSG และช่องเวอร์ชันว่า VER
+function feedbackForm(){
+  const u = s(CFG.FEEDBACK_URL); if (!u) return null;
+  try {
+    const url = new URL(u), msg = [...url.searchParams].find(([k, v]) => /^entry\.\d+$/.test(k) && v === 'MSG');
+    if (!msg) return null;
+    const ver = [...url.searchParams].find(([k, v]) => /^entry\.\d+$/.test(k) && v === 'VER');
+    return { action: url.origin + url.pathname.replace(/\/(viewform|formResponse)$/, '') + '/formResponse', msg: msg[0], ver: ver && ver[0] };
+  } catch { return null; }
+}
+function feedbackDialog(){
+  const fm = feedbackForm(); if (!fm) return;
+  const info = 'v' + APP_VERSION + ' · ' + (navigator.userAgent.match(/\(([^)]+)\)/) || ['', ''])[1];
+  dialog(`<h3>ส่งฟีดแบ็ก / แจ้งปัญหา</h3>
+    <label><span>อยากบอกอะไรเรา</span><textarea name="msg" rows="5" required maxlength="3000" placeholder="เช่น เจอปัญหาตรงไหน หรืออยากได้ฟีเจอร์อะไร"></textarea></label>
+    <p class="small muted">ส่งแบบไม่ระบุชื่อ แนบเลขเวอร์ชันและรุ่นเครื่องไปด้วยเพื่อช่วยแก้ปัญหา (${esc(info)})</p>
+    <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">ส่ง</button></div>`, async (v, f) => {
+    if (v !== 'ok') return; const msg = f.msg.value.trim(); if (!msg) return;
+    if (!navigator.onLine) { toast('ต้องต่อเน็ตก่อนส่งฟีดแบ็ก', true); return; }
+    const body = new URLSearchParams(); if (fm.ver) { body.set(fm.msg, msg); body.set(fm.ver, info); } else body.set(fm.msg, msg + '\n\n— ' + info); // ฟอร์มไม่มีช่องเวอร์ชัน ต่อท้ายข้อความแทน
+    try { await fetch(fm.action, { method: 'POST', mode: 'no-cors', body }); toast('ส่งแล้ว ขอบคุณมากครับ'); }
+    catch { toast('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', true); }
+  });
 }
 async function checkNewVersion(){
   const seen = s(await kv.get('seenVersion'));
@@ -1901,15 +2151,18 @@ async function menuDialog(){
       <button class="mi" value="backup">สำรองข้อมูลตอนนี้</button>
       <button class="mi" value="restore">กู้คืนข้อมูลสำรอง</button>
       <label class="mi chk"><input type="checkbox" id="autoBk" ${bkAuto ? 'checked' : ''}> สำรองอัตโนมัติวันละครั้ง (เก็บ ${BK_KEEP} ชุดล่าสุด)</label>` : ''}
+      <button class="mi" value="gemini">ผู้ช่วย AI (Gemini) ${geminiOn() ? '· เปิดใช้อยู่' : '· ไม่บังคับ'}</button>
       ${S.mode === 'google' ? `<button class="mi" value="slipok">ตรวจสลิปกับธนาคาร (SlipOK) ${slipokReady() ? '· เปิดใช้อยู่' : '· ไม่บังคับ'}</button>` : ''}
       ${'Notification' in window && Notification.permission !== 'granted' && S.mode === 'google' ? '<button class="mi" value="notif">เปิดแจ้งเตือนบนเครื่อง (บัญชีร่วม)</button>' : ''}
-      ${feedbackUrl() ? `<a href="${esc(feedbackUrl())}" target="_blank" rel="noopener">ส่งฟีดแบ็ก / แจ้งปัญหา</a>` : ''}
+      ${feedbackForm() ? '<button class="mi" value="feedback">ส่งฟีดแบ็ก / แจ้งปัญหา</button>' : ''}
       <button class="mi" value="signout">${S.mode === 'demo' ? 'ล้างข้อมูลในเครื่องนี้' : 'ออกจากระบบ'}</button>
     </div>
     <div class="ver"><span>เวอร์ชัน ${APP_VERSION}<span class="beta">${APP_STAGE}</span></span><button type="submit" value="news">มีอะไรใหม่</button></div>
     <div class="dact"><button class="btn" value="close">ปิด</button></div>`, v => {
     if (v === 'news') changelogDialog();
+    if (v === 'feedback') feedbackDialog();
     if (v === 'slipok') slipokDialog();
+    if (v === 'gemini') geminiDialog();
     if (v === 'sync') scheduleSync(0);
     if (v === 'backup') backupNow();
     if (v === 'restore') restoreDialog();
@@ -1941,7 +2194,11 @@ function bind(){
   $('btnDemo').onclick = enterLocal;
   $('keys').onclick = e => { const b = e.target.closest('[data-k]'); if (b) pressKey(b.dataset.k); };
   $('amount').addEventListener('input', updateAmt);
-  $('date').addEventListener('change', renderEntry);
+  $('quickForm').onsubmit = e => { e.preventDefault(); runQuick(); };
+  { const mb = $('btnMic'); let held = false;
+    mb.addEventListener('pointerdown', e => { e.preventDefault(); held = true; micStart(); });
+    ['pointerup','pointerleave','pointercancel'].forEach(ev => mb.addEventListener(ev, () => { if (held) { held = false; micStop(); } })); }
+  $('dateBtn').onclick = () => dateTimeDialog($('date').value || today(), $('time').value || nowStamp().slice(11, 16), (d, t) => { $('date').value = d; $('time').value = t; renderEntry(); });
   $('fromGrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.wallet = b.dataset.w; renderEntry(); };
   $('netChart').addEventListener('pointermove', netPick); $('netChart').addEventListener('click', netPick);
   document.addEventListener('keydown', e => { if (S.view !== 'entry' || e.target.matches('input,textarea,select') || $('dlg').open || e.metaKey || e.ctrlKey) return;
@@ -1977,6 +2234,7 @@ function bind(){
     const gl = e.target.closest('[data-goal]'); if (gl) return goalDialog(gl.dataset.goal);
     const adj = e.target.closest('[data-adj]'); if (adj) return adjustDialog(adj.dataset.adj);
     const wd = e.target.closest('[data-wdel]'); if (wd) return deleteWalletDialog(wd.dataset.wdel);
+    const cs = e.target.closest('[data-cset]'); if (cs) return cardDialog(cs.dataset.cset);
     const hw = e.target.closest('.hshared [data-shopen]'); if (hw) return;
     const ok = e.target.closest('[data-ok]'); if (ok) return confirmTx(ok.dataset.ok);
     const sk = e.target.closest('[data-skip]'); if (sk) return skipTx(sk.dataset.skip);

@@ -52,6 +52,8 @@
 
     <!-- บันทึก -->
     <section id="v-entry" class="view">
+      <form class="quick" id="quickForm" autocomplete="off"><input id="quick" enterkeyhint="done" placeholder="พิมพ์หรือพูด เช่น ข้าวมันไก่ 50 เงินสด" aria-label="บันทึกด่วน"><button type="button" id="btnMic" class="mic" aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="go" aria-label="กรอกให้">กรอก</button></form>
+      <p class="quickhint" id="quickHint" hidden></p>
       <div class="seg" id="typeSeg" role="tablist">
         <button data-type="รายจ่าย" class="on">รายจ่าย</button>
         <button data-type="รายรับ">รายรับ</button>
@@ -70,7 +72,7 @@
         </div>
         <div class="opts">
           <input id="note" autocomplete="off" placeholder="โน้ต (ไม่ใส่ก็ได้)" aria-label="โน้ต">
-          <label class="datebtn"><span id="dateLbl">วันนี้</span><input type="date" id="date" aria-label="วันที่"></label>
+          <button type="button" class="datebtn" id="dateBtn" aria-label="วันและเวลา"><span id="dateLbl">วันนี้</span></button><input type="hidden" id="date"><input type="hidden" id="time">
         </div>
         <div class="chips" id="walletChips" aria-label="กระเป๋า"></div>
         <div class="keys" id="keys">
