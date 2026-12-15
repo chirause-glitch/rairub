@@ -455,3 +455,10 @@ dialog .th span{color:#fff;font-weight:600;font-size:13px;text-shadow:0 1px 2px 
 html:not([lang=th]) .cat{font-size:12.5px}
 html:not([lang=th]) .cat span{-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere}
 .legal{font-size:13px;color:var(--mut);margin:14px 0 0;text-align:center}.legal a{color:inherit}
+/* เลือกบัญชี Google */
+.accts{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.acct{display:flex;align-items:center;gap:6px}
+.acct .mi,.accts>.mi{flex:1;border:0;border-radius:14px;background:var(--chip);padding:8px 12px;min-height:52px;font-size:16px;color:inherit;display:flex;align-items:center;gap:10px;min-width:0;text-align:left}
+.acct .mi span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{flex:none;width:32px;height:32px;border-radius:50%;background:var(--card,#fff);display:grid;place-items:center;font-weight:700;text-transform:uppercase}
+.acct .x{flex:none;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--mut);font-size:22px}
