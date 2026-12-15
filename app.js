@@ -624,7 +624,8 @@ async function toWav(blob){
     w(0, 'RIFF'); out.setUint32(4, 36 + len * 2, true); w(8, 'WAVE'); w(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
     out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, 'data'); out.setUint32(40, len * 2, true);
     for (let k = 0; k < len; k++) { const v = Math.max(-1, Math.min(1, src[Math.floor(k * ratio)] || 0)); out.setInt16(44 + k * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
-    return new Blob([out.buffer], { type: 'audio/wav' });
+    let peak = 0; for (let k = 0; k < src.length; k++) { const a = Math.abs(src[k]); if (a > peak) peak = a; }
+    const wb = new Blob([out.buffer], { type: 'audio/wav' }); wb.peak = peak; wb.secs = buf.duration; return wb;
   } finally { try { ctx.close(); } catch {} }
 }
 const blobB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); });
@@ -648,17 +649,23 @@ function voiceToggle(ui, done){
       if (blob.size < 1000) { ui.hint('ยังไม่ได้ยินเสียง แตะไมค์แล้วพูด จากนั้นแตะอีกครั้งเพื่อหยุด', true); return; }
       ui.hint('กำลังให้ Gemini ฟัง…');
       let audio;
-      try { audio = { mime: 'audio/wav', data: await blobB64(await toWav(blob)) }; }
-      catch (e) { console.warn('wav', e); audio = { mime: type === 'audio/mp4' ? 'audio/aac' : type, data: await blobB64(blob) }; }
+      let wav = null; try { wav = await toWav(blob); } catch (e) { console.warn('wav', e); }
+      // ถ้าแปลงแล้วเงียบ (บางเครื่องถอดรหัส mp4 ไม่ได้) ส่งไฟล์เดิมไปแทน: mp4 ส่งเป็น video/mp4 ซึ่ง Gemini รับ
+      const silent = wav && wav.peak < 0.003;
+      try { if (!wav || silent) throw new Error('raw'); audio = { mime: 'audio/wav', data: await blobB64(wav), secs: wav.secs }; }
+      catch { audio = { mime: type === 'audio/mp4' ? 'video/mp4' : type, data: await blobB64(blob), secs: wav ? wav.secs : 0 }; }
       try { await done(audio); }
       catch (e) { console.error(e); ui.hint(e.status && GEM_BUSY(e.status) ? e.message : I18.T('Gemini ฟังไม่สำเร็จ') + ': ' + errText(e), true); }
     };
-    rec.start(250); vT = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 30000);
+    rec.start(); vT = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 30000);
   }).catch(e => { vBusy = false; ui.on(false);
     ui.hint(e && e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตไมค์ ไปที่ ตั้งค่า > Safari (หรือเบราว์เซอร์ที่ใช้) > ไมโครโฟน แล้วเลือก อนุญาต หรือใช้ไมค์บนคีย์บอร์ดแทน' : I18.T('เปิดไมค์ไม่ได้') + ': ' + errText(e && (e.name + ' ' + e.message)), true); });
 }
 function micGemini(){
-  voiceToggle({ hint: micHint, on: micOn, noMic: () => $('quick').focus() }, async audio => applyQuick(await geminiParse({ audio }, t => micHint(t)), 'ai'));
+  voiceToggle({ hint: micHint, on: micOn, noMic: () => $('quick').focus() }, async audio => { const q = await geminiParse({ audio }, t => micHint(t));
+    if (q.heard) $('quick').value = q.heard;
+    if (!q.heard && !q.amount) { micHint(I18.T('Gemini ไม่ได้ยินคำพูด ลองพูดใกล้ไมค์อีกครั้ง') + ` (${(audio.secs || 0).toFixed(1)}s)`, true); return; }
+    applyQuick(q, 'ai'); });
 }
 // พูดแล้วแปลงเป็นข้อความในเครื่อง (ระบบรู้จำเสียงของเบราว์เซอร์) แล้วค่อยส่งข้อความไปวิเคราะห์
 // ถ้าเครื่องเคยปฏิเสธ (เช่นแอปบนหน้าโฮมของ iPhone) จำไว้ แล้วใช้การอัดเสียงส่ง Gemini แทน
@@ -726,7 +733,7 @@ async function geminiParse({ text, audio }, onWait){
   const cfg = gemCfg();
   const ex = catList(T_EXP).map(c => c.name), inc = catList(T_INC).map(c => c.name), ws = walletList().map(w => w.name);
   const prompt = `คุณช่วยกรอกรายการรายรับรายจ่ายภาษาไทย วันนี้คือ ${today()} เวลา ${nowStamp().slice(11, 16)}
-${audio ? 'ฟังเสียงที่แนบมา แล้ว' : 'อ่านข้อความนี้ แล้ว'}ตอบเป็น JSON เท่านั้น รูปแบบ {"type":"รายจ่าย|รายรับ|โอน","amount":ตัวเลข,"category":"","wallet":"","toWallet":"","date":"YYYY-MM-DD","time":"HH:MM หรือว่าง","note":"สั้นๆ"}
+${audio ? 'ฟังเสียงที่แนบมา แล้ว' : 'อ่านข้อความนี้ แล้ว'}ตอบเป็น JSON เท่านั้น รูปแบบ {"heard":"${audio ? "สิ่งที่ได้ยินแบบคำต่อคำ (ถ้าไม่ได้ยินอะไรให้เว้นว่าง)" : ""}","type":"รายจ่าย|รายรับ|โอน","amount":ตัวเลข,"category":"","wallet":"","toWallet":"","date":"YYYY-MM-DD","time":"HH:MM หรือว่าง","note":"สั้นๆ"}
 หมวดรายจ่ายที่มี: ${ex.join(', ')}
 หมวดรายรับที่มี: ${inc.join(', ')}
 กระเป๋าที่มี: ${ws.join(', ')}
@@ -736,7 +743,7 @@ ${audio ? 'ฟังเสียงที่แนบมา แล้ว' : 'อ
   const type = [T_EXP, T_INC, T_TRF].includes(j.type) ? j.type : T_EXP;
   const okW = n => ws.includes(n) ? n : '';
   return { type, amount: Math.abs(num(j.amount)) || 0, cat: catOf(s(j.category), type) ? s(j.category) : '', wallet: okW(s(j.wallet)), toWallet: okW(s(j.toWallet)),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(s(j.date)) ? s(j.date) : '', time: /^\d{2}:\d{2}$/.test(s(j.time)) ? s(j.time) : '', note: s(j.note).slice(0, 80) };
+    date: /^\d{4}-\d{2}-\d{2}$/.test(s(j.date)) ? s(j.date) : '', time: /^\d{2}:\d{2}$/.test(s(j.time)) ? s(j.time) : '', heard: s(j.heard).slice(0, 200), note: s(j.note).slice(0, 80) };
 }
 function geminiDialog(){
   const c = gemCfg() || {};
@@ -2186,8 +2193,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.12.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.12.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.12.1', '15 ธ.ค. 2569', ['ไมค์: แสดงข้อความที่ Gemini ได้ยินในช่องพิมพ์ เตือนเมื่อไมค์ไม่ได้รับเสียง และแก้การอัดเสียงบน iPhone']],
   ['0.12.0', '15 ธ.ค. 2569', ['พูดใส่ไมค์แล้วแปลงเป็นข้อความในเครื่องก่อน เห็นข้อความที่พูด แล้วจึงส่งข้อความให้ Gemini วิเคราะห์ (ถ้าเครื่องแปลงเองไม่ได้ จะส่งเสียงไปแทน)']],
   ['0.11.1', '15 ธ.ค. 2569', ['Gemini คนใช้เยอะ (503): ลองใหม่ให้เอง แล้วสลับไปใช้รุ่นอื่นอัตโนมัติ']],
   ['0.11.0', '15 ธ.ค. 2569', ['ถามผู้ช่วย AI (Gemini) ที่หน้าแรก: กดคำถามแนะนำแล้วตอบเลย หรือพิมพ์/พูดถามเอง', 'แก้ Gemini ฟังเสียงไม่ได้บน iPhone (แปลงเสียงเป็น WAV ก่อนส่ง) และแสดงสาเหตุเมื่อใช้ไม่ได้']],
