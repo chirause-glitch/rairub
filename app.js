@@ -14,10 +14,10 @@ const TABS = {
     head: ['id','วันที่','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','กระเป๋าปลายทาง','โน้ต','สถานะ','มาจากรายการประจำ','บันทึกเมื่อ','แก้ไขเมื่อ','ลบแล้ว'],
     toRow: o => [o.id,o.date,o.type,o.amount,o.cat||'',o.wallet||'',o.toWallet||'',o.note||'',o.status||'บันทึกแล้ว',o.recId||'',o.createdAt||'',o.updatedAt||'',o.deleted?1:0],
     fromRow: r => ({id:s(r[0]),date:toDate(r[1]),type:s(r[2]),amount:num(r[3]),cat:s(r[4]),wallet:s(r[5]),toWallet:s(r[6]),note:s(r[7]),status:s(r[8])||'บันทึกแล้ว',recId:s(r[9]),createdAt:s(r[10]),updatedAt:s(r[11]),deleted:num(r[12])===1}) },
-  cats: { title: 'หมวด', last: 'G',
-    head: ['id','ชื่อหมวด','ประเภท','สี','ลำดับ','ซ่อน','งบต่อเดือน'],
-    toRow: o => [o.id,o.name,o.type,o.color||'',o.order||0,o.hidden?1:0,o.budget||''],
-    fromRow: r => ({id:s(r[0]),name:s(r[1]),type:s(r[2])||T_EXP,color:s(r[3]),order:num(r[4]),hidden:num(r[5])===1,budget:Math.max(0,num(r[6]))}) },
+  cats: { title: 'หมวด', last: 'H',
+    head: ['id','ชื่อหมวด','ประเภท','สี','ลำดับ','ซ่อน','งบต่อเดือน','ไอคอน'],
+    toRow: o => [o.id,o.name,o.type,o.color||'',o.order||0,o.hidden?1:0,o.budget||'',o.icon||''],
+    fromRow: r => ({id:s(r[0]),name:s(r[1]),type:s(r[2])||T_EXP,color:s(r[3]),order:num(r[4]),hidden:num(r[5])===1,budget:Math.max(0,num(r[6])),icon:s(r[7]).trim()}) },
   wallets: { title: 'กระเป๋า', last: 'F',
     head: ['id','ชื่อกระเป๋า','ประเภท','ยอดยกมา','ลำดับ','ซ่อน'],
     toRow: o => [o.id,o.name,o.type||'',o.opening||0,o.order||0,o.hidden?1:0],
@@ -234,7 +234,7 @@ function formulas(){
   ];
 }
 // อัปเดตชีตที่สร้างด้วยเวอร์ชันก่อน (ทำซ้ำได้โดยไม่เสียข้อมูล)
-const SCHEMA = 4;
+const SCHEMA = 5;
 async function migrate(id){
   const cur = await kv.get('schema') || 1;
   if (cur >= SCHEMA) return;
@@ -258,6 +258,8 @@ async function migrate(id){
     await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [
       { range: "'" + GOAL_TAB + "'!A1", values: [TABS.goals.head] }, { range: "'หมวด'!G1", values: [['งบต่อเดือน']] } ] }) });
   }
+  if (cur < 5)
+    await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'หมวด'!H1", values: [['ไอคอน']] }] }) });
   await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { schema: String(SCHEMA) } }) });
   await kv.set('schema', SCHEMA);
 }
@@ -277,6 +279,7 @@ async function sync(){
     await ensureEmail();
     const id = await ensureSheet();
     await migrate(id);
+    await carryLocal(id);
     await push(id);
     await pull(id);
     await runRecurring();
@@ -290,6 +293,22 @@ async function sync(){
     S.syncing = false; renderBadge(); renderBanners();
   }
   if (S.queue.some(q => (q.seq || 0) > maxSeq) && !S.needLogin && !S.syncErr) scheduleSync(500); // มีรายการใหม่ระหว่างซิงค์
+}
+// รวมข้อมูลที่บันทึกก่อนล็อกอินเข้ากับชีต (หมวด/กระเป๋าที่ชื่อซ้ำใช้ของในชีต)
+async function carryLocal(id){
+  if (!(await kv.get('carry'))) return;
+  let snap = await kv.get('carrySnap');
+  if (!snap) { snap = {}; for (const k of ['tx','cats','wallets','rec','goals']) snap[k] = [...S[k].values()]; await kv.set('carrySnap', snap); }
+  await pull(id);
+  const ck = o => o.type + '|' + o.name, rc = new Map([...S.cats.values()].map(c => [ck(c), c]));
+  for (const c of snap.cats) { const ex = rc.get(ck(c));
+    if (!ex) await saveObj('cats', c);
+    else if ((!ex.budget && c.budget) || (!ex.icon && c.icon)) await saveObj('cats', { ...ex, budget: ex.budget || c.budget || 0, icon: ex.icon || c.icon || '' }); }
+  const rw = new Map([...S.wallets.values()].map(w => [w.name, w]));
+  for (const w of snap.wallets) { const ex = rw.get(w.name);
+    if (!ex) await saveObj('wallets', w); else if (!ex.opening && w.opening) await saveObj('wallets', { ...ex, opening: w.opening }); }
+  for (const k of ['tx','rec','goals']) for (const o of snap[k]) if (!S[k].has(o.id)) await saveObj(k, o);
+  await kv.set('carry', 0); await kv.set('carrySnap', null);
 }
 // เขียนแถวลงแท็บ: id มีอยู่แล้ว = แก้แถวเดิม, ยังไม่มี = ต่อท้าย แล้วเอาออกจากคิว
 async function pushRows(id, T, items){
@@ -343,6 +362,10 @@ const liveTx = () => [...S.tx.values()].filter(t => !t.deleted && t.status !== S
 const waitingTx = () => [...S.tx.values()].filter(t => !t.deleted && t.status === ST_WAIT).sort((a,b) => a.date.localeCompare(b.date));
 const catList = type => [...S.cats.values()].filter(c => c.type === type && !c.hidden).sort((a,b) => a.order - b.order);
 const walletList = () => [...S.wallets.values()].filter(w => !w.hidden).sort((a,b) => a.order - b.order);
+// ไอคอนหมวด: ใช้ที่ผู้ใช้ตั้งเองก่อน ไม่มีก็เดาจากชื่อ ไม่เจอก็ใช้ตัวอักษรแรก
+const ICON_GUESS = [[/อาหาร|ข้าว|กิน/,'🍜'],[/เครื่องดื่ม|กาแฟ|ชานม|น้ำดื่ม/,'🧋'],[/น้ำมัน|เติมน้ำ/,'⛽'],[/เดินทาง|แท็กซี่|รถไฟ|bts|mrt/i,'🚕'],[/ของใช้|ในบ้าน/,'🧴'],[/ช้อป|ซื้อของ/,'🛍️'],[/บิล|ค่าไฟ|ค่าน้ำ/,'💡'],[/เน็ต|โทรศัพท์|มือถือ/,'📶'],[/ที่พัก|บ้าน|ห้อง|เช่า|คอนโด/,'🏠'],[/สุขภาพ|ยา|หมอ|รักษา/,'💊'],[/บันเทิง|หนัง|เพลง/,'🎬'],[/เกม/,'🎮'],[/เที่ยว/,'✈️'],[/การศึกษา|เรียน|หนังสือ/,'📚'],[/ครอบครัว|ลูก|พ่อ|แม่/,'👪'],[/ทำบุญ|บริจาค|ให้/,'🙏'],[/ของขวัญ|โบนัส/,'🎁'],[/เสื้อ|ผ้า/,'👕'],[/ตัดผม|ความงาม|ดูแลตัว/,'💇'],[/สัตว์|แมว|หมา/,'🐾'],[/มอไซ|รถ/,'🛵'],[/หนี้|ผ่อน|บัตร/,'💳'],[/ประกัน/,'🛡️'],[/ภาษี/,'🧾'],[/ลงทุน|หุ้น|ปันผล|ดอกเบี้ย/,'📈'],[/เงินเดือน|ค่าจ้าง/,'💼'],[/เสริม|ฟรีแลนซ์/,'🧰'],[/คืน/,'💸'],[/ออม/,'🐷'],[/อื่น/,'✨']];
+const catOf = (name, type) => [...S.cats.values()].find(c => c.name === name && c.type === type);
+function catIcon(name, type){ const c = catOf(name, type); if (c && c.icon) return c.icon; const g = ICON_GUESS.find(([re]) => re.test(name || '')); return g ? g[1] : initial(name); }
 const catColor = (name, type) => { const c = [...S.cats.values()].find(c => c.name === name && c.type === type); return (c && c.color) || '#5a6390'; };
 const pendingIds = () => new Set(S.queue.filter(q => q.kind === 'tx').map(q => q.id));
 function balances(){
@@ -369,41 +392,60 @@ function usageOrder(type){
 function renderEntry(){
   document.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.type === S.type));
   const isTrf = S.type === T_TRF;
-  $('catBlock').hidden = isTrf; $('toWalletField').hidden = !isTrf;
-  $('walletLbl').textContent = isTrf ? 'จาก' : 'กระเป๋า';
+  $('catBlock').hidden = isTrf; $('trfBlock').hidden = !isTrf; $('walletChips').hidden = isTrf;
   if (!isTrf) {
     const cats = usageOrder(S.type);
-    $('cats').innerHTML = cats.map(c => `<button type="button" class="cat${c.name===S.cat?' on':''}" data-cat="${esc(c.name)}"><i style="background:${esc(c.color||'#5a6390')}">${esc(initial(c.name))}</i>${esc(c.name)}</button>`).join('')
-      + `<button type="button" class="cat add" data-addcat="1"><i style="background:transparent;color:inherit">+</i>เพิ่มหมวด</button>`;
+    $('cats').innerHTML = cats.map(c => `<button type="button" class="cat${c.name===S.cat?' on':''}" data-cat="${esc(c.name)}" style="--c:${esc(c.color||'#5a6390')}"><i>${esc(catIcon(c.name, c.type))}</i><span>${esc(c.name)}</span></button>`).join('')
+      + `<button type="button" class="cat add" data-addcat="1"><i>+</i><span>เพิ่มหมวด</span></button>`;
   }
   const ws = walletList();
   if (!ws.some(w => w.name === S.wallet)) S.wallet = (ws[0]||{}).name || '';
-  $('walletChips').innerHTML = ws.map(w => `<button type="button" data-w="${esc(w.name)}" class="${w.name===S.wallet?'on':''}">${esc(w.name)}</button>`).join('');
+  const wbtn = (w, attr, on) => `<button type="button" data-${attr}="${esc(w.name)}" class="${on?'on':''}">${esc(w.name)}</button>`;
+  $('walletChips').innerHTML = ws.map(w => wbtn(w, 'w', w.name === S.wallet)).join('');
   if (isTrf) {
     if (!ws.some(w => w.name === S.toWallet) || S.toWallet === S.wallet) S.toWallet = (ws.find(w => w.name !== S.wallet)||{}).name || '';
-    $('toWalletChips').innerHTML = ws.filter(w => w.name !== S.wallet).map(w => `<button type="button" data-tw="${esc(w.name)}" class="${w.name===S.toWallet?'on':''}">${esc(w.name)}</button>`).join('');
+    $('fromGrid').innerHTML = ws.map(w => wbtn(w, 'w', w.name === S.wallet)).join('');
+    $('toWalletChips').innerHTML = ws.filter(w => w.name !== S.wallet).map(w => wbtn(w, 'tw', w.name === S.toWallet)).join('');
   }
   const editing = !!S.editing;
-  $('editNote').hidden = !editing;
-  $('editNote').textContent = editing && (S.tx.get(S.editing)||{}).status === ST_WAIT ? 'ตรวจยอดแล้วกดบันทึก เพื่อยืนยันรายการประจำ' : 'กำลังแก้ไขรายการ'; $('btnCancelEdit').hidden = !editing; $('btnDelete').hidden = !editing;
-  $('btnSave').textContent = editing ? 'บันทึกการแก้ไข' : 'บันทึก';
+  $('editBar').hidden = !editing;
+  $('editNote').textContent = editing && (S.tx.get(S.editing)||{}).status === ST_WAIT ? 'ตรวจยอดแล้วกด ✓ เพื่อยืนยัน' : 'กำลังแก้ไขรายการ';
+  $('btnSave').setAttribute('aria-label', editing ? 'บันทึกการแก้ไข' : 'บันทึก');
+  $('amtCat').textContent = isTrf ? (S.wallet + ' → ' + S.toWallet) : S.cat ? catIcon(S.cat, S.type) + ' ' + S.cat : 'เลือกหมวดด้านบน';
+  $('pad').dataset.type = S.type;
+  const d = $('date').value || today();
+  $('dateLbl').textContent = d === today() ? 'วันนี้' : (+d.slice(8)) + ' ' + TH_MONTHS[+d.slice(5,7)-1];
+  updateAmt();
   const td = today(), mo = td.slice(0,7); let dExp = 0, mExp = 0, mInc = 0;
   liveTx().forEach(t => { if (t.type === T_EXP) { if (t.date === td) dExp += t.amount; if (t.date.startsWith(mo)) mExp += t.amount; } if (t.type === T_INC && t.date.startsWith(mo)) mInc += t.amount; });
-  $('todayTotals').innerHTML = `<div><span>จ่ายวันนี้</span><b class="exp">${baht(dExp)}</b></div><div><span>เดือนนี้ จ่าย / รับ</span><b class="exp">${baht(mExp)}</b> <small class="inc">${baht(mInc)}</small></div>`;
-  $('recent').innerHTML = itemsHtml(sortTx(liveTx()).slice(0,6)) || '<div class="empty">ยังไม่มีรายการ ลองบันทึกรายการแรกได้เลย</div>';
+  $('todayTotals').innerHTML = `<div><span>วันนี้จ่าย</span><b class="exp">${baht(dExp)}</b></div><div><span>${TH_MONTHS[+mo.slice(5)-1]} จ่าย</span><b class="exp">${baht(mExp)}</b></div><div><span>${TH_MONTHS[+mo.slice(5)-1]} รับ</span><b class="inc">${baht(mInc)}</b></div>`;
+}
+// แป้นตัวเลขในแอป: บวกลบได้ เช่น 120+35-10
+function updateAmt(){
+  const v = $('amount').value, n = parseAmount(v.replace(/[+\-]$/, ''));
+  $('amtEq').textContent = /\d[+\-]\d/.test(v) && isFinite(n) ? '= ' + baht(n) : '';
+}
+function pressKey(k){
+  const el = $('amount'); let v = el.value.replace(/[^\d.+\-]/g, ''); const last = v.split(/[+\-]/).pop();
+  if (k === 'back') v = v.slice(0, -1);
+  else if (k === 'clear') v = '';
+  else if (k === '+' || k === '-') { if (!v || v === '.') return; v = v.replace(/[+\-.]$/, '') + k; }
+  else if (k === '.') { if (last.includes('.')) return; v += last ? '.' : '0.'; }
+  else { if (/\.\d\d$/.test(last) || last.replace('.', '').length >= 9) return; if (last === '0') v = v.slice(0, -1); v += k; }
+  el.value = v; updateAmt();
 }
 function itemHtml(t, pend){
   const isTrf = t.type === T_TRF, isAdj = t.type === T_ADJ;
   const title = isTrf ? `โอน ${t.wallet} → ${t.toWallet}` : isAdj ? 'ปรับยอด' : t.cat || '(ไม่มีหมวด)';
-  const color = isTrf ? '#0b1433' : isAdj ? '#5a6390' : catColor(t.cat, t.type);
+  const color = isTrf ? '#2aa7ad' : isAdj ? '#5a6390' : catColor(t.cat, t.type);
   const sign = t.type === T_INC || (isAdj && t.amount > 0) ? 'inc' : isTrf ? '' : 'exp';
   const amt = isAdj ? baht(t.amount) : (t.type === T_INC ? '+' : t.type === T_EXP ? '−' : '') + '฿' + nf.format(t.amount);
   const sub = [isTrf || isAdj ? '' : t.wallet, t.note, isAdj ? t.wallet : ''].filter(Boolean).join(' · ');
-  return `<button type="button" class="item" data-tx="${esc(t.id)}"><i style="background:${esc(color)}">${esc(isTrf?'⇄':isAdj?'±':initial(title))}</i><span class="mid"><b>${esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small></span><span class="amt ${sign}">${esc(amt)}</span></button>`;
+  return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="--c:${esc(color)}">${esc(isTrf?'⇄':isAdj?'±':catIcon(t.cat, t.type))}</i><span class="mid"><b>${esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small></span><span class="amt ${sign}">${esc(amt)}</span></button>`;
 }
 function itemsHtml(list){ const p = pendingIds(); return list.map(t => itemHtml(t, p)).join(''); }
 function resetForm(){
-  S.editing = null; $('amount').value = ''; $('note').value = ''; $('date').value = today(); S.cat = '';
+  S.editing = null; $('amount').value = ''; $('note').value = ''; $('date').value = today(); S.cat = ''; updateAmt();
 }
 function startEdit(id){
   const t = S.tx.get(id); if (!t) return;
@@ -413,7 +455,7 @@ function startEdit(id){
   showView('entry'); renderEntry(); window.scrollTo(0,0);
 }
 async function saveEntry(){
-  const amount = parseAmount($('amount').value);
+  const amount = parseAmount($('amount').value.replace(/[+\-]$/, ''));
   if (!(amount > 0)) { toast('ใส่จำนวนเงินก่อน'); $('amount').focus(); return; }
   if (S.type !== T_TRF && !S.cat) { toast('เลือกหมวดก่อน'); return; }
   if (!S.wallet) { toast('ยังไม่มีกระเป๋า เพิ่มที่แท็บกระเป๋า'); return; }
@@ -533,6 +575,8 @@ function renderHistory(){
   $('cal').hidden = !S.histCal; $('btnCal').classList.toggle('on', S.histCal);
   if (S.histCal) renderCal();
   $('dayFilter').hidden = !S.histDay; if (S.histDay) $('dayFilterLbl').textContent = 'เฉพาะ ' + dayLabel(S.histDay);
+  let mi = 0, me_ = 0; liveTx().forEach(t => { if (!t.date.startsWith(S.month)) return; if (t.type === T_INC) mi += t.amount; if (t.type === T_EXP) me_ += t.amount; });
+  $('histKpi').innerHTML = `<div><span>${esc(TH_MONTHS[+S.month.slice(5)-1])} รายจ่าย</span><b class="exp">${baht(me_)}</b></div><div><span>${esc(TH_MONTHS[+S.month.slice(5)-1])} รายรับ</span><b class="inc">${baht(mi)}</b></div>`;
   const q = $('search').value.trim().toLowerCase();
   const list = sortTx(liveTx().filter(t => t.date.startsWith(S.histDay || S.month) && (!q || [t.cat,t.wallet,t.toWallet,t.note,t.type].join(' ').toLowerCase().includes(q))));
   if (!list.length) { $('historyList').innerHTML = `<div class="empty">ไม่มีรายการใน${S.histDay ? 'วันนี้' : 'เดือนนี้'}</div>`; return; }
@@ -541,7 +585,8 @@ function renderHistory(){
   $('historyList').innerHTML = [...days].map(([d, ts]) => {
     const exp = ts.filter(t => t.type === T_EXP).reduce((a,t) => a + t.amount, 0);
     const inc = ts.filter(t => t.type === T_INC).reduce((a,t) => a + t.amount, 0);
-    return `<div class="day"><div class="dayhead"><span>${esc(dayLabel(d))}</span><span>${inc?`<span class="inc">+${esc(nf.format(inc))}</span> `:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => itemHtml(t,p)).join('')}</div>`;
+    const [y,m,dd] = d.split('-').map(Number), wd = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][new Date(y,m-1,dd).getDay()];
+    return `<div class="day"><div class="dayhead"><b>${dd} ${esc(TH_MONTHS[m-1])}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(s(t.createdAt).slice(11,16))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
   }).join('');
 }
 
@@ -586,14 +631,18 @@ function adjustDialog(wid){
   });
 }
 function addCatDialog(){
+  const EMO = ['🍜','🧋','☕','⛽','🚕','🛵','🏠','💡','📶','🛍️','👕','💇','💊','🎮','🎬','✈️','📚','👪','🐾','🎁','🙏','💳','📈','💼','🧰','🐷','🧾','✨'];
   dialog(`<h3>เพิ่มหมวด${esc(S.type)}</h3><label><span>ชื่อหมวด</span><input name="name" required maxlength="30"></label>
+    <label><span>ไอคอน (เลือกหรือพิมพ์อีโมจิ)</span><input name="icon" maxlength="8" placeholder="เดาจากชื่อให้"></label>
+    <div class="emo">${EMO.map(x => `<button type="button" data-emo="${x}">${x}</button>`).join('')}</div>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">เพิ่ม</button></div>`, async (v, f) => {
     if (v !== 'ok') return; const name = f.name.value.trim(); if (!name) return;
     if (catList(S.type).some(c => c.name === name)) { toast('มีหมวดนี้แล้ว'); return; }
     const all = [...S.cats.values()]; const order = Math.max(0, ...all.map(c => c.order)) + 1;
-    await saveObj('cats', { id: uid(), name, type: S.type, color: COLORS[all.length % COLORS.length], order, hidden: false });
+    await saveObj('cats', { id: uid(), name, type: S.type, color: COLORS[all.length % COLORS.length], order, hidden: false, icon: f.icon.value.trim() });
     S.cat = name; renderEntry();
   });
+  $('dlgForm').querySelector('.emo').onclick = e => { const b = e.target.closest('[data-emo]'); if (b) $('dlgForm').icon.value = b.dataset.emo; };
 }
 
 /* ---------- รายการประจำ / ล่วงหน้า ---------- */
@@ -661,9 +710,9 @@ function renderRec(){
   $('waitList').innerHTML = w.length ? w.map(t => `<div class="wait"><span class="mid"><b>${esc(t.note || t.cat)}</b><small>${esc(dayLabel(t.date))} · ${esc(t.type === T_TRF ? t.wallet + ' → ' + t.toWallet : t.cat + ' · ' + t.wallet)}</small></span><span class="amt ${t.type === T_INC ? 'inc' : t.type === T_EXP ? 'exp' : ''}">${esc(baht(t.amount))}</span><span class="wbtn"><button type="button" class="btn primary" data-ok="${esc(t.id)}">ยืนยัน</button><button type="button" class="btn" data-tx="${esc(t.id)}">แก้</button><button type="button" class="btn" data-skip="${esc(t.id)}">ข้าม</button></span></div>`).join('') : '<div class="empty">ไม่มีรายการรอยืนยัน</div>';
   $('waitHead').hidden = !w.length; $('waitList').hidden = !w.length;
   const up = upcoming(30);
-  $('upList').innerHTML = up.length ? up.map(({rc,d}) => `<div class="item"><i style="background:${esc(rc.type === T_TRF ? '#0b1433' : catColor(rc.cat, rc.type))}">${esc(rc.type === T_TRF ? '⇄' : initial(rc.cat))}</i><span class="mid"><b>${esc(rc.name)}</b><small>${esc(dayLabel(d))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></div>`).join('') : '<div class="empty">ไม่มีรายการใน 30 วันข้างหน้า</div>';
+  $('upList').innerHTML = up.length ? up.map(({rc,d}) => `<div class="item"><i class="ic" style="--c:${esc(rc.type === T_TRF ? '#2aa7ad' : catColor(rc.cat, rc.type))}">${esc(rc.type === T_TRF ? '⇄' : catIcon(rc.cat, rc.type))}</i><span class="mid"><b>${esc(rc.name)}</b><small>${esc(dayLabel(d))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></div>`).join('') : '<div class="empty">ไม่มีรายการใน 30 วันข้างหน้า</div>';
   const all = [...S.rec.values()].sort((a,b) => (a.off - b.off) || a.name.localeCompare(b.name, 'th'));
-  $('recList').innerHTML = all.length ? all.map(rc => `<button type="button" class="item${rc.off ? ' off' : ''}" data-rec="${esc(rc.id)}"><i style="background:${esc(rc.type === T_TRF ? '#0b1433' : catColor(rc.cat, rc.type))}">${esc(rc.type === T_TRF ? '⇄' : initial(rc.cat))}</i><span class="mid"><b>${esc(rc.name)}${rc.off ? ' <span class="pend">ปิดใช้</span>' : ''}</b><small>${esc(recDesc(rc))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></button>`).join('') : '<div class="empty">ยังไม่มีรายการประจำ เช่น เงินเดือน ค่าห้อง ค่าเน็ต</div>';
+  $('recList').innerHTML = all.length ? all.map(rc => `<button type="button" class="item${rc.off ? ' off' : ''}" data-rec="${esc(rc.id)}"><i class="ic" style="--c:${esc(rc.type === T_TRF ? '#2aa7ad' : catColor(rc.cat, rc.type))}">${esc(rc.type === T_TRF ? '⇄' : catIcon(rc.cat, rc.type))}</i><span class="mid"><b>${esc(rc.name)}${rc.off ? ' <span class="pend">ปิดใช้</span>' : ''}</b><small>${esc(recDesc(rc))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></button>`).join('') : '<div class="empty">ยังไม่มีรายการประจำ เช่น เงินเดือน ค่าห้อง ค่าเน็ต</div>';
 }
 function recDialog(id){
   const rc = id ? S.rec.get(id) : { name:'', type:T_EXP, amount:'', cat:'', wallet:(walletList()[0]||{}).name||'', toWallet:'', unit:'เดือน', every:1, start:today(), end:'', count:0, mode:M_ASK, note:'' };
@@ -726,9 +775,9 @@ const SHT = {
   mem: { title: 'สมาชิก', last: 'D', head: ['อีเมล','ชื่อเรียก','บทบาท','เพิ่มเมื่อ'],
     toRow: o => [o.id, o.name||'', o.role||'', o.at||''],
     fromRow: r => ({ id: s(r[0]).trim().toLowerCase(), name: s(r[1]), role: s(r[2]), at: s(r[3]) }) },
-  tx: { title: 'รายการ', last: 'M', head: ['id','วันที่','ประเภท','จำนวนเงิน','โน้ต','ผู้บันทึก','สถานะ','ผู้ยืนยัน','ยืนยันเมื่อ','สลิป','บันทึกเมื่อ','แก้ไขเมื่อ','ลบแล้ว'],
-    toRow: o => [o.id,o.date,o.type,o.amount,o.note||'',o.by,o.status,o.cBy||'',o.cAt||'',o.slip||'',o.createdAt||'',o.updatedAt||'',o.deleted?1:0],
-    fromRow: r => ({ id:s(r[0]), date:toDate(r[1]), type:s(r[2]), amount:num(r[3]), note:s(r[4]), by:s(r[5]).trim().toLowerCase(), status:s(r[6])||SS_OK, cBy:s(r[7]), cAt:s(r[8]), slip:s(r[9]), createdAt:s(r[10]), updatedAt:s(r[11]), deleted:num(r[12])===1 }) },
+  tx: { title: 'รายการ', last: 'N', head: ['id','วันที่','ประเภท','จำนวนเงิน','โน้ต','ผู้บันทึก','สถานะ','ผู้ยืนยัน','ยืนยันเมื่อ','สลิป','บันทึกเมื่อ','แก้ไขเมื่อ','ลบแล้ว','รหัสสลิป'],
+    toRow: o => [o.id,o.date,o.type,o.amount,o.note||'',o.by,o.status,o.cBy||'',o.cAt||'',o.slip||'',o.createdAt||'',o.updatedAt||'',o.deleted?1:0,o.slipRef||''],
+    fromRow: r => ({ id:s(r[0]), date:toDate(r[1]), type:s(r[2]), amount:num(r[3]), note:s(r[4]), by:s(r[5]).trim().toLowerCase(), status:s(r[6])||SS_OK, cBy:s(r[7]), cAt:s(r[8]), slip:s(r[9]), createdAt:s(r[10]), updatedAt:s(r[11]), deleted:num(r[12])===1, slipRef:s(r[13]) }) },
   chat: { title: 'แชท', last: 'E', head: ['id','เวลา','ผู้ส่ง','ข้อความ','อ้างอิงรายการ'],
     toRow: o => [o.id, o.at, o.by, o.text, o.ref||''],
     fromRow: r => ({ id:s(r[0]), at:s(r[1]), by:s(r[2]).trim().toLowerCase(), text:s(r[3]), ref:s(r[4]) }) }
@@ -803,6 +852,12 @@ function renderSharedList(){
 
 /* --- หน้ากระเป๋าส่วนกลาง --- */
 function openShared(sid){ S.shOpen = sid; S.shTab = 'tx'; showView('shared'); renderShared(); window.scrollTo(0,0); scheduleSync(0); }
+function slipBadge(t){
+  if (!t.slipRef) return ' <span class="qr warnq">ไม่พบ QR</span>';
+  const d = findSlip(t.slipRef, t.id);
+  if (d && (d.t.createdAt < t.createdAt || (d.t.createdAt === t.createdAt && d.t.id < t.id))) return ' <span class="qr bad">สลิปซ้ำ!</span>';
+  return ' <span class="qr good">QR ไม่ซ้ำ</span>';
+}
 function renderShared(){
   const sid = S.shOpen; if (!sid) return; const w = shGet(sid); const c = shCalc(w); const iConfirm = c.confirmer === me();
   $('viewTitle').textContent = s(w.info['ชื่อ']) || (S.shared.get(sid) || {}).name || 'กระเป๋าส่วนกลาง';
@@ -819,7 +874,7 @@ function renderShared(){
   const pend = pendingShIds(sid);
   const row = t => { const v = (sign.get(t.type) || 0) * t.amount; const mine = t.by === me();
     const btns = t.status === SS_WAIT ? (iConfirm ? `<button type="button" class="btn primary" data-shok="${esc(t.id)}">ยืนยัน</button><button type="button" class="btn" data-shno="${esc(t.id)}">ปฏิเสธ</button>` : '') + (mine || iConfirm ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '') : (iConfirm ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '');
-    return `<div class="wait shtx ${t.status === SS_NO ? 'off' : ''}"><span class="mid"><b>${esc(t.type)}${t.status === SS_WAIT ? ' <span class="pend">รอยืนยัน</span>' : t.status === SS_NO ? ' <span class="pend">ปฏิเสธ</span>' : ''}${pend.has(t.id) ? ' <span class="pend">รอซิงค์</span>' : ''}</b><small>${esc(dayLabel(t.date))} · ${esc(memName(w, t.by))}${t.note ? ' · ' + esc(t.note) : ''}</small>${t.slip ? `<a class="slip" href="${esc(t.slip)}" target="_blank" rel="noopener">ดูสลิป</a>` : ''}</span><span class="amt ${v > 0 ? (debt ? 'exp' : 'inc') : (debt ? 'inc' : 'exp')}">${esc((v >= 0 ? '+' : '−') + '฿' + nf.format(Math.abs(t.amount)))}</span>${btns ? `<span class="wbtn">${btns}</span>` : ''}</div>`; };
+    return `<div class="wait shtx ${t.status === SS_NO ? 'off' : ''}"><span class="mid"><b>${esc(t.type)}${t.status === SS_WAIT ? ' <span class="pend">รอยืนยัน</span>' : t.status === SS_NO ? ' <span class="pend">ปฏิเสธ</span>' : ''}${pend.has(t.id) ? ' <span class="pend">รอซิงค์</span>' : ''}</b><small>${esc(dayLabel(t.date))} · ${esc(memName(w, t.by))}${t.note ? ' · ' + esc(t.note) : ''}</small>${t.slip ? `<a class="slip" href="${esc(t.slip)}" target="_blank" rel="noopener">ดูสลิป</a>${slipBadge(t)}` : ''}</span><span class="amt ${v > 0 ? (debt ? 'exp' : 'inc') : (debt ? 'inc' : 'exp')}">${esc((v >= 0 ? '+' : '−') + '฿' + nf.format(Math.abs(t.amount)))}</span>${btns ? `<span class="wbtn">${btns}</span>` : ''}</div>`; };
   const waiting = txs.filter(t => t.status === SS_WAIT);
   $('shTxList').innerHTML = (waiting.length ? '<h2 class="sub">รอยืนยัน</h2>' + waiting.map(row).join('') + '<h2 class="sub">ทั้งหมด</h2>' : '')
     + (txs.filter(t => t.status !== SS_WAIT).map(row).join('') || '<div class="empty">ยังไม่มีรายการ</div>');
@@ -943,12 +998,45 @@ async function slipFolder(){
   if (!id) id = (await api(DRIVE_API + '?fields=id', { method:'POST', body: JSON.stringify({ name: 'รายรับรายจ่าย - สลิป', mimeType: 'application/vnd.google-apps.folder', appProperties: { rairub: 'slips' } }) })).id;
   await kv.set('slipFolder', id); return id;
 }
+/* ---------- ตรวจสลิปซ้ำจาก QR (ฟรี ทำในเครื่อง) ---------- */
+// QR บนสลิปโอนเงินของธนาคารไทยเป็น TLV: แท็ก 00 มีเลขอ้างอิงรายการ (แท็กย่อย 02) และ 51 = TH
+let jsqrP = null;
+const loadJsQR = () => jsqrP || (jsqrP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/jsQR.min.js';
+  sc.onload = () => res(window.jsQR); sc.onerror = () => { jsqrP = null; rej(new Error('jsQR')); }; document.head.appendChild(sc); }));
+async function readQR(file){
+  let bmp; try { bmp = await createImageBitmap(file); } catch { return ''; }
+  if ('BarcodeDetector' in window) { try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(bmp); if (r[0] && r[0].rawValue) return r[0].rawValue; } catch {} }
+  let jsQR; try { jsQR = await loadJsQR(); } catch { return ''; }
+  const tries = [[1000, 0], [1600, 0], [1600, 0.45]]; // [ความกว้าง, เริ่มที่สัดส่วนความสูง] ลองทั้งรูปแล้วค่อยครึ่งล่าง (QR มักอยู่ล่าง)
+  for (const [mw, top] of tries) {
+    const sc = Math.min(1, mw / bmp.width), sy = Math.floor(bmp.height * top), w = Math.round(bmp.width * sc), h = Math.round((bmp.height - sy) * sc);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bmp, 0, sy, bmp.width, bmp.height - sy, 0, 0, w, h);
+    const code = jsQR(x.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
+    if (code && code.data) return code.data;
+  }
+  return '';
+}
+function slipKey(raw){
+  const t = s(raw).trim(); if (!t) return '';
+  const tlv = str => { const o = {}; let i = 0; while (i + 4 <= str.length) { const id = str.substr(i, 2), n = parseInt(str.substr(i + 2, 2), 10); if (!/^\d\d$/.test(str.substr(i + 2, 2))) break; o[id] = str.substr(i + 4, n); i += 4 + n; } return o; };
+  const top = tlv(t), sub = top['00'] ? tlv(top['00']) : {};
+  return sub['02'] ? 'ref:' + sub['02'] : 'qr:' + t.slice(0, 120);
+}
+// หาสลิปเดียวกันในทุกกระเป๋าส่วนกลางที่เปิดอยู่ (ไม่นับที่ลบหรือถูกปฏิเสธ)
+function findSlip(key, exceptId){
+  if (!key) return null;
+  for (const [sid, w] of S.sh) for (const t of w.tx.values())
+    if (t.slipRef === key && t.id !== exceptId && !t.deleted && t.status !== SS_NO) return { sid, w, t };
+  return null;
+}
 async function uploadSlip(sid, file){
   const blob = await shrinkImage(file); const type = blob.type || 'image/jpeg';
   const meta = { name: 'สลิป_' + nowStamp().replace(/[: ]/g, '-') + (type === 'image/png' ? '.png' : '.jpg'), mimeType: type, parents: [await slipFolder()], appProperties: { rairub: 'slip' } };
   const b = 'rairub' + uid();
   const body = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\nContent-Type: ' + type + '\r\n\r\n', blob, '\r\n--' + b + '--'], { type: 'multipart/related; boundary=' + b });
   const f = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method:'POST', body, headers: { 'Content-Type': 'multipart/related; boundary=' + b } });
+  try { await api(SHEETS_API + '/' + sid + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'" + SHT.tx.title + "'!N1", values: [['รหัสสลิป']] }] }) }); } catch (e) { console.error(e); }
   const w = shGet(sid);
   for (const m of w.mem.keys()) if (m !== me()) { try { await shareFile(f.id, m, 'reader', false); } catch (e) { console.error(e); } }
   return f.webViewLink || ('https://drive.google.com/file/d/' + f.id + '/view');
@@ -963,6 +1051,7 @@ function shTxDialog(sid){
     <div class="g2"><label><span>วันที่</span><input type="date" name="date" value="${today()}"></label>
     <label><span>โน้ต</span><input name="note" maxlength="80"></label></div>
     <label><span>แนบสลิป (รูป)</span><input type="file" name="slip" accept="image/*"></label>
+    <p class="slipstat" id="slipStat" hidden></p>
     <p>${iConfirm ? 'คุณเป็นผู้ยืนยัน รายการของคุณนับทันที' : 'รายการจะขึ้นสถานะ “รอยืนยัน” จนกว่า ' + esc(memName(w, c.confirmer)) + ' จะกดยืนยัน'}</p>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
@@ -970,17 +1059,32 @@ function shTxDialog(sid){
     if (!(amount > 0)) { toast('จำนวนเงินไม่ถูกต้อง'); return; }
     const type = f.type.value; if (type === 'ปรับยอด' && neg) amount = -amount;
     const file = f.slip.files && f.slip.files[0];
-    let slip = '';
+    let slip = '', slipRef = '';
     if (file) {
+      slipRef = slipKey(await (qrP || readQR(file)));
+      const dup = findSlip(slipRef);
+      if (dup) { toast('สลิปนี้เคยใช้แล้ว บันทึกซ้ำไม่ได้', true); return; }
       if (!navigator.onLine || !auth.token()) { toast('แนบสลิปต้องมีเน็ตและเข้าสู่ระบบอยู่'); return; }
       toast('กำลังอัปโหลดสลิป…');
       try { slip = await uploadSlip(sid, file); } catch (e) { console.error(e); toast('อัปโหลดสลิปไม่สำเร็จ'); return; }
     }
-    const t = { id: uid(), date: f.date.value || today(), type, amount, note: f.note.value.trim(), by: me(), status: iConfirm ? SS_OK : SS_WAIT, cBy: iConfirm ? me() : '', cAt: iConfirm ? nowStamp() : '', slip, createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false };
+    const t = { id: uid(), date: f.date.value || today(), type, amount, note: f.note.value.trim(), by: me(), status: iConfirm ? SS_OK : SS_WAIT, cBy: iConfirm ? me() : '', cAt: iConfirm ? nowStamp() : '', slip, slipRef, createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false };
     await saveSh(sid, 'tx', t);
     if (!iConfirm) await shChat(sid, `แจ้ง${type} ฿${nf.format(amount)}${slip ? ' (แนบสลิป)' : ''} รอยืนยัน`, t.id);
     renderShared(); renderSharedList(); toast('บันทึกแล้ว');
   });
+  let qrP = null; const f0 = $('dlgForm');
+  f0.slip.onchange = async () => {
+    const file = f0.slip.files && f0.slip.files[0]; const st = $('slipStat'), ok = f0.querySelector('button[value=ok]');
+    st.className = 'slipstat'; ok.disabled = false; if (!file) { st.hidden = true; qrP = null; return; }
+    st.hidden = false; st.textContent = 'กำลังอ่าน QR บนสลิป…';
+    const p = qrP = readQR(file); const raw = await p; if (p !== qrP) return;
+    const key = slipKey(raw), dup = findSlip(key);
+    if (dup) { st.classList.add('bad'); ok.disabled = true;
+      st.textContent = `สลิปนี้เคยใช้แล้ว: ${dup.t.type} ฿${nf.format(Math.abs(dup.t.amount))} วันที่ ${dayLabel(dup.t.date)} โดย ${memName(dup.w, dup.t.by)}${dup.sid !== sid ? ' (ในกระเป๋า ' + (s(dup.w.info['ชื่อ']) || 'อื่น') + ')' : ''} บันทึกซ้ำไม่ได้`; }
+    else if (!key) { st.classList.add('warnq'); st.textContent = 'ไม่พบ QR บนรูปนี้ ถ้าเป็นสลิปจริงให้ใช้รูปเต็มที่ไม่ครอป ผู้ยืนยันจะเห็นว่าสลิปนี้ไม่มี QR'; }
+    else { st.classList.add('good'); st.textContent = key.startsWith('ref:') ? 'อ่าน QR ได้ ไม่ซ้ำกับสลิปที่เคยส่ง' : 'อ่าน QR ได้ แต่ไม่ใช่รูปแบบสลิปธนาคาร ตรวจได้แค่ว่าไม่ซ้ำ'; }
+  };
 }
 async function shDecide(sid, id, ok){
   const w = shGet(sid), t = w.tx.get(id); if (!t) return;
@@ -1016,6 +1120,49 @@ function bars(map, color){
   const max = Math.max(...arr.map(([,v]) => Math.abs(v)));
   return arr.map(([k,v]) => `<div class="bar"><div class="bl"><span>${esc(k)}</span><span>${esc(baht(v))}</span></div><div class="track"><div class="fill" style="width:${(Math.abs(v)/max*100).toFixed(1)}%;background:${esc(typeof color === 'function' ? color(k,v) : color)}"></div></div></div>`).join('');
 }
+// โดนัทตามหมวด: แสดง 5 หมวดใหญ่ ที่เหลือรวมเป็น "อื่นๆ" สีตามหมวดเดิมเสมอ
+const OTHER = 'หมวดอื่นรวมกัน';
+function donut(map, type){
+  const arr = [...map].filter(([,v]) => v > 0).sort((a,b) => b[1] - a[1]);
+  if (!arr.length) return '<div class="empty">ไม่มีข้อมูล</div>';
+  const tot = arr.reduce((a,[,v]) => a + v, 0), pc = v => (v / tot * 100);
+  const top = arr.length > 6 ? [...arr.slice(0,5), [OTHER, arr.slice(5).reduce((a,[,v]) => a + v, 0)]] : arr;
+  const col = k => k === OTHER ? '#8a90a8' : catColor(k, type);
+  const R = 46, C = 2 * Math.PI * R; let off = 0;
+  const segs = top.map(([k,v]) => { const len = v / tot * C, gap = top.length > 1 ? Math.min(2, len / 3) : 0;
+    const out = `<circle r="${R}" cx="60" cy="60" fill="none" stroke="${esc(col(k))}" stroke-width="20" stroke-dasharray="${(len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"><title>${esc(k)} ${esc(baht(v))} (${pc(v).toFixed(1)}%)</title></circle>`; off += len; return out; }).join('');
+  const legend = top.map(([k,v]) => `<li><i style="background:${esc(col(k))}"></i><span>${esc(k)}</span><b>${pc(v).toFixed(1)}%</b></li>`).join('');
+  const rows = arr.map(([k,v]) => `<div class="crow"><i class="ic" style="--c:${esc(catColor(k, type))}">${esc(catIcon(k, type))}</i><div class="cm"><div class="bl"><span>${esc(k)}</span><b>${esc(baht(v))}</b></div><div class="track"><div class="fill" style="width:${pc(v).toFixed(1)}%;background:${esc(catColor(k, type))}"></div></div></div><small>${pc(v).toFixed(1)}%</small></div>`).join('');
+  return `<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="สัดส่วนตามหมวด"><g transform="rotate(-90 60 60)">${segs}</g><text x="60" y="56" text-anchor="middle" class="dl">รวม</text><text x="60" y="72" text-anchor="middle" class="dv">${esc(nf.format(Math.round(tot)))}</text></svg><ul>${legend}</ul></div>${rows}`;
+}
+// กราฟเส้นยอดสุทธิรายเดือน (รับ − จ่าย) 12 เดือนจนถึงเดือนที่เลือก
+let netData = [];
+function renderNet(){
+  const [y,m] = S.month.split('-').map(Number); const months = [];
+  for (let i = 11; i >= 0; i--) { const d = new Date(y, m - 1 - i, 1); months.push(d.getFullYear() + '-' + pad(d.getMonth() + 1)); }
+  const v = new Map(months.map(k => [k, 0]));
+  liveTx().forEach(t => { const k = t.date.slice(0,7); if (!v.has(k)) return; if (t.type === T_INC) v.set(k, v.get(k) + t.amount); if (t.type === T_EXP) v.set(k, v.get(k) - t.amount); });
+  netData = months.map(k => [k, Math.round(v.get(k) * 100) / 100]);
+  const W = 320, H = 150, L = 8, Rt = 8, T = 14, B = 22;
+  const vals = netData.map(x => x[1]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), span = (hi - lo) || 1;
+  const X = i => L + i * (W - L - Rt) / 11, Y = val => T + (hi - val) / span * (H - T - B);
+  const pts = netData.map((d,i) => X(i).toFixed(1) + ',' + Y(d[1]).toFixed(1)).join(' ');
+  const lab = i => TH_MONTHS[+netData[i][0].slice(5) - 1];
+  $('netChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="ยอดสุทธิรายเดือน 12 เดือน">
+    <line x1="${L}" x2="${W - Rt}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="zero"/>
+    <polyline points="${pts}" class="ln"/>
+    ${netData.map((d,i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(d[1]).toFixed(1)}" r="${i === 11 ? 5 : 3.5}" class="pt ${d[1] < 0 ? 'neg' : 'pos'}"/>`).join('')}
+    <line class="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
+    ${[0, 3, 6, 9, 11].map(i => `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === 11 ? 'end' : 'middle'}" class="ax">${lab(i)}</text>`).join('')}
+  </svg><div class="netread" id="netRead"></div>`;
+  netRead(11);
+}
+function netRead(i){
+  const d = netData[i]; if (!d) return;
+  $('netRead').innerHTML = `${esc(monthLabel(d[0]))} <b class="${d[1] < 0 ? 'exp' : 'inc'}">${esc((d[1] > 0 ? '+' : '') + baht(d[1]))}</b>`;
+  const svg = $('netChart').querySelector('svg'); const c = svg && svg.querySelectorAll('circle.pt')[i]; const x = svg && svg.querySelector('.cross');
+  if (c && x) { x.setAttribute('x1', c.getAttribute('cx')); x.setAttribute('x2', c.getAttribute('cx')); x.style.display = ''; }
+}
 function renderSummary(){
   document.querySelectorAll('.monthlbl').forEach(e => e.textContent = monthLabel(S.month));
   const ts = liveTx().filter(t => t.date.startsWith(S.month));
@@ -1029,8 +1176,9 @@ function renderSummary(){
   });
   $('kpis').innerHTML = `<div><span>รายรับ</span><b class="inc">${baht(inc)}</b></div><div><span>รายจ่าย</span><b class="exp">${baht(exp)}</b></div><div><span>คงเหลือ</span><b class="${inc-exp<0?'exp':'inc'}">${baht(inc-exp)}</b></div>`;
   $('budgetBars').innerHTML = budgetHtml(S.month);
-  $('expBars').innerHTML = bars(ec, k => catColor(k, T_EXP));
-  $('incBars').innerHTML = bars(ic, k => catColor(k, T_INC));
+  $('expBars').innerHTML = donut(ec, T_EXP);
+  $('incBars').innerHTML = donut(ic, T_INC);
+  renderNet();
   $('walBars').innerHTML = bars(wc, (k,v) => v < 0 ? '#e8452c' : '#1f9d6b');
 }
 
@@ -1167,7 +1315,7 @@ function exportDialog(){
 /* ---------- แถบสถานะ / แบนเนอร์ ---------- */
 function renderBadge(){
   const b = $('syncBadge'); if (!b) return; b.className = 'badge';
-  if (S.mode === 'demo') { b.textContent = 'โหมดทดลอง'; return; }
+  if (S.mode === 'demo') { b.textContent = 'เข้าสู่ระบบ'; b.classList.add('login'); return; }
   const n = S.queue.length;
   if (S.syncing) b.textContent = 'กำลังซิงค์…';
   else if (!navigator.onLine) { b.textContent = n ? `ออฟไลน์ · รอ ${n}` : 'ออฟไลน์'; if (n) b.classList.add('pending'); }
@@ -1179,7 +1327,6 @@ function renderBadge(){
 function renderBanners(){
   const out = [];
   if (idb.memory) out.push(`<div class="ban warn">เบราว์เซอร์นี้เก็บข้อมูลในเครื่องไม่ได้ ปิดหน้านี้แล้วรายการที่ยังไม่ซิงค์จะหาย</div>`);
-  if (S.mode === 'demo') out.push(`<div class="ban">โหมดทดลอง: ข้อมูลอยู่ในเครื่องนี้เท่านั้น<button data-act="signin">เข้าสู่ระบบ</button></div>`);
   if (S.mode === 'google' && S.needLogin && navigator.onLine) out.push(`<div class="ban warn">ต้องยืนยันบัญชี Google อีกครั้งเพื่อซิงค์${S.queue.length ? ` (${S.queue.length} รายการรออยู่)` : ''}<button data-act="relogin">ยืนยัน</button></div>`);
   if (S.mode === 'google' && S.syncErr) out.push(`<div class="ban warn">ซิงค์ไม่สำเร็จ ข้อมูลยังอยู่ในเครื่อง<button data-act="retry">ลองใหม่</button></div>`);
   const wc = waitingTx().length;
@@ -1212,11 +1359,11 @@ function menuDialog(){
   const url = S.sheetId ? 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(S.sheetId) + '/edit' : '';
   const last = S.lastSync ? new Date(S.lastSync).toLocaleString('th-TH') : 'ยังไม่เคย';
   dialog(`<h3>ตั้งค่า</h3>
-    <p>${S.mode === 'demo' ? 'โหมดทดลอง (ข้อมูลอยู่ในเครื่องนี้)' : 'บัญชี: ' + esc(S.email || '-') + '<br>ซิงค์ล่าสุด: ' + esc(last) + '<br>รอซิงค์: ' + S.queue.length + ' รายการ'}</p>
+    <p>${S.mode === 'demo' ? 'ยังไม่ได้เข้าสู่ระบบ ข้อมูลอยู่ในเครื่องนี้เท่านั้น เข้าสู่ระบบด้วย Google เพื่อเก็บลง Google Sheet ของคุณและใช้ได้หลายเครื่อง รายการที่บันทึกไว้จะย้ายไปด้วย' : 'บัญชี: ' + esc(S.email || '-') + '<br>ซิงค์ล่าสุด: ' + esc(last) + '<br>รอซิงค์: ' + S.queue.length + ' รายการ'}</p>
     <div class="menu" style="display:grid;gap:8px">
       ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">เปิด Google Sheet</a>` : ''}
       ${S.mode === 'google' ? '<button class="mi" value="sync">ซิงค์ตอนนี้</button>' : '<button class="mi" value="signin">เข้าสู่ระบบด้วย Google</button>'}
-      <button class="mi" value="signout">${S.mode === 'demo' ? 'ออกจากโหมดทดลอง (ลบข้อมูลทดลอง)' : 'ออกจากระบบ'}</button>
+      <button class="mi" value="signout">${S.mode === 'demo' ? 'ล้างข้อมูลในเครื่องนี้' : 'ออกจากระบบ'}</button>
     </div>
     <div class="dact"><button class="btn" value="close">ปิด</button></div>`, v => {
     if (v === 'sync') scheduleSync(0);
@@ -1226,7 +1373,7 @@ function menuDialog(){
 }
 function signOut(){
   const n = S.queue.length;
-  dialog(`<h3>${S.mode === 'demo' ? 'ออกจากโหมดทดลอง?' : 'ออกจากระบบ?'}</h3>
+  dialog(`<h3>${S.mode === 'demo' ? 'ล้างข้อมูลในเครื่องนี้?' : 'ออกจากระบบ?'}</h3>
     <p>${n ? `<b class="exp">มี ${n} รายการยังไม่ได้ซิงค์ จะหายไปถ้าออกตอนนี้</b><br>` : ''}ข้อมูลในเครื่องนี้จะถูกล้าง ${S.mode === 'google' ? 'ข้อมูลใน Google Sheet ยังอยู่ครบ' : ''}</p>
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ออก</button></div>`, async v => {
     if (v !== 'yes') return;
@@ -1235,7 +1382,7 @@ function signOut(){
 }
 async function startGoogle(){
   if (!CFG.GOOGLE_CLIENT_ID) { toast('ยังไม่ได้ตั้งค่า Google Client ID'); return; }
-  if (S.mode === 'demo') { await idb.clearAll(); S.email = ''; }
+  if (S.mode === 'demo') await kv.set('carry', 1); // ย้ายรายการที่บันทึกก่อนล็อกอินขึ้นชีตหลังล็อกอินเสร็จ
   await kv.set('mode', 'google');
   auth.login();
 }
@@ -1243,12 +1390,14 @@ async function startGoogle(){
 /* ---------- ผูกเหตุการณ์ ---------- */
 function bind(){
   $('btnGoogle').onclick = startGoogle;
-  $('btnDemo').onclick = async () => {
-    await kv.set('mode','demo'); S.mode = 'demo';
-    if (!S.cats.size) for (const c of seedCats()) await saveObj('cats', c);
-    if (!S.wallets.size) for (const w of seedWallets()) await saveObj('wallets', w);
-    enterApp();
-  };
+  $('btnDemo').onclick = enterLocal;
+  $('keys').onclick = e => { const b = e.target.closest('[data-k]'); if (b) pressKey(b.dataset.k); };
+  $('amount').addEventListener('input', updateAmt);
+  $('date').addEventListener('change', renderEntry);
+  $('fromGrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.wallet = b.dataset.w; renderEntry(); };
+  $('netChart').addEventListener('pointermove', netPick); $('netChart').addEventListener('click', netPick);
+  document.addEventListener('keydown', e => { if (S.view !== 'entry' || e.target.matches('input,textarea,select') || $('dlg').open || e.metaKey || e.ctrlKey) return;
+    const k = e.key === 'Backspace' ? 'back' : e.key; if (/^[\d.+\-]$/.test(k) || k === 'back') { e.preventDefault(); pressKey(k); } else if (e.key === 'Enter') saveEntry(); });
   $('typeSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (S.type !== b.dataset.type) { S.type = b.dataset.type; S.cat = ''; } renderEntry(); };
   $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.addcat) return addCatDialog(); S.cat = b.dataset.cat; renderEntry(); };
   $('walletChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.wallet = b.dataset.w; renderEntry(); };
@@ -1291,12 +1440,22 @@ function bind(){
   $('search').oninput = renderHistory;
   $('btnAddWallet').onclick = addWalletDialog;
   $('btnMenu').onclick = menuDialog;
-  $('syncBadge').onclick = () => { if (S.mode === 'google') { if (S.needLogin && navigator.onLine) auth.login(); else scheduleSync(0); } else menuDialog(); };
+  $('syncBadge').onclick = () => { if (S.mode === 'google') { if (S.needLogin && navigator.onLine) auth.login(); else scheduleSync(0); } else if (CFG.GOOGLE_CLIENT_ID) startGoogle(); else menuDialog(); };
   $('dlg').addEventListener('close', () => { const cb = dlgCb; dlgCb = null; const v = $('dlg').returnValue; if (cb) cb(v, $('dlgForm')); });
   window.addEventListener('online', () => { renderBadge(); renderBanners(); scheduleSync(0); });
   window.addEventListener('offline', () => { renderBadge(); renderBanners(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(0); });
   setInterval(() => { if (document.visibilityState === 'visible' && (S.queue.length || Date.now() - S.lastSync > 120000)) scheduleSync(0); }, 60000);
+}
+async function enterLocal(){
+  await kv.set('mode','demo'); S.mode = 'demo';
+  if (!S.cats.size) for (const c of seedCats()) await saveObj('cats', c);
+  if (!S.wallets.size) for (const w of seedWallets()) await saveObj('wallets', w);
+  enterApp();
+}
+function netPick(e){
+  const svg = $('netChart').querySelector('svg'); if (!svg) return; const b = svg.getBoundingClientRect();
+  const x = (e.clientX - b.left) / b.width * 320; netRead(Math.max(0, Math.min(11, Math.round((x - 8) / ((320 - 16) / 11)))));
 }
 function enterApp(){
   $('login').hidden = true; $('app').hidden = false;
@@ -1319,8 +1478,7 @@ async function start(){
   if (!r && S.mode === 'google' && !auth.token() && navigator.onLine && CFG.GOOGLE_CLIENT_ID && !sessionStorage.getItem('silentTried')) {
     sessionStorage.setItem('silentTried', '1'); auth.login(true); return;
   }
-  if (S.mode) enterApp();
-  else { $('login').hidden = false; const noC = !CFG.GOOGLE_CLIENT_ID; $('noClient').hidden = !noC; $('btnGoogle').disabled = noC; }
+  if (S.mode) enterApp(); else await enterLocal(); // เปิดมาเจอหน้าบันทึกเลย ล็อกอินทีหลังได้
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 start();
