@@ -192,3 +192,37 @@ dialog label span{display:block;font-size:13px;color:var(--mut);margin-bottom:4p
   #report .rt{height:8px;background:#eee;border-radius:4px;overflow:hidden;display:block}
   #report .rt span{display:block;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* เฟส 4: งบ ปฏิทิน เป้าหมาย */
+.subrow{display:flex;align-items:baseline;justify-content:space-between}
+.linkbtn{border:0;background:transparent;color:inherit;font-weight:700;text-decoration:underline;min-height:44px;padding:0 4px}
+.bar.budget small{display:block;font-size:12px;color:var(--mut);margin-top:3px}
+.bar.budget .fill{background:var(--g)}
+.bar.budget.near .fill{background:#e0a800}
+.bar.budget.over .fill{background:var(--r)}
+.bar.budget.over small{color:var(--r);font-weight:600}
+.blist{display:grid;gap:6px;max-height:50vh;overflow:auto;margin:8px 0}
+.brow{display:grid;grid-template-columns:1fr 120px;align-items:center;gap:10px}
+.brow span{display:flex;align-items:center;gap:8px;font-size:15px}
+.brow i{width:12px;height:12px;border-radius:50%;flex:none}
+.brow input{text-align:right}
+.hbar{display:flex;gap:8px;align-items:flex-start}
+.hbar .search{flex:1}
+.calbtn{background:var(--chip);display:grid;place-items:center;color:inherit}
+.calbtn.on{background:var(--pri);color:var(--pri-ink)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:var(--card);border-radius:16px;padding:8px;margin-bottom:12px}
+.cal .cw{text-align:center;font-size:12px;color:var(--mut);padding:2px 0}
+.cal .cd{border:0;border-radius:10px;min-height:52px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;background:color-mix(in srgb,var(--r) calc(var(--h)*100%),transparent);color:inherit}
+.cal .cd b{font-size:14px;font-weight:600}
+.cal .cd small{font-size:10px;line-height:1.1;font-weight:600}
+.cal .cd.td b{text-decoration:underline}
+.cal .cd.on{outline:2.5px solid var(--pri);outline-offset:-2px}
+.dayfilter{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mut);margin-bottom:4px}
+.dayfilter button{border:0;background:var(--chip);border-radius:10px;padding:6px 12px;min-height:36px;font-weight:600;color:inherit}
+.goal{display:block;width:100%;text-align:left;border:0;background:var(--card);color:inherit;border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.goal .bl{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.goal .bl span{font-weight:700;white-space:nowrap}
+.goal .track{height:10px;border-radius:5px;background:var(--chip);margin:6px 0 4px;overflow:hidden}
+.goal .fill{height:100%;background:var(--t);border-radius:5px}
+.goal.done .fill{background:var(--g)}
+.goal small{color:var(--mut);font-size:13px}
+#toast.warn{background:var(--r);color:#fff}
