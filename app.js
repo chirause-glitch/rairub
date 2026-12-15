@@ -616,20 +616,54 @@ function applyQuick(q, src){
   h.textContent = (src === 'ai' ? 'Gemini กรอกให้แล้ว' : 'กรอกให้แล้ว') + (miss.length ? ' · ยังขาด ' + miss.join(' และ ') : ' ตรวจดูแล้วกด ✓ เพื่อบันทึก');
   h.className = 'quickhint' + (miss.length ? ' warn' : '');
 }
-// ปุ่มกล้อง: ใช้การสแกนข้อความที่มีในเครื่อง (ไม่ใช้ AI ไม่ส่งรูปไปไหน)
-// iPhone/iPad: ช่องพิมพ์มีเมนู “สแกนข้อความ” (Live Text) ข้อความที่ได้จะถูกแทรกเข้าช่อง แล้วแอปกรอกให้เอง
-// เครื่องอื่น: ให้ใช้ Google Lens หรือกล้องคัดลอกข้อความ แล้วกลับมาวาง
-function scanStart(){
-  const inp = $('quick');
-  if (isIOS()) { kbDictate(inp, t => micHint(t), () => runQuick(), true); return; }
-  const canPaste = !!(navigator.clipboard && navigator.clipboard.readText);
-  dialog(`<h3>สแกนสลิปหรือใบเสร็จ</h3>
-    <ol class="steps"><li>เปิด Google Lens หรือแอปกล้อง แล้วส่องไปที่สลิป</li><li>เลือก “ข้อความ” แล้วกด “คัดลอก” (เลือกทั้งหมด)</li><li>กลับมาที่แอป แล้วกด “วางข้อความ” หรือกดค้างในช่องพิมพ์แล้วเลือกวาง</li></ol>
-    <p class="small muted">ข้อความอ่านในเครื่องนี้ ไม่ได้ส่งรูปไปที่ไหน</p>
-    <div class="dact"><button class="btn" value="no">ปิด</button>${canPaste ? '<button class="btn primary" value="paste">วางข้อความ</button>' : ''}</div>`, async v => {
-    if (v === 'paste') { try { const t = await navigator.clipboard.readText(); if (t && t.trim()) { inp.value = t; runQuick(); } else micHint('ยังไม่มีข้อความที่คัดลอกไว้', true); } catch { micHint('วางไม่ได้ กดค้างในช่องพิมพ์แล้วเลือกวางแทน', true); inp.focus(); } }
-    else inp.focus();
-  });
+// ปุ่มกล้อง: ถ่ายรูปหรือเลือกรูปสลิป แล้วอ่านตัวหนังสือในเครื่องด้วย Tesseract (ไม่ใช้ AI ไม่อัปโหลดรูป)
+// ตัวอ่านและไฟล์ภาษาไทย/อังกฤษ (~8 MB) โหลดครั้งแรกครั้งเดียว แล้วเก็บไว้ในเครื่อง ใช้ตอนไม่มีเน็ตได้
+const OCR_DIR = 'vendor/tesseract/';
+let ocrWorker = null, ocrIdle = 0, ocrBusy = false;
+function loadScript(src){ return new Promise((ok, no) => { if (window.Tesseract) return ok(); const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('load ' + src)); document.head.appendChild(el); }); }
+async function ocrGet(progress){
+  clearTimeout(ocrIdle);
+  if (ocrWorker) return ocrWorker;
+  await loadScript(OCR_DIR + 'tesseract.min.js');
+  const base = new URL(OCR_DIR, location.href).href;
+  ocrWorker = await Tesseract.createWorker(['tha', 'eng'], 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base + 'lang', workerBlobURL: false,
+    logger: m => { if (m && typeof m.progress === 'number') progress(m.status, m.progress); } });
+  return ocrWorker;
+}
+function ocrRelease(){ clearTimeout(ocrIdle); ocrIdle = setTimeout(() => { if (ocrWorker && !ocrBusy) { ocrWorker.terminate(); ocrWorker = null; } }, 90000); }
+// ย่อรูปและทำเป็นขาวดำ ให้อ่านเร็วและแม่นขึ้น
+async function ocrPrep(file){
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
+  const img = bmp || await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(file); });
+  const w0 = img.width, h0 = img.height, k = Math.min(1, 2000 / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data; let lo = 255, hi = 0;
+  for (let i = 0; i < px.length; i += 4) { const y = px[i] * .299 + px[i + 1] * .587 + px[i + 2] * .114; px[i] = y; if (y < lo) lo = y; if (y > hi) hi = y; }
+  const span = Math.max(1, hi - lo);
+  for (let i = 0; i < px.length; i += 4) { const y = Math.max(0, Math.min(255, (px[i] - lo) * 255 / span)); px[i] = px[i + 1] = px[i + 2] = y; }
+  g.putImageData(d, 0, 0); return c;
+}
+// Tesseract ใส่ช่องว่างระหว่างตัวอักษรไทย ตัดออก (คงช่องว่างระหว่างคำกับตัวเลข)
+const ocrTidy = t => s(t).normalize('NFC').replace(/\u0E4D\u0E32/g, '\u0E33').replace(/([฀-๿]) (?=[฀-๿])/g, '$1').replace(/(^|[^ก-ฮ])น้า(?=[ก-ฮเ-ไ])/g, '$1น้ำ').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+function scanStart(){ if (ocrBusy) return; const f = $('scanFile'); f.value = ''; f.click(); }
+async function scanFile(file){
+  if (!file) return; ocrBusy = true; $('btnScan').classList.add('rec');
+  const first = !(await kv.get('ocrReady'));
+  micHint(first ? 'กำลังโหลดตัวอ่านสลิปครั้งแรก (ประมาณ 8 MB) ครั้งต่อไปจะเร็วขึ้น…' : 'กำลังอ่านสลิป…');
+  try {
+    const w = await ocrGet((st, p) => { const pc = Math.round(p * 100); micHint((/recogniz/i.test(st) ? 'กำลังอ่านสลิป… ' : first ? 'กำลังโหลดตัวอ่านสลิปครั้งแรก… ' : 'กำลังเตรียม… ') + pc + '%'); });
+    const cv = await ocrPrep(file);
+    const { data } = await w.recognize(cv);
+    await kv.set('ocrReady', 1);
+    const text = ocrTidy(data && data.text);
+    if (!text || !/\d/.test(text)) { micHint('อ่านตัวเลขในรูปไม่ได้ ลองถ่ายให้ตรง ชัด และมีแสงพอ', true); return; }
+    const q = $('quick'); q.value = text; q.dispatchEvent(new Event('input')); $('quickHint').hidden = true;
+    runQuick();
+  } catch (e) {
+    console.warn(e); micHint(navigator.onLine ? 'อ่านสลิปไม่ได้ ' + errText(e) : 'ครั้งแรกต้องใช้เน็ตเพื่อโหลดตัวอ่านสลิป', true);
+    if (ocrWorker) { try { ocrWorker.terminate(); } catch {} ocrWorker = null; }
+  } finally { ocrBusy = false; $('btnScan').classList.remove('rec'); ocrRelease(); }
 }
 async function runQuick(){
   const text = $('quick').value.trim(); if (!text) return;
@@ -795,11 +829,11 @@ function kbPointer(){
   const kill = setTimeout(hide, 15000);
   return { hide };
 }
-function kbDictate(inp, hint, done, scan){
-  hint(scan ? 'แตะในช่องพิมพ์อีกครั้ง แล้วเลือก “สแกนข้อความ” ส่องกล้องไปที่สลิป แล้วกด “แทรก” แอปจะแยกรายการให้เอง' : 'แตะไมค์บนคีย์บอร์ด แล้วพูดได้เลย พูดจบแล้วแอปจะกรอกให้เอง');
+function kbDictate(inp, hint, done){
+  hint('แตะไมค์บนคีย์บอร์ด แล้วพูดได้เลย พูดจบแล้วแอปจะกรอกให้เอง');
   inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch {}
   let t = 0, last = inp.value;
-  const pt = scan ? { hide(){} } : kbPointer();
+  const pt = kbPointer();
   const fire = () => { if (inp.value.trim() && inp.value !== last) { off(); inp.blur(); done(); } };
   const onIn = () => { pt.hide(); clearTimeout(t); t = setTimeout(fire, 2000); };
   const off = () => { pt.hide(); clearTimeout(t); inp.removeEventListener('input', onIn); inp.removeEventListener('blur', onBlur); };
@@ -2283,8 +2317,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.15.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.15.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.15.1', '15 ธ.ค. 2569', ['ปุ่มกล้องถ่ายหรือเลือกรูปสลิป แล้วอ่านตัวหนังสือในเครื่อง (ไทย+อังกฤษ) ใช้ได้ทุกเครื่อง ไม่ใช้ AI ไม่อัปโหลดรูป', 'ตัวอ่านสลิปโหลดครั้งแรกประมาณ 8 MB แล้วใช้ตอนไม่มีเน็ตได้']],
   ['0.15.0', '15 ธ.ค. 2569', ['ปุ่มกล้องแทนปุ่ม “กรอก”: สแกนสลิปหรือใบเสร็จด้วยการสแกนข้อความของเครื่อง (ไม่ใช้ AI) แล้วแยกเป็นรายการให้', 'ใบเสร็จ: เลือกบันทึกแยกทีละรายการ หรือรวมเป็นรายการเดียว', 'พิมพ์แล้วกด Enter เพื่อกรอก']],
   ['0.14.0', '15 ธ.ค. 2569', ['ปุ่ม ⋯ มุมขวาบนย้ายไปเป็นแท็บ “ตั้งค่า” ด้านล่าง จัดเป็นกลุ่ม บัญชี การบันทึก ข้อมูล แอป', '“มีอะไรใหม่” แสดงแค่เวอร์ชันล่าสุด เวอร์ชันเก่าพับไว้', 'แก้หน้าค้างในภาษาอังกฤษและจีนตอนเปิดหน้าตั้งงบ']],
   ['0.13.4', '15 ธ.ค. 2569', ['พูด “ฝากเงิน” หรือ “ถอนเงิน” เป็นการโอนระหว่างเงินสดกับธนาคาร และหน้าตรวจทานเลือก “โอน” ได้', 'กระเป๋าที่พูดในรายการหนึ่งไม่ติดไปรายการอื่น และโน้ตไม่เหลือคำค้างอย่าง “ใน”', 'พูดเงินเป็นคำได้ เช่น “ห้าร้อย” “สองพันห้า” และรู้จักคำที่พูดบ่อยมากขึ้น', 'iPhone: กดไมค์แล้วมีลูกศรชี้ไปที่ไมค์บนคีย์บอร์ด']],
@@ -2516,6 +2551,7 @@ function bind(){
   $('quickForm').onsubmit = e => { e.preventDefault(); runQuick(); };
   $('btnMic').onclick = micToggle;
   $('btnScan').onclick = scanStart;
+  $('scanFile').onchange = e => scanFile(e.target.files && e.target.files[0]);
   // ช่องบันทึกด่วนเป็นหลายบรรทัด (รับข้อความสแกนได้) กด Enter = กรอก, Shift+Enter = ขึ้นบรรทัดใหม่
   const qa = $('quick'), qGrow = () => { qa.style.height = 'auto'; qa.style.height = Math.min(qa.scrollHeight, 160) + 'px'; };
   qa.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); runQuick(); } });
