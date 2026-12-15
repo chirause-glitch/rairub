@@ -591,33 +591,57 @@ async function runQuick(){
   if (!q) q = parseQuick(text);
   applyQuick(q, src); $('quick').value = '';
 }
-// ไมค์: ถ้ามี Gemini กดค้างเพื่ออัดเสียงส่งให้ AI  ไม่มีก็ใช้ระบบรู้จำเสียงของเครื่อง หรือไมค์บนคีย์บอร์ด
-let micRec = null;
-function micStart(){
-  if (geminiOn() && navigator.mediaDevices && window.MediaRecorder) {
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(st => {
-      const rec = new MediaRecorder(st), chunks = []; micRec = rec; $('btnMic').classList.add('rec'); $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังฟัง… ปล่อยนิ้วเมื่อพูดจบ';
-      rec.ondataavailable = e => chunks.push(e.data);
-      rec.onstop = async () => { st.getTracks().forEach(t => t.stop()); $('btnMic').classList.remove('rec'); micRec = null;
-        const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }); if (blob.size < 2000) { $('quickHint').textContent = 'สั้นไป กดค้างไว้แล้วพูด'; return; }
-        $('quickHint').textContent = 'กำลังให้ Gemini ฟัง…';
-        try { const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
-          applyQuick(await geminiParse({ audio: { mime: blob.type.split(';')[0], data: b64 } }), 'ai'); }
-        catch (e) { console.error(e); $('quickHint').textContent = 'Gemini ฟังไม่สำเร็จ ลองพิมพ์แทน'; } };
-      rec.start();
-    }).catch(() => toast('ไม่ได้อนุญาตไมค์', true));
-    return;
-  }
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { $('quick').focus(); toast('กดไมค์บนคีย์บอร์ดเพื่อพูดแทนการพิมพ์ได้เลย'); return; }
-  const r = new SR(); r.lang = 'th-TH'; r.interimResults = false; r.maxAlternatives = 1;
-  $('btnMic').classList.add('rec'); $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังฟัง… พูดได้เลย';
-  r.onresult = e => { $('quick').value = e.results[0][0].transcript; runQuick(); };
-  r.onerror = () => { $('quickHint').textContent = 'ฟังไม่ได้ ลองกดไมค์บนคีย์บอร์ดแทน'; };
-  r.onend = () => $('btnMic').classList.remove('rec');
-  try { r.start(); } catch { $('btnMic').classList.remove('rec'); }
+// ไมค์ในแอป: แตะ 1 ครั้งเริ่มฟัง แตะอีกครั้งหยุด (กดค้างบน iPhone ใช้ไม่ได้ดี เพราะหน้าขออนุญาตไมค์มาขัด)
+// มี Gemini: อัดเสียงส่งให้ AI  ไม่มี: ใช้ระบบรู้จำเสียงของเบราว์เซอร์ ถ้าเครื่องไม่รองรับ แนะนำไมค์บนคีย์บอร์ด
+let micRec = null, micSR = null, micBusy = false, micT = 0;
+const micHint = (t, warn) => { const h = $('quickHint'); h.hidden = false; h.textContent = t; h.className = 'quickhint' + (warn ? ' warn' : ''); };
+const micOn = on => { $('btnMic').classList.toggle('rec', on); $('btnMic').setAttribute('aria-label', on ? 'หยุดฟัง' : 'พูด'); };
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function micToggle(){
+  if (micRec) { if (micRec.state === 'recording') micRec.stop(); return; }
+  if (micSR) { try { micSR.stop(); } catch {} return; }
+  if (micBusy) return;
+  if (geminiOn()) micGemini(); else micBrowser();
 }
-function micStop(){ if (micRec && micRec.state === 'recording') micRec.stop(); }
+function micGemini(){
+  if (!navigator.onLine) { micHint('ไม่มีเน็ต ใช้ไมค์บนคีย์บอร์ดแทน แล้วกด “กรอก”', true); $('quick').focus(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { micHint('เครื่องนี้อัดเสียงในแอปไม่ได้ ใช้ไมค์บนคีย์บอร์ดแทน', true); $('quick').focus(); return; }
+  micBusy = true; micHint('กำลังขอใช้ไมค์…');
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(st => {
+    micBusy = false;
+    const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m));
+    const rec = mime ? new MediaRecorder(st, { mimeType: mime }) : new MediaRecorder(st), chunks = []; micRec = rec; micOn(true);
+    micHint('กำลังฟัง… พูดจบแล้วแตะไมค์อีกครั้ง');
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => { clearTimeout(micT); st.getTracks().forEach(t => t.stop()); micOn(false); micRec = null;
+      const type = (rec.mimeType || mime || 'audio/webm').split(';')[0], blob = new Blob(chunks, { type });
+      if (blob.size < 1500) { micHint('ยังไม่ได้ยินเสียง แตะไมค์แล้วพูด จากนั้นแตะอีกครั้งเพื่อหยุด', true); return; }
+      micHint('กำลังให้ Gemini ฟัง…');
+      try {
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+        let q; try { q = await geminiParse({ audio: { mime: type, data } }); }
+        catch (e) { if (type === 'audio/mp4') q = await geminiParse({ audio: { mime: 'video/mp4', data } }); else throw e; } // iPhone อัดเป็น mp4
+        applyQuick(q, 'ai');
+      } catch (e) { console.error(e); micHint('Gemini ฟังไม่สำเร็จ (' + String(e.message || e).slice(0, 60) + ') ลองพิมพ์แทน', true); }
+    };
+    rec.start(250); micT = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 20000);
+  }).catch(e => { micBusy = false; micOn(false);
+    micHint(e && e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตไมค์ ไปที่ ตั้งค่า > Safari (หรือเบราว์เซอร์ที่ใช้) > ไมโครโฟน แล้วเลือก อนุญาต หรือใช้ไมค์บนคีย์บอร์ดแทน' : 'เปิดไมค์ไม่ได้ ใช้ไมค์บนคีย์บอร์ดแทน', true); });
+}
+function micBrowser(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const kb = 'แตะช่องพิมพ์ แล้วกดไมค์บนคีย์บอร์ดเพื่อพูด จากนั้นกด “กรอก” หรือเชื่อม Gemini ในเมนู ⋯ เพื่อพูดในแอป';
+  if (!SR) { micHint((isStandalone() ? 'แอปที่เพิ่มไว้หน้าโฮมฟังเสียงเองไม่ได้ ' : 'เบราว์เซอร์นี้ฟังเสียงเองไม่ได้ ') + kb, true); $('quick').focus(); return; }
+  const r = new SR(); micSR = r; r.lang = 'th-TH'; r.interimResults = false; r.maxAlternatives = 1; let got = false;
+  micOn(true); micHint('กำลังฟัง… พูดได้เลย');
+  r.onresult = e => { got = true; $('quick').value = e.results[0][0].transcript; runQuick(); };
+  r.onerror = e => { got = true; const c = e && e.error;
+    micHint(c === 'not-allowed' ? 'ยังไม่ได้อนุญาตไมค์ เปิดได้ในตั้งค่าของเครื่อง หรือ' + kb
+      : c === 'service-not-allowed' ? 'เครื่องนี้ไม่ให้แอปฟังเสียงเอง ' + kb
+      : c === 'no-speech' ? 'ไม่ได้ยินเสียง แตะไมค์แล้วลองพูดใหม่' : c === 'network' ? 'การฟังเสียงต้องใช้เน็ต ' + kb : 'ฟังไม่ได้ ' + kb, true); };
+  r.onend = () => { micOn(false); micSR = null; if (!got) micHint('ไม่ได้ยินเสียง แตะไมค์แล้วลองพูดใหม่', true); };
+  try { r.start(); } catch { micOn(false); micSR = null; micHint('ฟังไม่ได้ ' + kb, true); }
+}
 
 /* ---------- Gemini (ไม่บังคับ ใช้ key ของแต่ละคน) ---------- */
 const gemCfg = () => { try { return JSON.parse(localStorage.getItem('gemini') || 'null'); } catch { return null; } };
@@ -651,7 +675,7 @@ ${audio ? 'ฟังเสียงที่แนบมา แล้ว' : 'อ
 function geminiDialog(){
   const c = gemCfg() || {};
   dialog(`<h3>ผู้ช่วย AI (Gemini)</h3>
-    <p class="small">ไม่บังคับ ถ้าใส่ key จะให้ Gemini ช่วยอ่านประโยคและฟังเสียง (กดค้างที่ไมค์) แม่นกว่าแบบในเครื่อง ใช้ key ของคุณเอง Google มีโควตาฟรีให้ใช้ ถ้าไม่ใส่ แอปยังกรอกจากประโยคได้แบบในเครื่อง ไม่ต้องมีเน็ต</p>
+    <p class="small">ไม่บังคับ ถ้าใส่ key จะให้ Gemini ช่วยอ่านประโยคและฟังเสียง (แตะไมค์ในแอป พูด แล้วแตะอีกครั้ง) แม่นกว่าแบบในเครื่อง ใช้ key ของคุณเอง Google มีโควตาฟรีให้ใช้ ถ้าไม่ใส่ แอปยังกรอกจากประโยคได้แบบในเครื่อง ไม่ต้องมีเน็ต</p>
     <a class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;color:inherit" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">เชื่อมต่อ Gemini: ไปสร้าง API key</a>
     <label><span>API key</span><input name="key" autocomplete="off" value="${esc(c.key || '')}" placeholder="วาง key ที่ได้จาก AI Studio"></label>
     <label><span>รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</span><input name="model" autocomplete="off" value="${esc(c.model || 'gemini-flash-latest')}"></label>
@@ -2034,8 +2058,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.9.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.9.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.9.1', '15 ธ.ค. 2569', ['ไมค์ในแอป: แตะครั้งเดียวเริ่มฟัง แตะอีกครั้งหยุด (เดิมต้องกดค้าง ซึ่งใช้บน iPhone ไม่ได้)', 'ถ้าไมค์ใช้ไม่ได้ จะบอกสาเหตุและวิธีแก้ เช่น ยังไม่อนุญาตไมค์ หรือให้ใช้ไมค์บนคีย์บอร์ด']],
   ['0.9.0', '15 ธ.ค. 2569', ['หน้าแรกเลื่อนดูทีละกระเป๋า (ปัดซ้ายขวา หรือลูกศรบนคอม) พร้อมจุดบอกตำแหน่ง', 'ลบกระเป๋าได้ และปิด/ออกจากบัญชีร่วมได้', 'หลายบัญชี: สร้างบัญชีใหม่แยกข้อมูลกันหมด สลับได้ที่มุมขวาบนหน้าแรก', 'สร้างบัญชีร่วมง่ายขึ้น: ตั้งชื่อเอง แล้วเลือก หนี้ หรือ เก็บเงินรวม', 'ปุ่มกลับใหญ่ขึ้น หน้าต่างเลื่อนได้บนมือถือ', 'บันทึกด่วน: พิมพ์หรือพูดเป็นประโยค เช่น “ข้าวมันไก่ 50 เงินสด” แอปกรอกให้ (ใช้ได้ไม่ต้องมีเน็ต) หรือใช้ Gemini ด้วย key ของตัวเอง', 'เลือกวันและเวลาของรายการได้', 'ฟันเฟืองบนการ์ดกระเป๋า: เปลี่ยนสี ข้อความ และตัวเลขที่จะโชว์', 'ส่งฟีดแบ็กในแอปได้เลย พิมพ์แล้วกดส่ง']],
   ['0.8.1', '15 ธ.ค. 2569', ['แอปอัปเดตเป็นเวอร์ชันใหม่ให้เองเมื่อเปิดแอป ไม่ต้องปิดเปิดหลายรอบ']],
   ['0.8.0', '15 ธ.ค. 2569', ['หน้าแรกใหม่: ดูยอดเดือนนี้และรายการล่าสุด กดปุ่ม + มุมขวาล่างเพื่อบันทึก', 'บัญชีร่วมแบบ “ต้องแนบสลิปเท่านั้น” ยอดเปลี่ยนได้เฉพาะรายการที่มีสลิปและอีกฝ่ายยืนยัน', 'ใส่ SlipOK ของตัวเองเพื่อตรวจสลิปกับธนาคารได้ (ไม่บังคับ)']],
@@ -2195,9 +2220,7 @@ function bind(){
   $('keys').onclick = e => { const b = e.target.closest('[data-k]'); if (b) pressKey(b.dataset.k); };
   $('amount').addEventListener('input', updateAmt);
   $('quickForm').onsubmit = e => { e.preventDefault(); runQuick(); };
-  { const mb = $('btnMic'); let held = false;
-    mb.addEventListener('pointerdown', e => { e.preventDefault(); held = true; micStart(); });
-    ['pointerup','pointerleave','pointercancel'].forEach(ev => mb.addEventListener(ev, () => { if (held) { held = false; micStop(); } })); }
+  $('btnMic').onclick = micToggle;
   $('dateBtn').onclick = () => dateTimeDialog($('date').value || today(), $('time').value || nowStamp().slice(11, 16), (d, t) => { $('date').value = d; $('time').value = t; renderEntry(); });
   $('fromGrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.wallet = b.dataset.w; renderEntry(); };
   $('netChart').addEventListener('pointermove', netPick); $('netChart').addEventListener('click', netPick);
