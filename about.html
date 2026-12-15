@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rairub – Income & Expenses</title><meta name="description" content="Free income and expense tracker. Your data stays in your own Google Drive.">
+<link rel="icon" href="icons/favicon.png"><style>*{box-sizing:border-box}body{margin:0;font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Thai","Noto Sans SC",sans-serif;background:#f2f3f8;color:#0b1433}
+header{background:#0b1433;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header img{width:36px;height:36px;border-radius:9px}header b{font-size:18px;flex:1;white-space:nowrap}
+.langs{white-space:nowrap}.langs button{border:0;border-radius:999px;padding:5px 10px;margin-left:3px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:14px;cursor:pointer}.langs button.on{background:#f7e36b;color:#0b1433}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 18px;background:#fff;border-bottom:1px solid #e3e6f0}nav a{color:#3b4a7a;text-decoration:none;padding:6px 10px;border-radius:10px;font-size:15px}nav a.on{background:#e8ebf7;color:#0b1433;font-weight:600}nav a.app{margin-left:auto;background:#e9482b;color:#fff;font-weight:600}
+main{max-width:760px;margin:0 auto;padding:22px 18px 60px}h1{font-size:26px;line-height:1.3;margin:6px 0}h2{font-size:19px;margin:26px 0 6px}.date{color:#5b6690;font-size:14px}
+.lead{font-size:18px}section{display:none}section.on{display:block}a{color:#c2361d}code{background:#e8ebf7;border-radius:6px;padding:1px 6px;font-size:.9em}li{margin:4px 0}
+footer{text-align:center;color:#5b6690;font-size:13px;padding:20px}</style></head>
+<body data-title='{"th": "รายรับรายจ่าย", "en": "Rairub – Income & Expenses", "zh": "Rairub 收支记账"}'>
+<header><img src="icons/icon-192.png" alt=""><b data-t='{"th":"รายรับรายจ่าย","en":"Rairub","zh":"收支记账"}'>Rairub</b><span class="langs"><button data-l="th">ไทย</button><button data-l="en">English</button><button data-l="zh">中文</button></span></header>
+<nav><a data-href="about.html" href="about.html" class="on" data-t='{"th": "หน้าแรก", "en": "About", "zh": "首页"}'>About</a><a data-href="privacy.html" href="privacy.html" class="" data-t='{"th": "นโยบายความเป็นส่วนตัว", "en": "Privacy Policy", "zh": "隐私政策"}'>Privacy Policy</a><a data-href="terms.html" href="terms.html" class="" data-t='{"th": "ข้อกำหนดการใช้งาน", "en": "Terms of Use", "zh": "使用条款"}'>Terms of Use</a><a class="app" data-href="./" href="./" data-t='{"th": "เปิดแอป", "en": "Open the app", "zh": "打开应用"}'>Open the app</a></nav>
+<main><section data-l="th"><h1>รายรับรายจ่าย</h1><p class="lead">เว็บแอปฟรีสำหรับจดรายรับรายจ่ายจากมือถือ ข้อมูลทั้งหมดเก็บใน Google Sheet ใน Google Drive ของคุณเอง ไม่มีเซิร์ฟเวอร์ของเราเก็บข้อมูลของคุณ</p>
+<ul>
+<li>บันทึกเร็ว: แตะหมวด กดตัวเลข เสร็จ หรือพิมพ์/พูดเป็นประโยค เช่น “ข้าวมันไก่ 50 เงินสด”</li>
+<li>ใช้ได้แม้ไม่มีเน็ต แล้วซิงค์ขึ้น Google Sheet ให้เองเมื่อกลับมาออนไลน์</li>
+<li>หลายกระเป๋า โอนระหว่างกระเป๋า งบประมาณรายหมวด เป้าหมายออม รายการประจำ</li>
+<li>สรุปรายเดือนพร้อมกราฟ ส่งออก Excel และ PDF</li>
+<li>บัญชีร่วม: หนี้สินระหว่างเพื่อน หรือเงินกองกลางครอบครัว พร้อมสลิปและแชท</li>
+<li>สำรองข้อมูลลง Google Drive อัตโนมัติ</li>
+<li>ภาษาไทย อังกฤษ จีน</li>
+</ul>
+<h2>ใช้ข้อมูล Google อย่างไร</h2>
+<p>แอปขอสิทธิ์เข้าถึงเฉพาะไฟล์ที่แอปสร้างเองหรือไฟล์ที่คุณเลือกเปิดกับแอป (สิทธิ์ <code>drive.file</code>) และอีเมลของคุณเพื่อแสดงว่าล็อกอินด้วยบัญชีไหน แอปมองไม่เห็นไฟล์อื่นใน Drive ของคุณ อ่านรายละเอียดใน <a href="privacy.html">นโยบายความเป็นส่วนตัว</a></p></section><section data-l="en"><h1>Rairub – Income & Expenses</h1><p class="lead">A free web app for recording income and expenses on your phone. All your data is stored in a Google Sheet in your own Google Drive. There is no server of ours that stores your data.</p>
+<ul>
+<li>Fast entry: tap a category and the amount, or type/say a sentence like “coffee 65 cash”</li>
+<li>Works offline and syncs to your Google Sheet when you are back online</li>
+<li>Multiple wallets, transfers, category budgets, savings goals, recurring entries</li>
+<li>Monthly summaries with charts, export to Excel and PDF</li>
+<li>Shared accounts: debts between friends or a family pool, with slips and chat</li>
+<li>Automatic backups to your Google Drive</li>
+<li>Thai, English and Chinese</li>
+</ul>
+<h2>How the app uses Google data</h2>
+<p>The app only asks for access to files it creates or files you choose to open with it (the <code>drive.file</code> scope), plus your email address to show which account is signed in. It cannot see any other files in your Drive. See the <a href="privacy.html">Privacy Policy</a> for details.</p></section><section data-l="zh"><h1>Rairub 收支记账</h1><p class="lead">一款免费的手机记账网页应用。你的所有数据都保存在你自己 Google 云端硬盘中的 Google 表格里，我们没有任何服务器保存你的数据。</p>
+<ul>
+<li>快速记账：点分类、输金额即可，或输入/说一句话，如“咖啡 65 现金”</li>
+<li>离线也能用，联网后自动同步到你的 Google 表格</li>
+<li>多钱包、钱包间转账、分类预算、储蓄目标、定期记录</li>
+<li>带图表的月度统计，可导出 Excel 和 PDF</li>
+<li>共享账户：朋友间借款或家庭公共资金，支持凭证和聊天</li>
+<li>自动备份到你的 Google 云端硬盘</li>
+<li>支持泰语、英语和中文</li>
+</ul>
+<h2>应用如何使用 Google 数据</h2>
+<p>应用只申请访问它自己创建的文件或你选择用它打开的文件（<code>drive.file</code> 权限），以及你的邮箱地址以显示当前登录的账户。应用看不到你云端硬盘中的其他文件。详见<a href="privacy.html">隐私政策</a>。</p></section></main>
+<footer>© 2026 Rairub · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
+<script>(function(){var L=['th','en','zh'],q=new URLSearchParams(location.search).get('lang'),s=null;try{s=localStorage.getItem('lang')}catch(e){}
+var d=(navigator.language||'en').slice(0,2).toLowerCase(),l=L.indexOf(q)>=0?q:L.indexOf(s)>=0?s:L.indexOf(d)>=0?d:'en';
+function set(x){l=x;document.documentElement.lang=x;document.querySelectorAll('[data-l]').forEach(function(e){e.classList.toggle('on',e.dataset.l===x)});
+document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=JSON.parse(e.dataset.t)[x]});document.title=JSON.parse(document.body.dataset.title)[x];
+document.querySelectorAll('nav a[data-href]').forEach(function(a){a.href=a.dataset.href+(a.dataset.href.indexOf('?')<0?'?':'&')+'lang='+x})}
+document.querySelectorAll('.langs button').forEach(function(b){b.onclick=function(){set(b.dataset.l);try{localStorage.setItem('lang',b.dataset.l)}catch(e){}}});set(l)})();</script></body></html>

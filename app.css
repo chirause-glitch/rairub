@@ -454,3 +454,4 @@ dialog .th span{color:#fff;font-weight:600;font-size:13px;text-shadow:0 1px 2px 
 /* ภาษาอื่นที่คำยาว ให้ตัดคำได้ในช่องหมวด */
 html:not([lang=th]) .cat{font-size:12.5px}
 html:not([lang=th]) .cat span{-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere}
+.legal{font-size:13px;color:var(--mut);margin:14px 0 0;text-align:center}.legal a{color:inherit}
