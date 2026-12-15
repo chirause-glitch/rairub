@@ -10,5 +10,5 @@ window.APP_CONFIG = {
   GOOGLE_APP_ID: '877107129185',
   // ลิงก์ “กรอกข้อมูลล่วงหน้า” ของ Google Form รับฟีดแบ็ก (ช่องข้อความกรอกว่า MSG ช่องเวอร์ชันกรอกว่า VER)
   // ถ้าเว้นว่าง ปุ่มส่งฟีดแบ็กจะไม่แสดง
-  FEEDBACK_URL: ''
+  FEEDBACK_URL: 'https://docs.google.com/forms/d/e/1FAIpQLScH7kQ1lelcOMo79XZlbsy87cuGk9HKfysX6M6G87fCEhxMzQ/viewform?usp=pp_url&entry.1800117726=MSG'
 };

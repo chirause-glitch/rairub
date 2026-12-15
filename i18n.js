@@ -263,11 +263,12 @@ DICT.en = {
 'บันทึกรายรับรายจ่าย ซิงค์': 'Record income and expenses, sync', 'ใช้ตอนไม่มีเน็ตได้': 'works offline', 'หลายกระเป๋า โอนระหว่างกระเป๋า สรุปรายเดือน': 'Multiple wallets, transfers, monthly summary',
 'บันทึกรายรับรายจ่ายจากมือถือ ข้อมูลเก็บใน': 'Record income and expenses from your phone. Data is stored in', 'ของคุณเอง บันทึกได้แม้ไม่มีเน็ต': 'of your own. Works without internet',
 'บันทึกด่วน': 'Quick entry', 'ตอนบันทึกด่วน': 'for quick entry', 'เพื่อพูดในแอป': 'to speak in the app', 'ในเมนู': 'in the menu', 'ในแอปตอนนี้': 'in the app now',
-'ยังไม่ได้ใส่': 'Not entered yet', 'เกี่ยวกับแอป': 'About', 'นโยบายความเป็นส่วนตัว': 'Privacy Policy', 'ข้อกำหนดการใช้งาน': 'Terms of Use', 'หน้าแนะนำแอป นโยบายความเป็นส่วนตัว และข้อกำหนดการใช้งาน 3 ภาษา ดูได้จากเมนูตั้งค่า': 'About page, Privacy Policy and Terms of Use in 3 languages, linked from Settings', 'แอปมี 3 ภาษา ไทย อังกฤษ จีน เลือกตามภาษาของเครื่อง เปลี่ยนได้ในเมนูตั้งค่า': 'The app speaks Thai, English and Chinese, following your device language. Change it in Settings', 'บันทึกด่วนเข้าใจคำไทย อังกฤษ จีน ปนกันได้': 'Quick entry understands Thai, English and Chinese words, even mixed', 'จ่าย': 'Spent', 'รับ': 'Income', 'รวม': 'Total', 'ผู้ช่วย': 'Assistant', 'เดือนนี้': 'This month', 'วันนี้จ่าย ': 'Spent today ',
+'ยังไม่ได้ใส่': 'Not entered yet', 'ส่งฟีดแบ็กในแอปได้แล้ว: เมนูตั้งค่า → ส่งฟีดแบ็ก / แจ้งปัญหา': 'In-app feedback is on: Settings → Send feedback / report a problem', 'เกี่ยวกับแอป': 'About', 'นโยบายความเป็นส่วนตัว': 'Privacy Policy', 'ข้อกำหนดการใช้งาน': 'Terms of Use', 'หน้าแนะนำแอป นโยบายความเป็นส่วนตัว และข้อกำหนดการใช้งาน 3 ภาษา ดูได้จากเมนูตั้งค่า': 'About page, Privacy Policy and Terms of Use in 3 languages, linked from Settings', 'แอปมี 3 ภาษา ไทย อังกฤษ จีน เลือกตามภาษาของเครื่อง เปลี่ยนได้ในเมนูตั้งค่า': 'The app speaks Thai, English and Chinese, following your device language. Change it in Settings', 'บันทึกด่วนเข้าใจคำไทย อังกฤษ จีน ปนกันได้': 'Quick entry understands Thai, English and Chinese words, even mixed', 'จ่าย': 'Spent', 'รับ': 'Income', 'รวม': 'Total', 'ผู้ช่วย': 'Assistant', 'เดือนนี้': 'This month', 'วันนี้จ่าย ': 'Spent today ',
 };
 DICT.en['ม.ค.'] = 'Jan';
 // ภาษาจีน (ตัวย่อ) ถ้าไม่มีคำแปล จะใช้ภาษาอังกฤษแทน
 DICT.zh = Object.assign({}, DICT.en, {
+'ส่งฟีดแบ็กในแอปได้แล้ว: เมนูตั้งค่า → ส่งฟีดแบ็ก / แจ้งปัญหา':'应用内反馈已开启：设置 → 发送反馈 / 报告问题',
 'เกี่ยวกับแอป':'关于',
 'นโยบายความเป็นส่วนตัว':'隐私政策',
 'ข้อกำหนดการใช้งาน':'使用条款',
