@@ -491,3 +491,14 @@ html:not([lang=th]) .cat span{-webkit-hyphens:auto;hyphens:auto;overflow-wrap:an
 .mchk input{width:22px;height:22px;margin:0}.mrow{grid-template-columns:auto 1fr 78px}
 .mopts select.inc{color:var(--g);font-weight:700}.mopts select.exp{color:var(--r);font-weight:700}
 .mopts small{align-self:center;color:var(--mut);font-size:12px;white-space:nowrap}
+.mopts select.trf{color:var(--ink);font-weight:700}
+.marr{align-self:center;color:var(--mut);font-weight:700}
+.marr[hidden]{display:none}
+/* ลูกศรชี้ไมค์บนคีย์บอร์ด */
+#kbPoint{position:fixed;right:10px;z-index:60;display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none}
+#kbPoint[hidden]{display:none}
+#kbPoint .kbp-t{background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+#kbPoint .kbp-a{display:flex;flex-direction:column;align-items:center;font-size:22px;line-height:1;margin-right:4px;background:var(--ink);border-radius:20px;padding:6px 6px 4px;box-shadow:0 2px 8px rgba(0,0,0,.25);animation:kbp 1s ease-in-out infinite}
+#kbPoint .kbp-a b{font-size:24px;color:var(--bg)}
+@keyframes kbp{0%,100%{transform:translateY(0)}50%{transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){#kbPoint .kbp-a{animation:none}}

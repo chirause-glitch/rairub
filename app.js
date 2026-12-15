@@ -508,15 +508,15 @@ async function saveEntry_(){
    แบบฟรี (ทำในเครื่อง ไม่ต้องมีเน็ต): แยกจำนวนเงิน หมวด กระเป๋า วันที่ จากคำในประโยค และจำคำที่เคยใช้กับหมวดไว้
    แบบ Gemini (ไม่บังคับ): ใช้ key ของผู้ใช้เอง เก็บในเครื่องเท่านั้น */
 const QK = [
-  [/ข้าว|ก๋วยเตี๋ยว|ส้มตำ|กะเพรา|ผัด|ต้ม|แกง|ขนม|บุฟเฟ่|ชาบู|หมูกระทะ|ปิ้งย่าง|ซูชิ|ราเมง|พิซซ่า|เบอร์เกอร์|kfc|mk|อาหาร|กับข้าว|มื้อ|มื้อเช้า|มื้อเที่ยง|มื้อเย็น|อาหารเช้า|อาหารเย็น|ไก่ทอด|โจ๊ก|ข้าวมันไก่|ก๋วยจั๊บ|สุกี้|food|meal|lunch|dinner|breakfast|rice|noodle|pizza|burger|sushi|ramen|snack|吃|饭|餐|面|早餐|午饭|午餐|晚饭|晚餐|小吃|火锅|外卖/i, /อาหาร|food/i],
-  [/กาแฟ|ชานม|ชาไทย|ชาเขียว|ชาเย็น|ชามะนาว|ชา|น้ำดื่ม|น้ำเปล่า|โกโก้|สตาร์บัค|starbucks|amazon|อเมซอน|นม|น้ำปั่น|เบียร์|โซดา|coffee|tea|latte|milk|juice|beer|drink|water|soda|咖啡|奶茶|茶|饮料|啤酒|水|果汁/i, /เครื่องดื่ม|อาหาร|drink|food/i],
+  [/ข้าว|ก๋วยเตี๋ยว|ป๊อปคอร์น|ขนมปัง|ผลไม้|หมูปิ้ง|ไก่ย่าง|โรตี|ส้มตำ|กะเพรา|ผัด|ต้ม|แกง|ขนม|บุฟเฟ่|ชาบู|หมูกระทะ|ปิ้งย่าง|ซูชิ|ราเมง|พิซซ่า|เบอร์เกอร์|kfc|mk|อาหาร|กับข้าว|มื้อ|มื้อเช้า|มื้อเที่ยง|มื้อเย็น|อาหารเช้า|อาหารเย็น|ไก่ทอด|โจ๊ก|ข้าวมันไก่|ก๋วยจั๊บ|สุกี้|food|meal|lunch|dinner|breakfast|rice|noodle|pizza|burger|sushi|ramen|snack|吃|饭|餐|面|早餐|午饭|午餐|晚饭|晚餐|小吃|火锅|外卖/i, /อาหาร|food/i],
+  [/กาแฟ|ชานม|ชาไทย|ชาเขียว|ชาเย็น|ชามะนาว|ไข่มุก|โค้ก|เป๊ปซี่|สไปรท์|น้ำอัดลม|น้ำส้ม|น้ำแข็ง|โกโก้|มัทฉะ|ชา|coke|pepsi|น้ำดื่ม|น้ำเปล่า|โกโก้|สตาร์บัค|starbucks|amazon|อเมซอน|นม|น้ำปั่น|เบียร์|โซดา|coffee|tea|latte|milk|juice|beer|drink|water|soda|咖啡|奶茶|茶|饮料|啤酒|水|果汁/i, /เครื่องดื่ม|อาหาร|drink|food/i],
   [/bts|mrt|รถไฟ|grab|แกร็บ|bolt|taxi|แท็กซี่|วิน|มอไซ|รถเมล์|เรือ|ทางด่วน|ที่จอด|น้ำมัน|เติมน้ำมัน|ค่ารถ|เดินทาง|ตั๋ว|bus|train|fuel|gas|petrol|parking|toll|ticket|fare|uber|metro|subway|打车|出租车|地铁|公交|火车|油|加油|停车|车费|机票|交通/i, /เดินทาง|น้ำมัน|transport|travel/i],
   [/ค่าไฟ|ค่าน้ำ|บิล|ค่าเน็ต|อินเทอร์เน็ต|ค่าโทร|ทรู|เอไอเอส|ais|dtac|electric|electricity|water bill|internet|wifi|phone bill|bill|电费|水费|网费|话费|账单/i, /บิล|ค่าน้ำ|เน็ต|bill|utilit/i],
   [/ค่าเช่า|ค่าห้อง|คอนโด|หอ|ที่พัก|โรงแรม|rent|hotel|condo|apartment|房租|租金|酒店|住宿/i, /ที่พัก|เช่า|hous|rent/i],
   [/ยา|หมอ|โรงพยาบาล|คลินิก|ทำฟัน|ตรวจ|วิตามิน|doctor|hospital|clinic|medicine|pharmacy|dentist|药|医院|看病|诊所|牙医/i, /สุขภาพ|รักษา|health/i],
-  [/หนัง|ดูหนัง|คอนเสิร์ต|netflix|spotify|youtube|เกม|steam|movie|cinema|game|concert|电影|游戏|演唱会|娱乐/i, /บันเทิง|เกม|entertain|fun/i],
-  [/ช้อป|ซื้อของ|เสื้อ|กางเกง|รองเท้า|กระเป๋า|shopee|lazada|ช้อปปี้|ลาซาด้า|shopping|clothes|shirt|shoes|bag|衣服|鞋|购物|网购|淘宝/i, /ช้อป|เสื้อ|shop/i],
+  [/หนัง(?!สือ)|ดูหนัง|ป๊อปคอร์น|ฟิตเนส|ยิม|คาราโอเกะ|คอนเสิร์ต|netflix|spotify|youtube|เกม|steam|movie|cinema|game|concert|电影|游戏|演唱会|娱乐/i, /บันเทิง|เกม|entertain|fun/i],
   [/สบู่|ยาสีฟัน|ผงซักฟอก|ทิชชู่|ของใช้|เซเว่น|7-11|โลตัส|บิ๊กซี|แม็คโคร|soap|tissue|toothpaste|detergent|grocer|supermarket|超市|日用品|纸巾|牙膏/i, /ของใช้|ช้อป|household|shop/i],
+  [/ช้อป|ซื้อของ|เสื้อ|กางเกง|รองเท้า|กระเป๋า|shopee|lazada|ช้อปปี้|ลาซาด้า|shopping|clothes|shirt|shoes|bag|衣服|鞋|购物|网购|淘宝/i, /ช้อป|เสื้อ|shop/i],
   [/ทำบุญ|บริจาค|ใส่ซอง|ซองงาน|ให้แม่|ให้พ่อ|donat|gift|charity|temple|红包|捐|礼物/i, /ทำบุญ|ครอบครัว|ให้|donat|gift|famil/i],
   [/เรียน|หนังสือ|คอร์ส|ค่าเทอม|course|tuition|book|school|学费|书|课程/i, /การศึกษา|เรียน|educat|study/i],
   [/เงินเดือน|ค่าจ้าง|salary|wage|paycheck|工资|薪水/i, /เงินเดือน|salary/i],
@@ -525,15 +525,32 @@ const QK = [
   [/ปันผล|ดอกเบี้ย|dividend|interest|利息|分红/i, /ปันผล|ดอกเบี้ย|interest|dividend/i],
   [/คืนเงิน|ได้คืน|เงินคืน|refund|cashback|退款|返现/i, /คืน|refund/i]
 ];
-const INC_RE = /เงินเดือน|รายรับ|ได้เงิน|รับเงิน|เก็บเงิน\S*ได้|เก็บได้|เงินตก|ถูกหวย|ถูกรางวัล|ถูกลอตเตอรี่|ได้รางวัล|ได้รับ|ได้มา|ได้ทิป|ค่าคอม|คอมมิชชั่น|แม่ให้|พ่อให้|\S+ให้มา|ให้เงินมา|มีคนให้|คนโอนมา|โอนมาให้|เข้าบัญชี|ยืมคืน|คืนมา|found|won|prize|lottery|got paid|got a tip|gift from|捡到|中奖|收到|红包收入|โบนัส|ขายได้|ปันผล|ดอกเบี้ย|ได้คืน|คืนเงิน|เงินคืน|ค่าจ้าง|รายได้|salary|income|wage|bonus|dividend|interest|refund|cashback|received|earned|sold|收入|工资|薪水|奖金|利息|分红|退款|收到|赚/i;
+const INC_RE = /เงินเดือน|รายรับ|ได้เงิน|รับเงิน|ขาย\S*ได้|เก็บเงิน\S*ได้|เก็บได้|เงินตก|ถูกหวย|ถูกรางวัล|ถูกลอตเตอรี่|ได้รางวัล|ได้รับ|ได้มา|ได้ทิป|ค่าคอม|คอมมิชชั่น|แม่ให้|พ่อให้|\S+ให้มา|ให้เงินมา|มีคนให้|คนโอนมา|โอนมาให้|เข้าบัญชี|ยืมคืน|คืนมา|found|won|prize|lottery|got paid|got a tip|gift from|捡到|中奖|收到|红包收入|โบนัส|ขายได้|ปันผล|ดอกเบี้ย|ได้คืน|\S+คืนเงิน|เงินคืน|ค่าจ้าง|รายได้|salary|income|wage|bonus|dividend|interest|refund|cashback|received|earned|sold|收入|工资|薪水|奖金|利息|分红|退款|收到|赚/i;
 const qLearn = () => { try { return JSON.parse(localStorage.getItem('qlearn:' + curBookId()) || '{}'); } catch { return {}; } };
 function qRemember(note, type, cat){
   const k = s(note).toLowerCase().replace(/\s+/g, ' ').trim(); if (!k || !cat || k.length > 40) return;
   const m = qLearn(); m[k] = type + '|' + cat; const ks = Object.keys(m); if (ks.length > 400) delete m[ks[0]];
   localStorage.setItem('qlearn:' + curBookId(), JSON.stringify(m));
 }
+const TH_D = { 'ศูนย์': 0, 'หนึ่ง': 1, 'เอ็ด': 1, 'สอง': 2, 'ยี่': 2, 'สาม': 3, 'สี่': 4, 'ห้า': 5, 'หก': 6, 'เจ็ด': 7, 'แปด': 8, 'เก้า': 9 };
+const TH_M = { 'สิบ': 10, 'ร้อย': 100, 'พัน': 1e3, 'หมื่น': 1e4, 'แสน': 1e5, 'ล้าน': 1e6 };
+const TH_NUM = new RegExp('(?:' + [...Object.keys(TH_D), ...Object.keys(TH_M)].sort((a, b) => b.length - a.length).join('|') + ')+', 'g');
+// คำบอกจำนวนแบบไทย เช่น ห้าร้อยบาท สองพันห้า แปลงเป็นตัวเลข (ไม่แตะ "สองชาม")
+function thaiWordsToNum(t){
+  return t.replace(TH_NUM, (w, at, all) => {
+    const hasMul = Object.keys(TH_M).some(k => w.includes(k)), baht = /^\s*บาท/.test(all.slice(at + w.length));
+    if (!hasMul && !baht) return w;
+    let total = 0, cur = 0, last = 0, i = 0, tailDigit = false;
+    while (i < w.length) { const d = Object.keys(TH_D).find(k => w.startsWith(k, i)), m = !d && Object.keys(TH_M).find(k => w.startsWith(k, i));
+      if (d) { cur = TH_D[d]; i += d.length; tailDigit = true; }
+      else if (m) { const v = TH_M[m]; total = v === 1e6 ? (total + (cur || 1)) * v : total + (cur || 1) * v; last = v; cur = 0; i += m.length; tailDigit = false; }
+      else break; }
+    if (cur) total += tailDigit && last >= 1000 ? cur * last / 10 : cur; // "สองพันห้า" = 2500
+    return ' ' + total + ' ';
+  });
+}
 function parseQuick(text){
-  let t = s(text).replace(/[๐-๙]/g, c => '๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).trim(); const low = t.toLowerCase();
+  let t = thaiWordsToNum(s(text).replace(/[๐-๙]/g, c => '๐๑๒๓๔๕๖๗๘๙'.indexOf(c))).replace(/\s+/g, ' ').trim(); const low = t.toLowerCase();
   const out = { type: '', amount: 0, cat: '', wallet: '', toWallet: '', date: '', time: '', note: '' };
   let rest = t;
   const cut = re => { rest = rest.replace(re, ' '); };
@@ -554,11 +571,20 @@ function parseQuick(text){
   const found = [];
   ws.forEach(w => { for (const nm of [w.name, I18.T(w.name)]) { const i = rest.toLowerCase().indexOf(nm.toLowerCase()); if (nm && i >= 0) { found.push([i, w.name]); rest = rest.slice(0, i) + ' ' + rest.slice(i + nm.length); break; } } });
   if (!found.length) { const alias = [[/เงินสด|สด|\bcash\b|现金/i, x => /สด/.test(x.name) || x.type === 'เงินสด'], [/บัตร|เครดิต|รูด|\bcard\b|credit|信用卡|刷卡/i, x => /บัตร|เครดิต/.test(x.name + x.type)], [/ธนาคาร|โอนจ่าย|สแกน|แอป|พร้อมเพย์|scb|kbank|กสิกร|ไทยพาณิชย์|กรุงเทพ|กรุงไทย|กรุงศรี|ออมสิน|ttb|\bbank\b|qr|银行|转账|扫码/i, x => /ธนาคาร|บัญชี/.test(x.name + x.type)]];
-    for (const [re, fn] of alias) { const m = rest.match(re); const w = m && ws.find(fn); if (w) { found.push([m.index, w.name]); cut(re); break; } } }
+    for (const [re, fn] of alias) { const m = rest.match(re); const w = m && ws.find(fn); if (w) { found.push([m.index, w.name]); cut(new RegExp(re.source, 'gi')); break; } } }
   found.sort((a, b) => a[0] - b[0]);
+  // ฝากเงิน = เงินสด → ธนาคาร  ถอนเงิน = ธนาคาร → เงินสด
+  const DEP = /ฝากเงิน|ฝาก(?!ซื้อ|ของ)|เอาเงินเข้า|deposit|存钱|存入|存款/i, WDR = /ถอนเงิน|ถอน|กดเงิน|กดตังค์|กดเอทีเอ็ม|withdraw|\batm\b|取钱|取款|提现/i;
+  const isCash = w => /สด/.test(w.name) || w.type === 'เงินสด', isBank = w => /ธนาคาร|บัญชี/.test(w.name + w.type);
   if (/โอน|transfer|move|转/i.test(low) && found.length >= 2) { out.type = T_TRF; out.wallet = found[0][1]; out.toWallet = found[1][1]; cut(/โอน|ไป|เข้า|จาก|transfer|move|\bto\b|\bfrom\b|转账|转到|转|到|从/gi); }
+  else if (DEP.test(low) || WDR.test(low)) {
+    const named = found.map(x => ws.find(w => w.name === x[1])).filter(Boolean);
+    const cash = named.find(isCash) || ws.find(isCash), bank = named.find(w => !isCash(w)) || ws.find(isBank);
+    out.type = T_TRF; const dep = DEP.test(low);
+    out.wallet = ((dep ? cash : bank) || {}).name || ''; out.toWallet = ((dep ? bank : cash) || {}).name || '';
+  }
   else if (found.length) out.wallet = found[0][1];
-  rest = rest.replace(/\s+/g, ' ').trim().replace(/\s(จ่าย|จ่ายด้วย|ด้วย|ใช้|โดย|pay|paid|by|用|付)$/i, '').replace(/^(จ่าย|ซื้อ|ค่า)\s/, m => m).trim();
+  rest = rest.replace(/\s+/g, ' ').trim(); for (let k = 0; k < 4; k++) rest = rest.replace(/\s*(จ่ายด้วย|จ่าย|ด้วย|ใช้|โดย|ใน|ที่|เข้า|จาก|ไป|ผ่าน|โอน|สแกน|รูด|แอป|app|pay|paid|by|with|in|into|to|from|用|付|在|到)$/i, '').trim(); rest = rest.replace(/^(จ่าย|ซื้อ|ค่า)\s/, m => m).trim();
   out.note = rest;
   if (out.type !== T_TRF) {
     // หมวด: คำที่เคยใช้ > ชื่อหมวดในประโยค > คำที่รู้จัก
@@ -599,13 +625,12 @@ async function runQuick(){
 /* ---------- หลายรายการในประโยคเดียว เช่น "ข้าว 50 กาแฟ 65 เงินสด" ---------- */
 const AMT_G = /(\d+(?:\.\d+)?)\s*(?:k|K|พัน|หมื่น|แสน|千|万)?\s*(?:บาท|฿|บ\.|baht|thb|块|元|铢)?/gi;
 function walletLead(seg){
-  const t = seg.trimStart(), low = t.toLowerCase();
-  for (const w of walletList()) for (const nm of [w.name, I18.T(w.name)]) if (nm && low.startsWith(nm.toLowerCase())) return nm.length + (seg.length - t.length);
-  const m = t.match(/^(เงินสด|บัตรเครดิต|บัตร|ธนาคาร|พร้อมเพย์|สแกน|cash|card|bank|现金|信用卡|银行)/i); return m ? m[0].length + (seg.length - t.length) : 0;
+  const lead = (seg.match(/^\s*(?:(?:จ่าย|ด้วย|ใช้|รูด|โอน|สแกน|ผ่าน|ทาง|เป็น|by|with|pay(?:ing)?|用|付)\s*)*/i) || [''])[0], t = seg.slice(lead.length), low = t.toLowerCase();
+  for (const w of walletList()) for (const nm of [w.name, I18.T(w.name)]) if (nm && low.startsWith(nm.toLowerCase())) return lead.length + nm.length;
+  const m = t.match(/^(?:แอป|app\s*)?(เงินสด|บัตรเครดิต|บัตร|ธนาคาร|พร้อมเพย์|qr|cash|card|bank|现金|信用卡|银行)/i); return m ? lead.length + m[0].length : 0;
 }
 function splitQuick(text){
-  let t = s(text).replace(/[๐-๙]/g, c => '๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/(\d),(\d{3})/g, '$1$2').trim();
-  if (/โอน|transfer|转账/i.test(t)) return [parseQuick(t)];
+  let t = thaiWordsToNum(s(text).replace(/[๐-๙]/g, c => '๐๑๒๓๔๕๖๗๘๙'.indexOf(c))).replace(/(\d),(\d{3})/g, '$1$2').replace(/\s+/g, ' ').trim();
   // ตัดตามคำเชื่อมก่อน แล้วตัดหลังจำนวนเงินแต่ละตัว
   const parts = t.split(/\n|[;；，、]|,(?!\d)|\s+(?:และ|แล้วก็|แล้ว|กับ|and|then|plus|还有|和)\s+|(?<=\d\s*(?:บาท|฿|baht|块|元)?)\s*(?:และ|แล้วก็|还有)\s*/i).map(x => x && x.trim()).filter(Boolean);
   let segs = [];
@@ -621,38 +646,48 @@ function splitQuick(text){
   const merged = []; segs.forEach(x => { if (!/\d/.test(x) && merged.length) merged[merged.length - 1] += ' ' + x; else if (merged.length && !/\d/.test(merged[merged.length - 1])) merged[merged.length - 1] += ' ' + x; else merged.push(x); });
   const qs = merged.map(parseQuick);
   if (qs.length > 1) { // วันที่หรือกระเป๋าที่พูดครั้งเดียว ใช้กับทุกรายการ
-    const ds = [...new Set(qs.map(q => q.date).filter(Boolean))], ws = [...new Set(qs.map(q => q.wallet).filter(Boolean))];
-    qs.forEach(q => { if (!q.date && ds.length === 1) q.date = ds[0]; if (!q.wallet && ws.length === 1) q.wallet = ws[0]; });
+    const ds = [...new Set(qs.map(q => q.date).filter(Boolean))];
+    qs.forEach(q => { if (!q.date && ds.length === 1) q.date = ds[0]; }); // กระเป๋าใช้เฉพาะรายการของตัวเอง
   }
   return qs.filter(q => q.amount > 0).length > 1 ? qs : [parseQuick(t)];
 }
+if (localStorage.getItem('qtest')) window.__splitQuick = t => splitQuick(t); // ใช้ทดสอบตัวแยกประโยค
 function multiDialog(items, text){
-  const ws = walletList(), defW = S.wallet || (ws[0] || {}).name || '';
+  const ws = walletList(), wn = ws.map(w => w.name), defW = S.wallet || wn[0] || '';
   const opt = (list, cur) => list.map(n => `<option value="${esc(n)}"${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const tyOf = q => q.type === T_INC ? T_INC : q.type === T_TRF ? T_TRF : T_EXP, cls = ty => ty === T_INC ? 'inc' : ty === T_TRF ? 'trf' : 'exp';
+  // โอน: ช่องที่สองเป็นกระเป๋าปลายทางแทนหมวด
+  const second = (ty, q) => ty === T_TRF ? opt(wn, q.toWallet || wn.find(n => n !== (q.wallet || defW)) || '') : opt(catList(ty).map(c => c.name), q.cat);
   dialog(`<h3>พบ ${items.length} รายการ</h3><p class="small muted">“${esc(text)}”</p>
-    <div class="mlist">${items.map((q, i) => { const ty = q.type === T_INC ? T_INC : T_EXP;
-      return `<div class="mrow"><label class="mchk"><input type="checkbox" name="on${i}" checked><span class="cic">${catIcon(q.cat, ty)}</span></label>
+    <div class="mlist">${items.map((q, i) => { const ty = tyOf(q);
+      return `<div class="mrow"><label class="mchk"><input type="checkbox" name="on${i}" checked><span class="cic" id="mic${i}">${ty === T_TRF ? '⇄' : catIcon(q.cat, ty)}</span></label>
         <div class="mmain"><input name="note${i}" value="${esc(q.note)}" placeholder="โน้ต (ไม่ใส่ก็ได้)" aria-label="โน้ต">
-          <div class="mopts"><select name="cat${i}" aria-label="หมวด">${opt(catList(ty).map(c => c.name), q.cat)}</select><select name="wal${i}" aria-label="กระเป๋า">${opt(ws.map(w => w.name), q.wallet || defW)}</select></div>
-          <div class="mopts"><select name="ty${i}" data-mty="${i}" aria-label="ประเภท" class="${ty === T_INC ? 'inc' : 'exp'}"><option value="${T_EXP}"${ty === T_EXP ? ' selected' : ''}>รายจ่าย</option><option value="${T_INC}"${ty === T_INC ? ' selected' : ''}>รายรับ</option></select>${q.date && q.date !== today() ? `<small>${esc(q.date)}</small>` : ''}</div></div>
+          <div class="mopts"><select name="wal${i}" aria-label="กระเป๋า">${opt(wn, q.wallet || defW)}</select><span class="marr" id="marr${i}"${ty === T_TRF ? '' : ' hidden'}>→</span><select name="cat${i}" aria-label="${ty === T_TRF ? 'ไปกระเป๋า' : 'หมวด'}">${second(ty, q)}</select></div>
+          <div class="mopts"><select name="ty${i}" data-mty="${i}" aria-label="ประเภท" class="${cls(ty)}">${[T_EXP, T_INC, T_TRF].map(t => `<option value="${t}"${t === ty ? ' selected' : ''}>${t}</option>`).join('')}</select>${q.date && q.date !== today() ? `<small>${esc(q.date)}</small>` : ''}</div></div>
         <input class="mamt" name="amt${i}" inputmode="decimal" value="${q.amount || ''}" aria-label="จำนวนเงิน"></div>`; }).join('')}</div>
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">บันทึกทั้งหมด</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
-    const now = nowStamp(); let n = 0, sum = 0, warn = '';
+    const now = nowStamp(); let n = 0, warn = '';
     for (let i = 0; i < items.length; i++) { const q = items[i], amt = parseAmount(f['amt' + i].value);
-      if (!f['on' + i].checked || !(amt > 0)) continue; const ty = f['ty' + i].value === T_INC ? T_INC : T_EXP;
-      const o = { id: uid(), createdAt: now, status: ST_OK, recId: '', deleted: false, date: q.date || today(), type: ty, amount: amt, cat: f['cat' + i].value,
-        wallet: f['wal' + i].value || defW, toWallet: '', note: f['note' + i].value.trim(), time: q.time || now.slice(11, 16), updatedAt: now };
-      await saveObj('tx', o); if (o.note) qRemember(o.note, ty, o.cat); n++; sum += ty === T_EXP ? amt : 0;
+      if (!f['on' + i].checked || !(amt > 0)) continue; const ty = [T_INC, T_TRF].includes(f['ty' + i].value) ? f['ty' + i].value : T_EXP;
+      const wal = f['wal' + i].value || defW, sec = f['cat' + i].value;
+      if (ty === T_TRF && (!sec || sec === wal)) { toast(I18.T('เลือกกระเป๋าปลายทาง') + ': ' + (f['note' + i].value || amt)); continue; }
+      const o = { id: uid(), createdAt: now, status: ST_OK, recId: '', deleted: false, date: q.date || today(), type: ty, amount: amt, cat: ty === T_TRF ? '' : sec,
+        wallet: wal, toWallet: ty === T_TRF ? sec : '', note: f['note' + i].value.trim(), time: q.time || now.slice(11, 16), updatedAt: now };
+      await saveObj('tx', o); if (o.note && ty !== T_TRF) qRemember(o.note, ty, o.cat); n++;
       if (ty === T_EXP && !warn) warn = budgetWarn(o.cat, o.date.slice(0, 7)) || '';
     }
     if (!n) return; $('quick').value = ''; $('quickHint').hidden = true;
     resetForm(); renderAll(); if (S.view === 'entry') closeEntry();
     toast(I18.T('บันทึกแล้ว') + ` ${n} ` + I18.T('รายการ') + (warn ? ' · ' + warn : ''), !!warn);
   });
-  $('dlgForm').querySelectorAll('[data-mty]').forEach(sel => sel.onchange = () => { const i = sel.dataset.mty, ty = sel.value, cs = $('dlgForm')['cat' + i];
-    sel.className = ty === T_INC ? 'inc' : 'exp'; const names = catList(ty).map(c => c.name);
-    const guess = names.find(n => /อื่น|other/i.test(n)) || names[0] || ''; cs.innerHTML = opt(names, guess); });
+  const F = $('dlgForm');
+  F.querySelectorAll('[data-mty]').forEach(sel => (sel._ty = sel.value), 0); F.querySelectorAll('[data-mty]').forEach(sel => sel.onchange = () => { const i = sel.dataset.mty, ty = sel.value, cs = F['cat' + i], mem = sel._mem || (sel._mem = {});
+    if (sel._ty) mem[sel._ty] = cs.value; sel._ty = ty; // จำหมวดที่เลือกไว้ของแต่ละประเภท สลับกลับแล้วได้ของเดิม
+    sel.className = cls(ty); $('marr' + i).hidden = ty !== T_TRF; cs.setAttribute('aria-label', ty === T_TRF ? 'ไปกระเป๋า' : 'หมวด');
+    if (ty === T_TRF) { cs.innerHTML = second(ty, { wallet: F['wal' + i].value }); if (mem[ty]) cs.value = mem[ty]; $('mic' + i).textContent = '⇄'; return; }
+    const names = catList(ty).map(c => c.name), guess = names.includes(mem[ty]) ? mem[ty] : names.find(n => /อื่น|other/i.test(n)) || names[0] || '';
+    cs.innerHTML = opt(names, guess); $('mic' + i).innerHTML = catIcon(guess, ty); });
 }
 // ไมค์ในแอป: แตะ 1 ครั้งเริ่มฟัง แตะอีกครั้งหยุด (กดค้างบน iPhone ใช้ไม่ได้ดี เพราะหน้าขออนุญาตไมค์มาขัด)
 // มี Gemini: อัดเสียงส่งให้ AI  ไม่มี: ใช้ระบบรู้จำเสียงของเบราว์เซอร์ ถ้าเครื่องไม่รองรับ แนะนำไมค์บนคีย์บอร์ด
@@ -669,13 +704,30 @@ function micToggle(){
 // พูดจบแล้วข้อความหยุดเปลี่ยน 2 วินาที แอปกรอก/ถามให้เอง
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const useKbMic = () => localStorage.getItem('kbMic') ? localStorage.getItem('kbMic') === '1' : isIOS();
+// ลูกศรชี้ลงไปที่ไมค์บนคีย์บอร์ด (มุมขวาล่าง) หน้าเว็บมองไม่เห็นคีย์บอร์ด จึงวางไว้เหนือคีย์บอร์ดโดยประมาณด้วย visualViewport
+function kbPointer(){
+  let el = document.getElementById('kbPoint');
+  if (!el) { el = document.createElement('div'); el.id = 'kbPoint'; el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<span class="kbp-t">ไมค์อยู่บนคีย์บอร์ด</span><span class="kbp-a">🎙️<b>↓</b></span>'; document.body.appendChild(el); }
+  const vv = window.visualViewport;
+  const place = () => { if (!vv) { el.style.top = ''; el.style.bottom = '12px'; return; }
+    el.style.bottom = ''; el.style.top = Math.max(0, vv.offsetTop + vv.height - el.offsetHeight - 6) + 'px'; };
+  let gone = false;
+  const hide = () => { if (gone) return; gone = true; el.hidden = true; clearTimeout(kill);
+    if (vv) { vv.removeEventListener('resize', place); vv.removeEventListener('scroll', place); } };
+  el.hidden = false; place(); setTimeout(place, 350); setTimeout(place, 800);
+  if (vv) { vv.addEventListener('resize', place); vv.addEventListener('scroll', place); }
+  const kill = setTimeout(hide, 15000);
+  return { hide };
+}
 function kbDictate(inp, hint, done){
   hint('แตะไมค์บนคีย์บอร์ด แล้วพูดได้เลย พูดจบแล้วแอปจะกรอกให้เอง');
   inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch {}
   let t = 0, last = inp.value;
+  const pt = kbPointer();
   const fire = () => { if (inp.value.trim() && inp.value !== last) { off(); inp.blur(); done(); } };
-  const onIn = () => { clearTimeout(t); t = setTimeout(fire, 2000); };
-  const off = () => { clearTimeout(t); inp.removeEventListener('input', onIn); inp.removeEventListener('blur', onBlur); };
+  const onIn = () => { pt.hide(); clearTimeout(t); t = setTimeout(fire, 2000); };
+  const off = () => { pt.hide(); clearTimeout(t); inp.removeEventListener('input', onIn); inp.removeEventListener('blur', onBlur); };
   const onBlur = () => setTimeout(() => { if (document.activeElement !== inp) off(); }, 300);
   inp.addEventListener('input', onIn); inp.addEventListener('blur', onBlur);
 }
@@ -2155,8 +2207,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.13.3', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.13.4', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.13.4', '15 ธ.ค. 2569', ['พูด “ฝากเงิน” หรือ “ถอนเงิน” เป็นการโอนระหว่างเงินสดกับธนาคาร และหน้าตรวจทานเลือก “โอน” ได้', 'กระเป๋าที่พูดในรายการหนึ่งไม่ติดไปรายการอื่น และโน้ตไม่เหลือคำค้างอย่าง “ใน”', 'พูดเงินเป็นคำได้ เช่น “ห้าร้อย” “สองพันห้า” และรู้จักคำที่พูดบ่อยมากขึ้น', 'iPhone: กดไมค์แล้วมีลูกศรชี้ไปที่ไมค์บนคีย์บอร์ด']],
   ['0.13.3', '15 ธ.ค. 2569', ['iPhone: แตะไมค์ในแอปแล้วเปิดคีย์บอร์ดให้พูดด้วยไมค์บนคีย์บอร์ด ไม่ต้องขออนุญาตไมค์ทุกครั้ง พูดจบแล้วแอปกรอกหรือถามให้เอง']],
   ['0.13.2', '15 ธ.ค. 2569', ['เอา SlipOK ออกจากแอป สลิปยังตรวจ QR ซ้ำและให้อีกฝ่ายยืนยันเหมือนเดิม']],
   ['0.13.1', '15 ธ.ค. 2569', ['ไมค์หยุดฟังเองเมื่อพูดจบ แล้วกรอกให้ทันที', 'พูดรายรับได้ เช่น “เก็บเงินตกได้ 100” “ถูกหวย 2000” “แม่ให้ 500” และเปลี่ยนรายรับ/รายจ่ายได้ในหน้าตรวจทาน', 'ผู้ช่วยที่หน้าแรก: ไมค์แปลงเป็นข้อความก่อนถาม ตอบเร็วขึ้น กดคำถามใหม่หรือไมค์เพื่อยกเลิกคำถามเดิม']],
