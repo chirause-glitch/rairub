@@ -646,7 +646,14 @@ async function ocrPrep(file){
 }
 // Tesseract ใส่ช่องว่างระหว่างตัวอักษรไทย ตัดออก (คงช่องว่างระหว่างคำกับตัวเลข)
 const ocrTidy = t => s(t).normalize('NFC').replace(/\u0E4D\u0E32/g, '\u0E33').replace(/([฀-๿]) (?=[฀-๿])/g, '$1').replace(/(^|[^ก-ฮ])น้า(?=[ก-ฮเ-ไ])/g, '$1น้ำ').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
-function scanStart(){ if (ocrBusy) return; const f = $('scanFile'); f.value = ''; f.click(); }
+// สร้างช่องเลือกรูปตอนกดปุ่มเท่านั้น และลบทิ้งหลังใช้ หน้าเว็บจึงไม่มีอะไรเกี่ยวกับกล้องค้างอยู่ตอนเปิดแอป
+function scanStart(){
+  if (ocrBusy) return;
+  const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.hidden = true;
+  f.onchange = () => { const file = f.files && f.files[0]; f.remove(); scanFile(file); };
+  f.addEventListener('cancel', () => f.remove());
+  document.body.appendChild(f); f.click();
+}
 async function scanFile(file){
   if (!file) return; ocrBusy = true; $('btnScan').classList.add('rec');
   const first = !(await kv.get('ocrReady'));
@@ -2317,8 +2324,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.15.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.15.2', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.15.2', '15 ธ.ค. 2569', ['ช่องเลือกรูปสลิปถูกสร้างตอนกดปุ่มกล้องเท่านั้น']],
   ['0.15.1', '15 ธ.ค. 2569', ['ปุ่มกล้องถ่ายหรือเลือกรูปสลิป แล้วอ่านตัวหนังสือในเครื่อง (ไทย+อังกฤษ) ใช้ได้ทุกเครื่อง ไม่ใช้ AI ไม่อัปโหลดรูป', 'ตัวอ่านสลิปโหลดครั้งแรกประมาณ 8 MB แล้วใช้ตอนไม่มีเน็ตได้', 'ตั้งค่า: เลือกธีม ตามเครื่อง สว่าง หรือมืด']],
   ['0.15.0', '15 ธ.ค. 2569', ['ปุ่มกล้องแทนปุ่ม “กรอก”: สแกนสลิปหรือใบเสร็จด้วยการสแกนข้อความของเครื่อง (ไม่ใช้ AI) แล้วแยกเป็นรายการให้', 'ใบเสร็จ: เลือกบันทึกแยกทีละรายการ หรือรวมเป็นรายการเดียว', 'พิมพ์แล้วกด Enter เพื่อกรอก']],
   ['0.14.0', '15 ธ.ค. 2569', ['ปุ่ม ⋯ มุมขวาบนย้ายไปเป็นแท็บ “ตั้งค่า” ด้านล่าง จัดเป็นกลุ่ม บัญชี การบันทึก ข้อมูล แอป', '“มีอะไรใหม่” แสดงแค่เวอร์ชันล่าสุด เวอร์ชันเก่าพับไว้', 'แก้หน้าค้างในภาษาอังกฤษและจีนตอนเปิดหน้าตั้งงบ']],
@@ -2553,7 +2561,6 @@ function bind(){
   $('quickForm').onsubmit = e => { e.preventDefault(); runQuick(); };
   $('btnMic').onclick = micToggle;
   $('btnScan').onclick = scanStart;
-  $('scanFile').onchange = e => scanFile(e.target.files && e.target.files[0]);
   // ช่องบันทึกด่วนเป็นหลายบรรทัด (รับข้อความสแกนได้) กด Enter = กรอก, Shift+Enter = ขึ้นบรรทัดใหม่
   const qa = $('quick'), qGrow = () => { qa.style.height = 'auto'; qa.style.height = Math.min(qa.scrollHeight, 160) + 'px'; };
   qa.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); runQuick(); } });
