@@ -508,8 +508,8 @@ async function saveEntry_(){
    แบบฟรี (ทำในเครื่อง ไม่ต้องมีเน็ต): แยกจำนวนเงิน หมวด กระเป๋า วันที่ จากคำในประโยค และจำคำที่เคยใช้กับหมวดไว้
    แบบ Gemini (ไม่บังคับ): ใช้ key ของผู้ใช้เอง เก็บในเครื่องเท่านั้น */
 const QK = [
-  [/ข้าว|ก๋วยเตี๋ยว|ส้มตำ|กะเพรา|ผัด|ต้ม|แกง|ขนม|บุฟเฟ่|ชาบู|หมูกระทะ|ปิ้งย่าง|ซูชิ|ราเมง|พิซซ่า|เบอร์เกอร์|kfc|mk|อาหาร|กับข้าว|มื้อ|เช้า|เที่ยง|เย็น|ไก่ทอด|โจ๊ก|ข้าวมันไก่|ก๋วยจั๊บ|สุกี้|food|meal|lunch|dinner|breakfast|rice|noodle|pizza|burger|sushi|ramen|snack|吃|饭|餐|面|早餐|午饭|午餐|晚饭|晚餐|小吃|火锅|外卖/i, /อาหาร|food/i],
-  [/กาแฟ|ชานม|ชาไทย|ชาเขียว|น้ำดื่ม|น้ำเปล่า|โกโก้|สตาร์บัค|starbucks|amazon|อเมซอน|นม|น้ำปั่น|เบียร์|โซดา|coffee|tea|latte|milk|juice|beer|drink|water|soda|咖啡|奶茶|茶|饮料|啤酒|水|果汁/i, /เครื่องดื่ม|อาหาร|drink|food/i],
+  [/ข้าว|ก๋วยเตี๋ยว|ส้มตำ|กะเพรา|ผัด|ต้ม|แกง|ขนม|บุฟเฟ่|ชาบู|หมูกระทะ|ปิ้งย่าง|ซูชิ|ราเมง|พิซซ่า|เบอร์เกอร์|kfc|mk|อาหาร|กับข้าว|มื้อ|มื้อเช้า|มื้อเที่ยง|มื้อเย็น|อาหารเช้า|อาหารเย็น|ไก่ทอด|โจ๊ก|ข้าวมันไก่|ก๋วยจั๊บ|สุกี้|food|meal|lunch|dinner|breakfast|rice|noodle|pizza|burger|sushi|ramen|snack|吃|饭|餐|面|早餐|午饭|午餐|晚饭|晚餐|小吃|火锅|外卖/i, /อาหาร|food/i],
+  [/กาแฟ|ชานม|ชาไทย|ชาเขียว|ชาเย็น|ชามะนาว|ชา|น้ำดื่ม|น้ำเปล่า|โกโก้|สตาร์บัค|starbucks|amazon|อเมซอน|นม|น้ำปั่น|เบียร์|โซดา|coffee|tea|latte|milk|juice|beer|drink|water|soda|咖啡|奶茶|茶|饮料|啤酒|水|果汁/i, /เครื่องดื่ม|อาหาร|drink|food/i],
   [/bts|mrt|รถไฟ|grab|แกร็บ|bolt|taxi|แท็กซี่|วิน|มอไซ|รถเมล์|เรือ|ทางด่วน|ที่จอด|น้ำมัน|เติมน้ำมัน|ค่ารถ|เดินทาง|ตั๋ว|bus|train|fuel|gas|petrol|parking|toll|ticket|fare|uber|metro|subway|打车|出租车|地铁|公交|火车|油|加油|停车|车费|机票|交通/i, /เดินทาง|น้ำมัน|transport|travel/i],
   [/ค่าไฟ|ค่าน้ำ|บิล|ค่าเน็ต|อินเทอร์เน็ต|ค่าโทร|ทรู|เอไอเอส|ais|dtac|electric|electricity|water bill|internet|wifi|phone bill|bill|电费|水费|网费|话费|账单/i, /บิล|ค่าน้ำ|เน็ต|bill|utilit/i],
   [/ค่าเช่า|ค่าห้อง|คอนโด|หอ|ที่พัก|โรงแรม|rent|hotel|condo|apartment|房租|租金|酒店|住宿/i, /ที่พัก|เช่า|hous|rent/i],
@@ -558,7 +558,7 @@ function parseQuick(text){
   found.sort((a, b) => a[0] - b[0]);
   if (/โอน|transfer|move|转/i.test(low) && found.length >= 2) { out.type = T_TRF; out.wallet = found[0][1]; out.toWallet = found[1][1]; cut(/โอน|ไป|เข้า|จาก|transfer|move|\bto\b|\bfrom\b|转账|转到|转|到|从/gi); }
   else if (found.length) out.wallet = found[0][1];
-  rest = rest.replace(/\s+/g, ' ').replace(/^(จ่าย|ซื้อ|ค่า)\s/, m => m).trim();
+  rest = rest.replace(/\s+/g, ' ').trim().replace(/\s(จ่าย|จ่ายด้วย|ด้วย|ใช้|โดย|pay|paid|by|用|付)$/i, '').replace(/^(จ่าย|ซื้อ|ค่า)\s/, m => m).trim();
   out.note = rest;
   if (out.type !== T_TRF) {
     // หมวด: คำที่เคยใช้ > ชื่อหมวดในประโยค > คำที่รู้จัก
@@ -592,10 +592,64 @@ function applyQuick(q, src){
 }
 async function runQuick(){
   const text = $('quick').value.trim(); if (!text) return;
-  let q = null, src = 'local';
-  if (geminiOn() && navigator.onLine) { $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังถาม Gemini…'; try { q = await geminiParse({ text }, t => { $('quickHint').textContent = t; }); src = 'ai'; } catch (e) { console.error(e); toast(I18.T('Gemini ใช้ไม่ได้ตอนนี้ ใช้แบบในเครื่องแทน') + ' (' + errText(e) + ')', true); } }
-  if (!q) q = parseQuick(text);
-  applyQuick(q, src); $('quick').value = '';
+  const items = splitQuick(text);
+  if (items.length > 1) { multiDialog(items, text); return; }
+  applyQuick(items[0] || parseQuick(text), 'local'); $('quick').value = '';
+}
+/* ---------- หลายรายการในประโยคเดียว เช่น "ข้าว 50 กาแฟ 65 เงินสด" ---------- */
+const AMT_G = /(\d+(?:\.\d+)?)\s*(?:k|K|พัน|หมื่น|แสน|千|万)?\s*(?:บาท|฿|บ\.|baht|thb|块|元|铢)?/gi;
+function walletLead(seg){
+  const t = seg.trimStart(), low = t.toLowerCase();
+  for (const w of walletList()) for (const nm of [w.name, I18.T(w.name)]) if (nm && low.startsWith(nm.toLowerCase())) return nm.length + (seg.length - t.length);
+  const m = t.match(/^(เงินสด|บัตรเครดิต|บัตร|ธนาคาร|พร้อมเพย์|สแกน|cash|card|bank|现金|信用卡|银行)/i); return m ? m[0].length + (seg.length - t.length) : 0;
+}
+function splitQuick(text){
+  let t = s(text).replace(/[๐-๙]/g, c => '๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/(\d),(\d{3})/g, '$1$2').trim();
+  if (/โอน|transfer|转账/i.test(t)) return [parseQuick(t)];
+  // ตัดตามคำเชื่อมก่อน แล้วตัดหลังจำนวนเงินแต่ละตัว
+  const parts = t.split(/\n|[;；，、]|,(?!\d)|\s+(?:และ|แล้วก็|แล้ว|กับ|and|then|plus|还有|和)\s+|(?<=\d\s*(?:บาท|฿|baht|块|元)?)\s*(?:และ|แล้วก็|还有)\s*/i).map(x => x && x.trim()).filter(Boolean);
+  let segs = [];
+  for (const p of parts) {
+    const ms = [...p.matchAll(AMT_G)].filter(m => { const a = m.index, b = a + m[0].length; return !/[:.]\d*$/.test(p.slice(Math.max(0, a - 3), a)) && !/^[:.]\d/.test(p.slice(a + m[1].length)); });
+    if (ms.length < 2) { segs.push(p); continue; }
+    let from = 0;
+    ms.forEach((m, k) => { if (k === ms.length - 1) return; let end = m.index + m[0].length; end += walletLead(p.slice(end)); segs.push(p.slice(from, end)); from = end; });
+    segs.push(p.slice(from));
+  }
+  segs = segs.map(x => x.trim()).filter(Boolean);
+  // ชิ้นที่ไม่มีตัวเลข (เช่น "เงินสด" ท้ายประโยค) ต่อเข้ากับชิ้นก่อนหน้า
+  const merged = []; segs.forEach(x => { if (!/\d/.test(x) && merged.length) merged[merged.length - 1] += ' ' + x; else if (merged.length && !/\d/.test(merged[merged.length - 1])) merged[merged.length - 1] += ' ' + x; else merged.push(x); });
+  const qs = merged.map(parseQuick);
+  if (qs.length > 1) { // วันที่หรือกระเป๋าที่พูดครั้งเดียว ใช้กับทุกรายการ
+    const ds = [...new Set(qs.map(q => q.date).filter(Boolean))], ws = [...new Set(qs.map(q => q.wallet).filter(Boolean))];
+    qs.forEach(q => { if (!q.date && ds.length === 1) q.date = ds[0]; if (!q.wallet && ws.length === 1) q.wallet = ws[0]; });
+  }
+  return qs.filter(q => q.amount > 0).length > 1 ? qs : [parseQuick(t)];
+}
+function multiDialog(items, text){
+  const ws = walletList(), defW = S.wallet || (ws[0] || {}).name || '';
+  const opt = (list, cur) => list.map(n => `<option value="${esc(n)}"${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  dialog(`<h3>พบ ${items.length} รายการ</h3><p class="small muted">“${esc(text)}”</p>
+    <div class="mlist">${items.map((q, i) => { const ty = q.type === T_INC ? T_INC : T_EXP;
+      return `<div class="mrow"><label class="mchk"><input type="checkbox" name="on${i}" checked><span class="cic">${catIcon(q.cat, ty)}</span></label>
+        <div class="mmain"><input name="note${i}" value="${esc(q.note)}" placeholder="โน้ต (ไม่ใส่ก็ได้)" aria-label="โน้ต">
+          <div class="mopts"><select name="cat${i}" aria-label="หมวด">${opt(catList(ty).map(c => c.name), q.cat)}</select><select name="wal${i}" aria-label="กระเป๋า">${opt(ws.map(w => w.name), q.wallet || defW)}</select></div>
+          <small>${ty === T_INC ? 'รายรับ' : 'รายจ่าย'}${q.date && q.date !== today() ? ' · ' + esc(q.date) : ''}</small></div>
+        <input class="mamt" name="amt${i}" inputmode="decimal" value="${q.amount || ''}" aria-label="จำนวนเงิน"></div>`; }).join('')}</div>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">บันทึกทั้งหมด</button></div>`, async (v, f) => {
+    if (v !== 'ok') return;
+    const now = nowStamp(); let n = 0, sum = 0, warn = '';
+    for (let i = 0; i < items.length; i++) { const q = items[i], amt = parseAmount(f['amt' + i].value);
+      if (!f['on' + i].checked || !(amt > 0)) continue; const ty = q.type === T_INC ? T_INC : T_EXP;
+      const o = { id: uid(), createdAt: now, status: ST_OK, recId: '', deleted: false, date: q.date || today(), type: ty, amount: amt, cat: f['cat' + i].value,
+        wallet: f['wal' + i].value || defW, toWallet: '', note: f['note' + i].value.trim(), time: q.time || now.slice(11, 16), updatedAt: now };
+      await saveObj('tx', o); if (o.note) qRemember(o.note, ty, o.cat); n++; sum += ty === T_EXP ? amt : 0;
+      if (ty === T_EXP && !warn) warn = budgetWarn(o.cat, o.date.slice(0, 7)) || '';
+    }
+    if (!n) return; $('quick').value = ''; $('quickHint').hidden = true;
+    resetForm(); renderAll(); if (S.view === 'entry') closeEntry();
+    toast(I18.T('บันทึกแล้ว') + ` ${n} ` + I18.T('รายการ') + (warn ? ' · ' + warn : ''), !!warn);
+  });
 }
 // ไมค์ในแอป: แตะ 1 ครั้งเริ่มฟัง แตะอีกครั้งหยุด (กดค้างบน iPhone ใช้ไม่ได้ดี เพราะหน้าขออนุญาตไมค์มาขัด)
 // มี Gemini: อัดเสียงส่งให้ AI  ไม่มี: ใช้ระบบรู้จำเสียงของเบราว์เซอร์ ถ้าเครื่องไม่รองรับ แนะนำไมค์บนคีย์บอร์ด
@@ -604,10 +658,8 @@ const micHint = (t, warn) => { const h = $('quickHint'); h.hidden = false; h.tex
 const micOn = on => { $('btnMic').classList.toggle('rec', on); $('btnMic').setAttribute('aria-label', on ? 'หยุดฟัง' : 'พูด'); };
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function micToggle(){
-  if (vRec) { if (vRec.state === 'recording') vRec.stop(); return; }
   if (micSR) { try { micSR.stop(); } catch {} return; }
-  if (vBusy) return;
-  if (SRC() || !geminiOn()) micBrowser(); else micGemini();
+  micBrowser(); // บันทึกรายการใช้ระบบในเครื่องเท่านั้น ไม่ใช้ AI (เร็ว ไม่ต้องมีเน็ต)
 }
 // อัดเสียงในแอป แล้วแปลงเป็น WAV 16kHz mono ก่อนส่ง (Gemini รับ WAV/MP3/AAC/OGG/FLAC ไม่รับ webm/mp4 ที่ iPhone/Chrome อัดมา)
 let vRec = null, vBusy = false, vT = 0;
@@ -661,23 +713,17 @@ function voiceToggle(ui, done){
   }).catch(e => { vBusy = false; ui.on(false);
     ui.hint(e && e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตไมค์ ไปที่ ตั้งค่า > Safari (หรือเบราว์เซอร์ที่ใช้) > ไมโครโฟน แล้วเลือก อนุญาต หรือใช้ไมค์บนคีย์บอร์ดแทน' : I18.T('เปิดไมค์ไม่ได้') + ': ' + errText(e && (e.name + ' ' + e.message)), true); });
 }
-function micGemini(){
-  voiceToggle({ hint: micHint, on: micOn, noMic: () => $('quick').focus() }, async audio => { const q = await geminiParse({ audio }, t => micHint(t));
-    if (q.heard) $('quick').value = q.heard;
-    if (!q.heard && !q.amount) { micHint(I18.T('Gemini ไม่ได้ยินคำพูด ลองพูดใกล้ไมค์อีกครั้ง') + ` (${(audio.secs || 0).toFixed(1)}s)`, true); return; }
-    applyQuick(q, 'ai'); });
-}
 // พูดแล้วแปลงเป็นข้อความในเครื่อง (ระบบรู้จำเสียงของเบราว์เซอร์) แล้วค่อยส่งข้อความไปวิเคราะห์
 // ถ้าเครื่องเคยปฏิเสธ (เช่นแอปบนหน้าโฮมของ iPhone) จำไว้ แล้วใช้การอัดเสียงส่ง Gemini แทน
 const SRC = () => localStorage.getItem('srOff') ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
-function srListen(ui, onText){
-  const SR = SRC(); if (!SR) return false;
-  const kb = 'แตะช่องพิมพ์ แล้วกดไมค์บนคีย์บอร์ดเพื่อพูด จากนั้นกด “กรอก” หรือเชื่อม Gemini ในเมนู ⋯ เพื่อพูดในแอป';
-  const r = new SR(); micSR = r; r.lang = I18.speech; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1; let got = false, txt = '';
-  ui.on(true); ui.hint('กำลังฟัง… พูดได้เลย');
+function srListen(ui, onText, cont){
+  const SR = ui.audio ? SRC() : (window.SpeechRecognition || window.webkitSpeechRecognition); if (!SR) return false;
+  const kb = 'แตะช่องพิมพ์ แล้วกดไมค์บนคีย์บอร์ดเพื่อพูด จากนั้นกด “กรอก”';
+  const r = new SR(); micSR = r; r.lang = I18.speech; r.interimResults = true; r.continuous = !!cont; r.maxAlternatives = 1; let got = false, txt = '';
+  ui.on(true); ui.hint(cont ? 'กำลังฟัง… พูดได้หลายรายการ เช่น ข้าว 50 กาแฟ 65 พูดจบแล้วแตะไมค์อีกครั้ง' : 'กำลังฟัง… พูดได้เลย');
   r.onresult = e => { txt = [...e.results].map(x => x[0].transcript).join(''); ui.text(txt); if ([...e.results].every(x => x.isFinal)) got = true; };
   r.onerror = e => { const c = e && e.error; if (c === 'aborted') return; got = true; txt = '';
-    if ((c === 'service-not-allowed' || c === 'not-allowed' && isStandalone()) && geminiOn()) { localStorage.setItem('srOff', '1'); ui.hint('เครื่องนี้แปลงเสียงเป็นข้อความเองไม่ได้ แตะไมค์อีกครั้งเพื่อให้ Gemini ฟังแทน', true); return; }
+    if ((c === 'service-not-allowed' || c === 'not-allowed' && isStandalone()) && ui.audio && geminiOn()) { localStorage.setItem('srOff', '1'); ui.hint('เครื่องนี้แปลงเสียงเป็นข้อความเองไม่ได้ แตะไมค์อีกครั้งเพื่อให้ Gemini ฟังแทน', true); return; }
     ui.hint(c === 'not-allowed' ? 'ยังไม่ได้อนุญาตไมค์ เปิดได้ในตั้งค่าของเครื่อง หรือ' + kb
       : c === 'service-not-allowed' ? 'เครื่องนี้ไม่ให้แอปฟังเสียงเอง ' + kb
       : c === 'no-speech' ? 'ไม่ได้ยินเสียง แตะไมค์แล้วลองพูดใหม่' : c === 'network' ? 'การฟังเสียงต้องใช้เน็ต ' + kb : 'ฟังไม่ได้ ' + kb, true); };
@@ -686,13 +732,13 @@ function srListen(ui, onText){
   return true;
 }
 function micBrowser(){
-  const ok = srListen({ hint: micHint, on: micOn, text: t => { $('quick').value = t; } }, () => runQuick());
-  if (!ok) { micHint((isStandalone() ? 'แอปที่เพิ่มไว้หน้าโฮมฟังเสียงเองไม่ได้ ' : 'เบราว์เซอร์นี้ฟังเสียงเองไม่ได้ ') + 'แตะช่องพิมพ์ แล้วกดไมค์บนคีย์บอร์ดเพื่อพูด จากนั้นกด “กรอก” หรือเชื่อม Gemini ในเมนู ⋯ เพื่อพูดในแอป', true); $('quick').focus(); }
+  const ok = srListen({ hint: micHint, on: micOn, text: t => { $('quick').value = t; } }, () => runQuick(), true);
+  if (!ok) { micHint((isStandalone() ? 'แอปที่เพิ่มไว้หน้าโฮมฟังเสียงเองไม่ได้ ' : 'เบราว์เซอร์นี้ฟังเสียงเองไม่ได้ ') + "แตะช่องพิมพ์ แล้วกดไมค์บนคีย์บอร์ดเพื่อพูด จากนั้นกด “กรอก” · พูดหลายรายการได้ เช่น “ข้าว 50 กาแฟ 65”", true); $('quick').focus(); }
 }
 
 /* ---------- Gemini (ไม่บังคับ ใช้ key ของแต่ละคน) ---------- */
 const gemCfg = () => { try { return JSON.parse(localStorage.getItem('gemini') || 'null'); } catch { return null; } };
-const geminiOn = () => { const c = gemCfg(); return !!(c && c.key && c.on !== false); };
+const geminiOn = () => { const c = gemCfg(); return !!(c && c.key); };
 // Gemini ฟรีมักตอบ 503/429 ตอนคนใช้เยอะ: ลองซ้ำรุ่นเดิม 1 ครั้ง แล้วสลับไปรุ่น flash อื่นที่ key นี้ใช้ได้
 const GEM_BUSY = st => st === 503 || st === 429 || st === 500 || st === 504;
 let gemModels = null;
@@ -729,35 +775,18 @@ async function geminiCall(cfg, parts, temp = 0, onWait){
     const busy = new Error(I18.T('ตอนนี้ Gemini มีคนใช้เยอะมาก ลองใหม่อีกสักครู่ หรือพิมพ์แทนไปก่อน')); busy.status = e.status; throw busy;
   }
 }
-async function geminiParse({ text, audio }, onWait){
-  const cfg = gemCfg();
-  const ex = catList(T_EXP).map(c => c.name), inc = catList(T_INC).map(c => c.name), ws = walletList().map(w => w.name);
-  const prompt = `คุณช่วยกรอกรายการรายรับรายจ่ายภาษาไทย วันนี้คือ ${today()} เวลา ${nowStamp().slice(11, 16)}
-${audio ? 'ฟังเสียงที่แนบมา แล้ว' : 'อ่านข้อความนี้ แล้ว'}ตอบเป็น JSON เท่านั้น รูปแบบ {"heard":"${audio ? "สิ่งที่ได้ยินแบบคำต่อคำ (ถ้าไม่ได้ยินอะไรให้เว้นว่าง)" : ""}","type":"รายจ่าย|รายรับ|โอน","amount":ตัวเลข,"category":"","wallet":"","toWallet":"","date":"YYYY-MM-DD","time":"HH:MM หรือว่าง","note":"สั้นๆ"}
-หมวดรายจ่ายที่มี: ${ex.join(', ')}
-หมวดรายรับที่มี: ${inc.join(', ')}
-กระเป๋าที่มี: ${ws.join(', ')}
-เลือก category และ wallet จากรายการที่มีเท่านั้น ถ้าไม่แน่ใจ wallet ให้เว้นว่าง ถ้าไม่บอกวันที่ใช้วันนี้${text ? '\nข้อความ: ' + text : ''}`;
-  const parts = [{ text: prompt }]; if (audio) parts.push({ inlineData: { mimeType: audio.mime, data: audio.data } });
-  const j = await geminiCall(cfg, parts, 0, onWait);
-  const type = [T_EXP, T_INC, T_TRF].includes(j.type) ? j.type : T_EXP;
-  const okW = n => ws.includes(n) ? n : '';
-  return { type, amount: Math.abs(num(j.amount)) || 0, cat: catOf(s(j.category), type) ? s(j.category) : '', wallet: okW(s(j.wallet)), toWallet: okW(s(j.toWallet)),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(s(j.date)) ? s(j.date) : '', time: /^\d{2}:\d{2}$/.test(s(j.time)) ? s(j.time) : '', heard: s(j.heard).slice(0, 200), note: s(j.note).slice(0, 80) };
-}
 function geminiDialog(){
   const c = gemCfg() || {};
   dialog(`<h3>ผู้ช่วย AI (Gemini)</h3>
-    <p class="small">ไม่บังคับ ถ้าใส่ key จะให้ Gemini ช่วยอ่านประโยคและฟังเสียง (แตะไมค์ในแอป พูด แล้วแตะอีกครั้ง) แม่นกว่าแบบในเครื่อง ใช้ key ของคุณเอง Google มีโควตาฟรีให้ใช้ ถ้าไม่ใส่ แอปยังกรอกจากประโยคได้แบบในเครื่อง ไม่ต้องมีเน็ต</p>
+    <p class="small">ไม่บังคับ ใส่ key เพื่อใช้ผู้ช่วย AI ที่หน้าแรก ถามเรื่องเงินของคุณด้วยการพิมพ์หรือพูด ใช้ key ของคุณเอง Google มีโควตาฟรีให้ใช้ การบันทึกรายการใช้ระบบในเครื่องเสมอ ไม่ต้องใช้ AI</p>
     <a class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;color:inherit" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">เชื่อมต่อ Gemini: ไปสร้าง API key</a>
     <label><span>API key</span><input name="key" autocomplete="off" value="${esc(c.key || '')}" placeholder="วาง key ที่ได้จาก AI Studio"></label>
     <label><span>รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</span><input name="model" autocomplete="off" value="${esc(c.model || 'gemini-flash-latest')}"></label>
-    <label class="chk"><input type="checkbox" name="on"${c.on !== false ? ' checked' : ''}> ใช้ Gemini ตอนบันทึกด่วน</label>
-    <p class="small muted" id="gemStat">key เก็บในเครื่องนี้เท่านั้น ไม่ขึ้น Google Sheet ข้อความ/เสียงที่ใช้บันทึกด่วนจะถูกส่งไปให้ Google ประมวลผล</p>
+    <p class="small muted" id="gemStat">key เก็บในเครื่องนี้เท่านั้น ไม่ขึ้น Google Sheet คำถามและตัวเลขสรุปจะถูกส่งไปให้ Google ประมวลผล</p>
     <div class="dact">${c.key ? '<button class="btn danger" value="clear" formnovalidate>เลิกใช้</button>' : ''}<button class="btn" type="button" id="gemTest">ทดสอบ</button><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
     if (v === 'clear') { localStorage.removeItem('gemini'); toast('เลิกใช้ Gemini แล้ว'); renderAsk(); return; }
     if (v !== 'ok') return; const key = f.key.value.trim(); if (!key) { localStorage.removeItem('gemini'); renderAsk(); return; }
-    localStorage.setItem('gemini', JSON.stringify({ key, model: f.model.value.trim() || 'gemini-flash-latest', on: f.on.checked })); toast('บันทึกแล้ว'); renderAsk();
+    localStorage.setItem('gemini', JSON.stringify({ key, model: f.model.value.trim() || 'gemini-flash-latest', on: true })); toast('บันทึกแล้ว'); renderAsk();
   });
   const f = $('dlgForm');
   $('gemTest').onclick = async () => { const st = $('gemStat'); st.textContent = 'กำลังทดสอบ…';
@@ -1008,7 +1037,7 @@ function renderAsk(){
     on: v => { $('askMic').classList.toggle('rec', v); $('askMic').setAttribute('aria-label', v ? 'หยุดฟัง' : 'พูด'); }, noMic: () => $('askIn').focus() };
   $('askMic').onclick = () => {
     if (micSR) { try { micSR.stop(); } catch {} return; }
-    if (!vRec && SRC() && srListen({ ...ui, text: t => { $('askIn').value = t; } }, t => { $('askIn').value = ''; runAsk({ text: t }); })) return;
+    if (!vRec && SRC() && srListen({ ...ui, audio: true, text: t => { $('askIn').value = t; } }, t => { $('askIn').value = ''; runAsk({ text: t }); })) return;
     voiceToggle(ui, async audio => { askBusy = false; await runAsk({ audio }); });
   };
 }
@@ -2193,8 +2222,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.12.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.13.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.13.0', '15 ธ.ค. 2569', ['บันทึกด้วยเสียงแบบออฟไลน์ ไม่ใช้ AI: เร็ว ไม่ต้องรอ', 'พูดหรือพิมพ์หลายรายการในครั้งเดียว เช่น “ข้าว 50 กาแฟ 65 เงินสด” แล้วตรวจทานก่อนบันทึกทั้งหมด', 'Gemini ใช้เฉพาะผู้ช่วยถามตอบที่หน้าแรก']],
   ['0.12.1', '15 ธ.ค. 2569', ['ไมค์: แสดงข้อความที่ Gemini ได้ยินในช่องพิมพ์ เตือนเมื่อไมค์ไม่ได้รับเสียง และแก้การอัดเสียงบน iPhone']],
   ['0.12.0', '15 ธ.ค. 2569', ['พูดใส่ไมค์แล้วแปลงเป็นข้อความในเครื่องก่อน เห็นข้อความที่พูด แล้วจึงส่งข้อความให้ Gemini วิเคราะห์ (ถ้าเครื่องแปลงเองไม่ได้ จะส่งเสียงไปแทน)']],
   ['0.11.1', '15 ธ.ค. 2569', ['Gemini คนใช้เยอะ (503): ลองใหม่ให้เอง แล้วสลับไปใช้รุ่นอื่นอัตโนมัติ']],
