@@ -25,6 +25,10 @@ const TABS = {
 };
 const REC_HEAD = ['id','รายการ','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','รอบ','ทุกกี่','เริ่ม','สิ้นสุด','จำนวนงวด','โหมด','ครั้งถัดไป','ปิดใช้','กระเป๋าปลายทาง','โน้ต'];
 const ST_OK = 'บันทึกแล้ว', ST_WAIT = 'รอยืนยัน';
+const SHARED_TAB = 'กระเป๋าส่วนกลาง';
+TABS.shared = { title: SHARED_TAB, last: 'E', head: ['id ชีต','ชื่อ','ชนิด','เข้าร่วมเมื่อ','ซ่อน'],
+  toRow: o => [o.id,o.name,o.kind,o.at||'',o.hidden?1:0],
+  fromRow: r => ({id:s(r[0]),name:s(r[1]),kind:s(r[2]),at:s(r[3]),hidden:num(r[4])===1}) };
 const M_ASK = 'ถามก่อน', M_AUTO = 'บันทึกให้เลย';
 const UNITS = ['วัน','สัปดาห์','เดือน','ปี','ครั้งเดียว'];
 TABS.rec = { title: 'รายการประจำ', last: 'P', head: REC_HEAD,
@@ -72,10 +76,10 @@ function parseAmount(str){
 const idb = {
   db: null,
   open(){ return new Promise((res,rej) => {
-    const r = indexedDB.open('rairub', 2);
+    const r = indexedDB.open('rairub', 3);
     r.onupgradeneeded = () => { const d = r.result; const has = n => d.objectStoreNames.contains(n);
       if (!has('kv')) d.createObjectStore('kv');
-      ['tx','cats','wallets','rec'].forEach(n => { if (!has(n)) d.createObjectStore(n,{keyPath:'id'}); });
+      ['tx','cats','wallets','rec','shared','sh'].forEach(n => { if (!has(n)) d.createObjectStore(n,{keyPath:'id'}); });
       if (!has('queue')) d.createObjectStore('queue',{keyPath:'seq',autoIncrement:true}); };
     r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error);
   }); },
@@ -89,11 +93,11 @@ const idb = {
   put(st,v,k){ return this.run(st,'readwrite',x=>k===undefined?x.put(v):x.put(v,k)); },
   del(st,k){ return this.run(st,'readwrite',x=>x.delete(k)); },
   replace(st, items){ return this.run(st,'readwrite',x=>{ x.clear(); items.forEach(i=>x.put(i)); }); },
-  clearAll(){ return Promise.all(['kv','tx','cats','wallets','rec','queue'].map(st=>this.run(st,'readwrite',x=>x.clear()))); }
+  clearAll(){ return Promise.all(['kv','tx','cats','wallets','rec','shared','sh','queue'].map(st=>this.run(st,'readwrite',x=>x.clear()))); }
 };
 // สำรอง: ถ้าเบราว์เซอร์เปิด IndexedDB ไม่ได้ (เช่นโหมดส่วนตัว) เก็บไว้ในหน่วยความจำแทน ปิดแอปแล้วหาย
 function memoryStore(){
-  const m = { kv:new Map(), tx:new Map(), cats:new Map(), wallets:new Map(), rec:new Map(), queue:new Map() }; let seq = 0;
+  const m = { kv:new Map(), tx:new Map(), cats:new Map(), wallets:new Map(), rec:new Map(), shared:new Map(), sh:new Map(), queue:new Map() }; let seq = 0;
   const key = (st,v,k) => k !== undefined ? k : st === 'queue' ? (v.seq || (v.seq = ++seq)) : v.id;
   return { memory: true,
     async all(st){ return [...m[st].values()].map(v => structuredClone(v)); },
@@ -106,12 +110,13 @@ function memoryStore(){
 const kv = { get: k => idb.get('kv',k), set: (k,v) => idb.put('kv',v,k) };
 
 /* ---------- สถานะในหน่วยความจำ ---------- */
-const S = { mode:null, email:'', sheetId:'', tx:new Map(), cats:new Map(), wallets:new Map(), rec:new Map(), queue:[],
+const S = { mode:null, email:'', sheetId:'', tx:new Map(), cats:new Map(), wallets:new Map(), rec:new Map(), shared:new Map(), sh:new Map(), shOpen:'', shTab:'tx', queue:[],
   type:T_EXP, cat:'', wallet:'', toWallet:'', editing:null, view:'entry', month:today().slice(0,7),
   syncing:false, syncErr:'', needLogin:false, lastSync:0 };
 
 async function loadLocal(){
-  const [tx,cats,wallets,rec,queue] = await Promise.all(['tx','cats','wallets','rec','queue'].map(st=>idb.all(st)));
+  const [tx,cats,wallets,rec,shared,sh,queue] = await Promise.all(['tx','cats','wallets','rec','shared','sh','queue'].map(st=>idb.all(st)));
+  S.shared = new Map(shared.map(o=>[o.id,o])); S.sh = new Map(sh.map(o=>[o.id, shFromStore(o)]));
   S.tx = new Map(tx.map(o=>[o.id,o])); S.cats = new Map(cats.map(o=>[o.id,o])); S.rec = new Map(rec.map(o=>[o.id,o]));
   S.wallets = new Map(wallets.map(o=>[o.id,o])); S.queue = queue;
   S.mode = await kv.get('mode') || null; S.email = await kv.get('email') || ''; S.sheetId = await kv.get('sheetId') || '';
@@ -177,30 +182,34 @@ async function ensureEmail(){
 async function ensureSheet(){
   if (S.sheetId) return S.sheetId;
   const q = encodeURIComponent("appProperties has { key='rairub' and value='main' } and trashed=false");
-  const f = await api(DRIVE_API + '?q=' + q + '&fields=files(id,name)&spaces=drive');
-  let id = f.files && f.files[0] && f.files[0].id;
+  const f = await api(DRIVE_API + '?q=' + q + '&fields=files(id,name,appProperties)&spaces=drive');
+  const found = f.files && f.files[0];
+  let id = found && found.id;
+  // เวอร์ชันโครงสร้างเก็บไว้ที่ไฟล์เอง เครื่องใหม่จะได้ไม่อัปเดตซ้ำ
+  if (found) await kv.set('schema', +((found.appProperties || {}).schema) || 1);
   if (!id) id = await createSheet();
   S.sheetId = id; await kv.set('sheetId', id);
   return id;
 }
 async function createSheet(){
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Bangkok';
-  const titles = [TABS.tx.title, TABS.cats.title, TABS.wallets.title, 'รายการประจำ', 'สรุป'];
+  const titles = [TABS.tx.title, TABS.cats.title, TABS.wallets.title, 'รายการประจำ', 'สรุป', SHARED_TAB];
   const sh = await api(SHEETS_API, { method:'POST', body: JSON.stringify({
     properties: { title: CFG.SHEET_NAME || 'รายรับรายจ่าย', locale: 'en_US', timeZone: tz },
     sheets: titles.map((t,i) => ({ properties: { title: t, index: i, gridProperties: { frozenRowCount: 1 } } }))
   }) });
   const id = sh.spreadsheetId;
-  await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { rairub: 'main' } }) });
+  await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { rairub: 'main', schema: String(SCHEMA) } }) });
   const cats = seedCats(), wallets = seedWallets();
   const F = formulas();
   await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: [
     { range: "'รายการ'!A1", values: [TABS.tx.head] },
     { range: "'หมวด'!A1", values: [TABS.cats.head, ...cats.map(TABS.cats.toRow)] },
     { range: "'กระเป๋า'!A1", values: [TABS.wallets.head, ...wallets.map(TABS.wallets.toRow)] },
+    { range: "'" + SHARED_TAB + "'!A1", values: [TABS.shared.head] },
     ...F
   ] }) });
-  await kv.set('schema', 2);
+  await kv.set('schema', SCHEMA);
   return id;
 }
 // สูตรในชีต (ไม่นับรายการที่ลบแล้วหรือยังรอยืนยัน)
@@ -218,12 +227,26 @@ function formulas(){
     { range: "'สรุป'!F1", values: [[bycat]] }
   ];
 }
-// อัปเดตชีตที่สร้างด้วยเวอร์ชันก่อน
+// อัปเดตชีตที่สร้างด้วยเวอร์ชันก่อน (ทำซ้ำได้โดยไม่เสียข้อมูล)
+const SCHEMA = 3;
 async function migrate(id){
-  if ((await kv.get('schema') || 1) >= 2) return;
-  await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'USER_ENTERED', data: [
-    ...formulas(), { range: "'รายการประจำ'!A2:B2", values: [['','']] } ] }) });
-  await kv.set('schema', 2);
+  const cur = await kv.get('schema') || 1;
+  if (cur >= SCHEMA) return;
+  if (cur < 2) {
+    await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'USER_ENTERED', data: formulas() }) });
+    const r2 = await api(SHEETS_API + '/' + id + '/values/' + rng('รายการประจำ', 'A2:B2'));
+    const row = (r2.values || [])[0] || [];
+    if (!s(row[0]) && s(row[1]).startsWith('(เฟส 2'))
+      await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'รายการประจำ'!A2:B2", values: [['','']] }] }) });
+  }
+  if (cur < 3) {
+    const meta = await api(SHEETS_API + '/' + id + '?fields=sheets.properties.title');
+    if (!(meta.sheets || []).some(x => x.properties.title === SHARED_TAB))
+      await api(SHEETS_API + '/' + id + ':batchUpdate', { method:'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: SHARED_TAB, gridProperties: { frozenRowCount: 1 } } } }] }) });
+    await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'" + SHARED_TAB + "'!A1", values: [TABS.shared.head] }] }) });
+  }
+  await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { schema: String(SCHEMA) } }) });
+  await kv.set('schema', SCHEMA);
 }
 function seedCats(){ let i = 0; return SEED_CATS.map(([type,name]) => ({ id: uid(), name, type, color: COLORS[(i) % COLORS.length], order: ++i, hidden: false })); }
 function seedWallets(){ return SEED_WALLETS.map(([name,type],i) => ({ id: uid(), name, type, opening: 0, order: i+1, hidden: false })); }
@@ -236,6 +259,7 @@ async function sync(){
   if (!navigator.onLine) { renderBadge(); return; }
   if (!auth.token()) { S.needLogin = true; renderBadge(); renderBanners(); return; }
   S.syncing = true; S.syncErr = ''; renderBadge();
+  const maxSeq = S.queue.reduce((m, q) => Math.max(m, q.seq || 0), 0);
   try {
     await ensureEmail();
     const id = await ensureSheet();
@@ -243,6 +267,7 @@ async function sync(){
     await push(id);
     await pull(id);
     await runRecurring();
+    for (const sid of S.shared.keys()) if (!S.shared.get(sid).hidden) await syncShared(sid);
     S.lastSync = Date.now(); await kv.set('lastSync', S.lastSync);
     S.needLogin = false;
   } catch (e) {
@@ -251,25 +276,26 @@ async function sync(){
   } finally {
     S.syncing = false; renderBadge(); renderBanners();
   }
-  if (S.queue.length && !S.needLogin && !S.syncErr) scheduleSync(500); // มีรายการใหม่ระหว่างซิงค์
+  if (S.queue.some(q => (q.seq || 0) > maxSeq) && !S.needLogin && !S.syncErr) scheduleSync(500); // มีรายการใหม่ระหว่างซิงค์
+}
+// เขียนแถวลงแท็บ: id มีอยู่แล้ว = แก้แถวเดิม, ยังไม่มี = ต่อท้าย แล้วเอาออกจากคิว
+async function pushRows(id, T, items){
+  if (!items.length) return;
+  const latest = new Map(); items.forEach(q => latest.set(q.id, q.row));
+  const col = await api(SHEETS_API + '/' + id + '/values/' + rng(T.title, 'A2:A'));
+  const rowOf = new Map(); (col.values||[]).forEach((r,i) => { if (r[0]) rowOf.set(String(r[0]).toLowerCase(), i+2); });
+  const updates = [], appends = [];
+  latest.forEach((row, rid) => { const n = rowOf.get(String(rid).toLowerCase());
+    if (n) updates.push({ range: "'"+T.title+"'!A"+n+':'+T.last+n, values: [row] }); else appends.push(row); });
+  if (updates.length) await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: updates }) });
+  if (appends.length) await api(SHEETS_API + '/' + id + '/values/' + rng(T.title,'A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method:'POST', body: JSON.stringify({ values: appends }) });
+  for (const q of items) await idb.del('queue', q.seq);
+  const done = new Set(items.map(q => q.seq));
+  S.queue = S.queue.filter(q => !done.has(q.seq));
 }
 async function push(id){
   const snap = S.queue.slice(); if (!snap.length) return;
-  for (const kind of Object.keys(TABS)) {
-    const items = snap.filter(q => q.kind === kind); if (!items.length) continue;
-    const T = TABS[kind];
-    const latest = new Map(); items.forEach(q => latest.set(q.id, q.row));
-    const col = await api(SHEETS_API + '/' + id + '/values/' + rng(T.title, 'A2:A'));
-    const rowOf = new Map(); (col.values||[]).forEach((r,i) => { if (r[0]) rowOf.set(String(r[0]), i+2); });
-    const updates = [], appends = [];
-    latest.forEach((row, rid) => { const n = rowOf.get(rid);
-      if (n) updates.push({ range: "'"+T.title+"'!A"+n+':'+T.last+n, values: [row] }); else appends.push(row); });
-    if (updates.length) await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: updates }) });
-    if (appends.length) await api(SHEETS_API + '/' + id + '/values/' + rng(T.title,'A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method:'POST', body: JSON.stringify({ values: appends }) });
-    for (const q of items) await idb.del('queue', q.seq);
-    const done = new Set(items.map(q => q.seq));
-    S.queue = S.queue.filter(q => !done.has(q.seq));
-  }
+  for (const kind of Object.keys(TABS)) await pushRows(id, TABS[kind], snap.filter(q => q.kind === kind));
 }
 async function pull(id){
   const kinds = Object.keys(TABS);
@@ -284,8 +310,9 @@ async function pull(id){
       if (!r.some(c => s(c).trim() !== '')) return;
       if (kind === 'rec' && !s(r[0]) && s(r[1]).startsWith('(เฟส 2')) return;
       const o = T.fromRow(r);
-      if (!o.id) { o.id = uid(); fixes.push({ range: "'"+T.title+"'!A"+(j+2), values: [[o.id]] }); }
+      if (!o.id && kind !== 'shared') { o.id = uid(); fixes.push({ range: "'"+T.title+"'!A"+(j+2), values: [[o.id]] }); }
       if (kind !== 'tx' && !o.name) return;
+      if (kind === 'shared' && !o.id) return;
       items.push(o);
     });
     const pendingIds = new Set(S.queue.filter(q => q.kind === kind).map(q => q.id));
@@ -581,6 +608,299 @@ function recDialog(id){
   f.type.onchange = sync; f.unit.onchange = sync; f.endMode.onchange = sync; sync();
 }
 
+/* ---------- กระเป๋าส่วนกลาง ---------- */
+// กระเป๋าแต่ละใบ = Google Sheet แยกหนึ่งไฟล์ แชร์ให้เฉพาะอีเมลที่เชิญ (แท็บ ข้อมูล / สมาชิก / รายการ / แชท)
+const SK_DEBT = 'หนี้', SK_POOL = 'กองกลาง';
+const SS_OK = 'ยืนยันแล้ว', SS_WAIT = 'รอยืนยัน', SS_NO = 'ปฏิเสธ';
+const SH_TYPES = { [SK_DEBT]: [['ยืม', 1], ['จ่ายคืน', -1]], [SK_POOL]: [['ฝากเข้า', 1], ['จ่ายออก', -1], ['ปรับยอด', 1]] };
+const SH_INFO = 'ข้อมูล';
+const SHT = {
+  mem: { title: 'สมาชิก', last: 'D', head: ['อีเมล','ชื่อเรียก','บทบาท','เพิ่มเมื่อ'],
+    toRow: o => [o.id, o.name||'', o.role||'', o.at||''],
+    fromRow: r => ({ id: s(r[0]).trim().toLowerCase(), name: s(r[1]), role: s(r[2]), at: s(r[3]) }) },
+  tx: { title: 'รายการ', last: 'M', head: ['id','วันที่','ประเภท','จำนวนเงิน','โน้ต','ผู้บันทึก','สถานะ','ผู้ยืนยัน','ยืนยันเมื่อ','สลิป','บันทึกเมื่อ','แก้ไขเมื่อ','ลบแล้ว'],
+    toRow: o => [o.id,o.date,o.type,o.amount,o.note||'',o.by,o.status,o.cBy||'',o.cAt||'',o.slip||'',o.createdAt||'',o.updatedAt||'',o.deleted?1:0],
+    fromRow: r => ({ id:s(r[0]), date:toDate(r[1]), type:s(r[2]), amount:num(r[3]), note:s(r[4]), by:s(r[5]).trim().toLowerCase(), status:s(r[6])||SS_OK, cBy:s(r[7]), cAt:s(r[8]), slip:s(r[9]), createdAt:s(r[10]), updatedAt:s(r[11]), deleted:num(r[12])===1 }) },
+  chat: { title: 'แชท', last: 'E', head: ['id','เวลา','ผู้ส่ง','ข้อความ','อ้างอิงรายการ'],
+    toRow: o => [o.id, o.at, o.by, o.text, o.ref||''],
+    fromRow: r => ({ id:s(r[0]), at:s(r[1]), by:s(r[2]).trim().toLowerCase(), text:s(r[3]), ref:s(r[4]) }) }
+};
+const SH_KINDS = ['mem','tx','chat'];
+function shFromStore(o){ return { id:o.id, info:o.info||{}, err:o.err||'', at:o.at||0, mem:new Map((o.mem||[]).map(x=>[x.id,x])), tx:new Map((o.tx||[]).map(x=>[x.id,x])), chat:new Map((o.chat||[]).map(x=>[x.id,x])) }; }
+function shToStore(w){ return { id:w.id, info:w.info, err:w.err, at:w.at, mem:[...w.mem.values()], tx:[...w.tx.values()], chat:[...w.chat.values()] }; }
+const shGet = sid => { if (!S.sh.has(sid)) S.sh.set(sid, shFromStore({ id: sid })); return S.sh.get(sid); };
+const persistSh = sid => idb.put('sh', shToStore(shGet(sid)));
+const me = () => s(S.email).toLowerCase();
+async function saveSh(sid, kind, obj){
+  const w = shGet(sid); w[kind].set(obj.id, obj); await persistSh(sid);
+  const item = { kind: 'sh.' + kind, sid, id: obj.id, row: SHT[kind].toRow(obj), ts: Date.now() };
+  item.seq = await idb.put('queue', item); S.queue.push(item);
+  scheduleSync(600); renderBadge();
+}
+async function pullShared(sid){
+  const qs = [rng(SH_INFO, 'A1:B30'), ...SH_KINDS.map(k => rng(SHT[k].title, 'A2:' + SHT[k].last))].map(x => 'ranges=' + x).join('&');
+  const res = await api(SHEETS_API + '/' + sid + '/values:batchGet?' + qs + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING');
+  const w = shGet(sid); const info = {};
+  ((res.valueRanges[0] || {}).values || []).forEach(r => { if (s(r[0])) info[s(r[0])] = r[1]; });
+  w.info = info;
+  SH_KINDS.forEach((k, i) => {
+    const rows = (res.valueRanges[i + 1] || {}).values || [];
+    const items = rows.filter(r => s(r[0]).trim()).map(SHT[k].fromRow);
+    const pend = new Set(S.queue.filter(q => q.sid === sid && q.kind === 'sh.' + k).map(q => q.id));
+    const merged = new Map(items.filter(o => !pend.has(o.id)).map(o => [o.id, o]));
+    pend.forEach(pid => { const l = w[k].get(pid); if (l) merged.set(pid, l); });
+    w[k] = merged;
+  });
+  w.at = Date.now(); w.err = '';
+  await persistSh(sid);
+}
+async function syncShared(sid){
+  try {
+    const snap = S.queue.filter(q => q.sid === sid);
+    for (const k of SH_KINDS) await pushRows(sid, SHT[k], snap.filter(q => q.kind === 'sh.' + k));
+    await pullShared(sid);
+  } catch (e) {
+    if (e instanceof AuthError) throw e;
+    const w = shGet(sid); w.err = /HTTP 40[34]/.test(e.message) ? 'เข้าถึงไม่ได้ (อาจถูกยกเลิกการแชร์)' : 'ซิงค์ไม่สำเร็จ'; console.error(e);
+    await persistSh(sid);
+  }
+  if (S.view === 'shared' && S.shOpen === sid) renderShared();
+}
+// ข้อมูลที่คำนวณจากกระเป๋า
+function shCalc(w){
+  const kind = s(w.info['ชนิด']) || SK_POOL; const sign = new Map(SH_TYPES[kind].map(x => x));
+  let bal = num(w.info['ยอดตั้งต้น']), wait = 0; const byMem = new Map();
+  [...w.tx.values()].filter(t => !t.deleted).forEach(t => {
+    const v = (sign.get(t.type) || 0) * t.amount;
+    if (t.status === SS_OK) { bal += v; if (v > 0 && t.type !== 'ปรับยอด') byMem.set(t.by, (byMem.get(t.by) || 0) + v); }
+    else if (t.status === SS_WAIT) wait += 1;
+  });
+  return { kind, bal: Math.round(bal * 100) / 100, wait, byMem, confirmer: s(w.info['ผู้ยืนยัน']).toLowerCase(), owner: s(w.info['เจ้าของ']).toLowerCase() };
+}
+const memName = (w, email) => email === me() ? 'ฉัน' : ((w.mem.get(email) || {}).name || s(email).split('@')[0]);
+function unread(w){
+  let seen = ''; try { seen = s(localStorage.getItem('seen:' + w.id)); } catch {}
+  return [...w.chat.values()].filter(c => c.by !== me() && c.at > seen).length;
+}
+function markSeen(w){ const last = [...w.chat.values()].reduce((m, c) => c.at > m ? c.at : m, ''); try { localStorage.setItem('seen:' + w.id, last); } catch {} }
+
+/* --- รายการกระเป๋าในแท็บกระเป๋า --- */
+function renderSharedList(){
+  const list = [...S.shared.values()].filter(x => !x.hidden);
+  $('sharedList').innerHTML = list.length ? list.map(x => { const w = shGet(x.id); const c = shCalc(w); const u = unread(w);
+    const kind = s(w.info['ชนิด']) || x.kind;
+    return `<button type="button" class="wal shw" data-sh="${esc(x.id)}"><span class="mid"><b>${esc(s(w.info['ชื่อ']) || x.name)}</b><small>${esc(kind === SK_DEBT ? 'กระเป๋าหนี้' : 'กองกลาง')} · ${w.mem.size} คน${c.wait ? ' · <span class="pend">รอยืนยัน ' + c.wait + '</span>' : ''}${u ? ' · <span class="pend">แชทใหม่ ' + u + '</span>' : ''}${w.err ? ' · ' + esc(w.err) : ''}</small></span><span class="bal">${esc(baht(c.bal))}<small>${kind === SK_DEBT ? 'ค้างอยู่' : 'ยอดกองกลาง'}</small></span></button>`; }).join('')
+    : `<div class="empty">${S.mode === 'google' ? 'ยังไม่มีกระเป๋าส่วนกลาง สร้างใหม่ หรือเข้าร่วมกระเป๋าที่มีคนเชิญไว้' : 'กระเป๋าส่วนกลางต้องเข้าสู่ระบบ Google'}</div>`;
+}
+
+/* --- หน้ากระเป๋าส่วนกลาง --- */
+function openShared(sid){ S.shOpen = sid; S.shTab = 'tx'; showView('shared'); renderShared(); window.scrollTo(0,0); scheduleSync(0); }
+function renderShared(){
+  const sid = S.shOpen; if (!sid) return; const w = shGet(sid); const c = shCalc(w); const iConfirm = c.confirmer === me();
+  $('viewTitle').textContent = s(w.info['ชื่อ']) || (S.shared.get(sid) || {}).name || 'กระเป๋าส่วนกลาง';
+  const debt = c.kind === SK_DEBT;
+  const members = [...w.mem.values()];
+  const roleTxt = debt ? (iConfirm ? 'คุณเป็นเจ้าหนี้ รายการที่ลูกหนี้แจ้งต้องให้คุณยืนยัน' : 'คุณเป็นลูกหนี้ รายการที่แจ้งต้องรอ ' + memName(w, c.confirmer) + ' ยืนยัน')
+    : (iConfirm ? 'คุณเป็นผู้ดูแลเงิน รายการที่สมาชิกแจ้งต้องให้คุณยืนยัน' : 'ผู้ดูแลเงิน: ' + memName(w, c.confirmer) + ' รายการที่คุณแจ้งต้องรอยืนยัน');
+  $('shHero').innerHTML = `<span>${debt ? 'ยอดหนี้คงค้าง' : 'ยอดกองกลาง'}</span><strong>${esc(baht(c.bal))}</strong><small>${esc(roleTxt)}</small>${w.err ? `<small class="warnline">${esc(w.err)}</small>` : ''}`;
+  document.querySelectorAll('#shSeg button').forEach(b => b.classList.toggle('on', b.dataset.st === S.shTab));
+  ['tx','chat','mem'].forEach(k => $('sh-' + k).hidden = k !== S.shTab);
+  const u = unread(w); $('shChatBadge').textContent = u ? ' (' + u + ')' : '';
+  const sign = new Map(SH_TYPES[c.kind]);
+  const txs = [...w.tx.values()].filter(t => !t.deleted).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+  const pend = pendingShIds(sid);
+  const row = t => { const v = (sign.get(t.type) || 0) * t.amount; const mine = t.by === me();
+    const btns = t.status === SS_WAIT ? (iConfirm ? `<button type="button" class="btn primary" data-shok="${esc(t.id)}">ยืนยัน</button><button type="button" class="btn" data-shno="${esc(t.id)}">ปฏิเสธ</button>` : '') + (mine || iConfirm ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '') : (iConfirm ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '');
+    return `<div class="wait shtx ${t.status === SS_NO ? 'off' : ''}"><span class="mid"><b>${esc(t.type)}${t.status === SS_WAIT ? ' <span class="pend">รอยืนยัน</span>' : t.status === SS_NO ? ' <span class="pend">ปฏิเสธ</span>' : ''}${pend.has(t.id) ? ' <span class="pend">รอซิงค์</span>' : ''}</b><small>${esc(dayLabel(t.date))} · ${esc(memName(w, t.by))}${t.note ? ' · ' + esc(t.note) : ''}</small>${t.slip ? `<a class="slip" href="${esc(t.slip)}" target="_blank" rel="noopener">ดูสลิป</a>` : ''}</span><span class="amt ${v > 0 ? (debt ? 'exp' : 'inc') : (debt ? 'inc' : 'exp')}">${esc((v >= 0 ? '+' : '−') + '฿' + nf.format(Math.abs(t.amount)))}</span>${btns ? `<span class="wbtn">${btns}</span>` : ''}</div>`; };
+  const waiting = txs.filter(t => t.status === SS_WAIT);
+  $('shTxList').innerHTML = (waiting.length ? '<h2 class="sub">รอยืนยัน</h2>' + waiting.map(row).join('') + '<h2 class="sub">ทั้งหมด</h2>' : '')
+    + (txs.filter(t => t.status !== SS_WAIT).map(row).join('') || '<div class="empty">ยังไม่มีรายการ</div>');
+  // แชท
+  const chats = [...w.chat.values()].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+  $('shChatList').innerHTML = chats.length ? chats.map(m => `<div class="msg ${m.by === me() ? 'mine' : ''} ${m.ref ? 'sys' : ''}"><small>${esc(memName(w, m.by))} · ${esc(m.at.slice(5, 16))}</small><p>${esc(m.text)}</p></div>`).join('') : '<div class="empty">ยังไม่มีข้อความ</div>';
+  if (S.shTab === 'chat') { markSeen(w); const l = $('shChatList'); requestAnimationFrame(() => l.scrollTop = l.scrollHeight); }
+  // สมาชิก
+  $('shMemList').innerHTML = members.map(m => `<div class="wal"><span class="mid"><b>${esc(memName(w, m.id))}${m.id === c.confirmer ? ' <span class="pend">' + (debt ? 'เจ้าหนี้' : 'ผู้ดูแลเงิน') + '</span>' : ''}</b><small>${esc(m.id)}${m.role && m.id !== c.confirmer ? ' · ' + esc(m.role) : ''}</small></span>${!debt ? `<span class="bal">${esc(baht(c.byMem.get(m.id) || 0))}<small>ฝากเข้าแล้ว</small></span>` : ''}</div>`).join('');
+  $('btnShAddMem').hidden = c.owner !== me() || debt;
+  $('shSheetLink').href = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sid) + '/edit';
+}
+const pendingShIds = sid => new Set(S.queue.filter(q => q.sid === sid && q.kind === 'sh.tx').map(q => q.id));
+async function shChat(sid, text, ref){
+  await saveSh(sid, 'chat', { id: uid(), at: nowStamp(), by: me(), text, ref: ref || '' });
+}
+
+/* --- สร้าง / เข้าร่วม --- */
+const needGoogle = () => { if (S.mode !== 'google') { toast('ต้องเข้าสู่ระบบ Google ก่อน'); return true; } if (!navigator.onLine) { toast('ต้องมีเน็ต'); return true; } if (!auth.token()) { toast('ยืนยันบัญชี Google อีกครั้งก่อน'); auth.login(); return true; } return false; };
+const parseEmails = t => [...new Set(s(t).split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))];
+function newSharedDialog(){
+  if (needGoogle()) return;
+  dialog(`<h3>สร้างกระเป๋าส่วนกลาง</h3>
+    <label><span>ชนิด</span><select name="kind"><option value="${SK_DEBT}">กระเป๋าหนี้ (2 คน)</option><option value="${SK_POOL}">กองกลาง / ครอบครัว</option></select></label>
+    <label><span>ชื่อกระเป๋า</span><input name="name" required maxlength="40" placeholder="เช่น หนี้ค่าคอนโด, กองกลางบ้าน"></label>
+    <label data-k="role"><span>คุณเป็น</span><select name="role"><option value="c">เจ้าหนี้ (ให้ยืม)</option><option value="d">ลูกหนี้ (ยืมมา)</option></select></label>
+    <label><span data-k="openlbl">ยอดหนี้ตั้งต้น</span><input name="opening" inputmode="decimal" placeholder="0"></label>
+    <label><span data-k="emlbl">อีเมล Google ของอีกฝ่าย</span><textarea name="emails" rows="2" placeholder="name@gmail.com"></textarea></label>
+    <label><span>ชื่อเรียกของคุณในกระเป๋านี้</span><input name="myname" maxlength="30" placeholder="ไม่ใส่ก็ได้"></label>
+    <p data-k="hint"></p>
+    <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">สร้างและเชิญ</button></div>`, async (v, f) => {
+    if (v !== 'ok') return;
+    const kind = f.kind.value, emails = parseEmails(f.emails.value).filter(e => e !== me());
+    if (!emails.length) { toast('ใส่อีเมลอย่างน้อย 1 คน'); return; }
+    if (kind === SK_DEBT && emails.length !== 1) { toast('กระเป๋าหนี้ใส่อีเมลอีกฝ่ายได้ 1 คน'); return; }
+    const opening = f.opening.value.trim() ? parseAmount(f.opening.value) : 0;
+    if (!isFinite(opening)) { toast('ยอดตั้งต้นไม่ถูกต้อง'); return; }
+    toast('กำลังสร้างกระเป๋า…');
+    try { const sid = await createShared({ kind, name: f.name.value.trim(), iAmCreditor: f.role.value === 'c', opening, emails, myName: f.myname.value.trim() }); toast('สร้างแล้ว ส่งคำเชิญทางอีเมลแล้ว'); openShared(sid); }
+    catch (e) { console.error(e); toast(e instanceof AuthError ? 'ต้องยืนยันบัญชี Google อีกครั้ง' : 'สร้างไม่สำเร็จ ลองใหม่'); }
+  });
+  const f = $('dlgForm');
+  const sync = () => { const debt = f.kind.value === SK_DEBT;
+    f.querySelector('[data-k=role]').hidden = !debt;
+    f.querySelector('[data-k=openlbl]').textContent = debt ? 'ยอดหนี้ตั้งต้น' : 'ยอดเงินกองกลางตอนนี้';
+    f.querySelector('[data-k=emlbl]').textContent = debt ? 'อีเมล Google ของอีกฝ่าย' : 'อีเมล Google ของสมาชิก (คั่นด้วยเว้นวรรคหรือจุลภาค)';
+    f.querySelector('[data-k=hint]').textContent = debt ? 'ลูกหนี้แจ้งจ่ายคืนพร้อมแนบสลิป แล้วเจ้าหนี้กดยืนยัน ทั้งสองฝ่ายเห็นยอดตรงกัน' : 'คุณเป็นผู้ดูแลเงิน สมาชิกแจ้งฝากเงินพร้อมสลิป แล้วคุณกดยืนยัน ควรใช้บัญชีธนาคารแยกสำหรับกองกลาง'; };
+  f.kind.onchange = sync; sync();
+}
+async function createShared({ kind, name, iAmCreditor, opening, emails, myName }){
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Bangkok';
+  const titles = [SH_INFO, SHT.mem.title, SHT.tx.title, SHT.chat.title];
+  const sh = await api(SHEETS_API, { method:'POST', body: JSON.stringify({ properties: { title: 'กระเป๋าส่วนกลาง - ' + name, locale: 'en_US', timeZone: tz },
+    sheets: titles.map((t, i) => ({ properties: { title: t, index: i, gridProperties: { frozenRowCount: t === SH_INFO ? 0 : 1 } } })) }) });
+  const sid = sh.spreadsheetId;
+  await api(DRIVE_API + '/' + sid + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { rairub: 'shared' } }) });
+  const debt = kind === SK_DEBT, my = me();
+  const confirmer = debt ? (iAmCreditor ? my : emails[0]) : my;
+  const at = nowStamp();
+  const mem = [{ id: my, name: myName, role: debt ? (iAmCreditor ? 'เจ้าหนี้' : 'ลูกหนี้') : 'ผู้ดูแลเงิน', at },
+    ...emails.map(e => ({ id: e, name: '', role: debt ? (iAmCreditor ? 'ลูกหนี้' : 'เจ้าหนี้') : 'สมาชิก', at }))];
+  const info = [['ชนิด', kind], ['ชื่อ', name], ['ผู้ยืนยัน', confirmer], ['เจ้าของ', my], ['ยอดตั้งต้น', opening], ['สร้างเมื่อ', at], ['แอป', location.origin + location.pathname]];
+  await api(SHEETS_API + '/' + sid + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [
+    { range: "'" + SH_INFO + "'!A1", values: info },
+    { range: "'" + SHT.mem.title + "'!A1", values: [SHT.mem.head, ...mem.map(SHT.mem.toRow)] },
+    { range: "'" + SHT.tx.title + "'!A1", values: [SHT.tx.head] },
+    { range: "'" + SHT.chat.title + "'!A1", values: [SHT.chat.head] } ] }) });
+  for (const e of emails) await shareFile(sid, e, 'writer', true, name);
+  await saveObj('shared', { id: sid, name, kind, at, hidden: false });
+  await pullShared(sid);
+  return sid;
+}
+async function shareFile(fileId, email, role, notify, walletName){
+  const q = new URLSearchParams({ sendNotificationEmail: notify ? 'true' : 'false', fields: 'id' });
+  if (notify) q.set('emailMessage', 'เชิญเข้ากระเป๋าส่วนกลาง "' + walletName + '" ในแอปรายรับรายจ่าย เปิด ' + location.origin + location.pathname + ' แล้วกด กระเป๋า → เข้าร่วมกระเป๋าที่ถูกเชิญ');
+  await api(DRIVE_API + '/' + fileId + '/permissions?' + q, { method:'POST', body: JSON.stringify({ type: 'user', role, emailAddress: email }) });
+}
+// หน้าต่างเลือกไฟล์ของ Google: ทำให้แอปเข้าถึงชีตที่คนอื่นแชร์มาได้ (สิทธิ์ drive.file)
+function loadPicker(){
+  return new Promise((res, rej) => {
+    if (window.google && google.picker) return res();
+    const go = () => gapi.load('picker', { callback: res, onerror: rej });
+    if (window.gapi) return go();
+    const sc = document.createElement('script'); sc.src = 'https://apis.google.com/js/api.js'; sc.onload = go; sc.onerror = () => rej(new Error('load')); document.head.appendChild(sc);
+  });
+}
+async function joinShared(){
+  if (needGoogle()) return;
+  if (!CFG.GOOGLE_API_KEY) { toast('ยังไม่ได้ใส่ API key ใน config.js'); return; }
+  try { await loadPicker(); } catch { toast('โหลดหน้าต่างเลือกไฟล์ไม่ได้'); return; }
+  const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setOwnedByMe(false).setMode(google.picker.DocsViewMode.LIST);
+  new google.picker.PickerBuilder().addView(view).setTitle('เลือกไฟล์ “กระเป๋าส่วนกลาง - …” ที่มีคนแชร์ให้')
+    .setOAuthToken(auth.token()).setDeveloperKey(CFG.GOOGLE_API_KEY).setAppId(CFG.GOOGLE_APP_ID || s(CFG.GOOGLE_CLIENT_ID).split('-')[0]).setLocale('th')
+    .setCallback(async d => { if (d.action !== google.picker.Action.PICKED || !d.docs || !d.docs[0]) return; await attachShared(d.docs[0].id); })
+    .build().setVisible(true);
+}
+async function attachShared(sid){
+  try {
+    await pullShared(sid);
+    const w = shGet(sid);
+    if (!w.info['ชนิด']) { S.sh.delete(sid); await idb.del('sh', sid); toast('ไฟล์นี้ไม่ใช่กระเป๋าส่วนกลางของแอป'); return; }
+    await saveObj('shared', { id: sid, name: s(w.info['ชื่อ']), kind: s(w.info['ชนิด']), at: nowStamp(), hidden: false });
+    toast('เข้าร่วมแล้ว'); openShared(sid);
+  } catch (e) { console.error(e); toast('เปิดกระเป๋านี้ไม่ได้'); }
+}
+
+/* --- รายการ / สลิป / ยืนยัน --- */
+async function shrinkImage(file){
+  try {
+    const bmp = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', 0.82));
+  } catch { return file; }
+}
+async function slipFolder(){
+  let id = await kv.get('slipFolder'); if (id) return id;
+  const q = encodeURIComponent("appProperties has { key='rairub' and value='slips' } and trashed=false");
+  const f = await api(DRIVE_API + '?q=' + q + '&fields=files(id)&spaces=drive');
+  id = f.files && f.files[0] && f.files[0].id;
+  if (!id) id = (await api(DRIVE_API + '?fields=id', { method:'POST', body: JSON.stringify({ name: 'รายรับรายจ่าย - สลิป', mimeType: 'application/vnd.google-apps.folder', appProperties: { rairub: 'slips' } }) })).id;
+  await kv.set('slipFolder', id); return id;
+}
+async function uploadSlip(sid, file){
+  const blob = await shrinkImage(file); const type = blob.type || 'image/jpeg';
+  const meta = { name: 'สลิป_' + nowStamp().replace(/[: ]/g, '-') + (type === 'image/png' ? '.png' : '.jpg'), mimeType: type, parents: [await slipFolder()], appProperties: { rairub: 'slip' } };
+  const b = 'rairub' + uid();
+  const body = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\nContent-Type: ' + type + '\r\n\r\n', blob, '\r\n--' + b + '--'], { type: 'multipart/related; boundary=' + b });
+  const f = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', { method:'POST', body, headers: { 'Content-Type': 'multipart/related; boundary=' + b } });
+  const w = shGet(sid);
+  for (const m of w.mem.keys()) if (m !== me()) { try { await shareFile(f.id, m, 'reader', false); } catch (e) { console.error(e); } }
+  return f.webViewLink || ('https://drive.google.com/file/d/' + f.id + '/view');
+}
+function shTxDialog(sid){
+  const w = shGet(sid), c = shCalc(w), iConfirm = c.confirmer === me();
+  const types = SH_TYPES[c.kind].map(x => x[0]).filter(t => t !== 'ปรับยอด' || iConfirm);
+  const def = c.kind === SK_DEBT ? (iConfirm ? 'ยืม' : 'จ่ายคืน') : (iConfirm ? 'จ่ายออก' : 'ฝากเข้า');
+  dialog(`<h3>บันทึกในกระเป๋านี้</h3>
+    <div class="g2"><label><span>ประเภท</span><select name="type">${types.map(t => `<option${t === def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+    <label><span>จำนวนเงิน</span><input name="amount" inputmode="decimal" required></label></div>
+    <div class="g2"><label><span>วันที่</span><input type="date" name="date" value="${today()}"></label>
+    <label><span>โน้ต</span><input name="note" maxlength="80"></label></div>
+    <label><span>แนบสลิป (รูป)</span><input type="file" name="slip" accept="image/*"></label>
+    <p>${iConfirm ? 'คุณเป็นผู้ยืนยัน รายการของคุณนับทันที' : 'รายการจะขึ้นสถานะ “รอยืนยัน” จนกว่า ' + esc(memName(w, c.confirmer)) + ' จะกดยืนยัน'}</p>
+    <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
+    if (v !== 'ok') return;
+    const raw = f.amount.value.trim(); const neg = /^[-−]/.test(raw); let amount = parseAmount(raw.replace(/^[-−]/, ''));
+    if (!(amount > 0)) { toast('จำนวนเงินไม่ถูกต้อง'); return; }
+    const type = f.type.value; if (type === 'ปรับยอด' && neg) amount = -amount;
+    const file = f.slip.files && f.slip.files[0];
+    let slip = '';
+    if (file) {
+      if (!navigator.onLine || !auth.token()) { toast('แนบสลิปต้องมีเน็ตและเข้าสู่ระบบอยู่'); return; }
+      toast('กำลังอัปโหลดสลิป…');
+      try { slip = await uploadSlip(sid, file); } catch (e) { console.error(e); toast('อัปโหลดสลิปไม่สำเร็จ'); return; }
+    }
+    const t = { id: uid(), date: f.date.value || today(), type, amount, note: f.note.value.trim(), by: me(), status: iConfirm ? SS_OK : SS_WAIT, cBy: iConfirm ? me() : '', cAt: iConfirm ? nowStamp() : '', slip, createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false };
+    await saveSh(sid, 'tx', t);
+    if (!iConfirm) await shChat(sid, `แจ้ง${type} ฿${nf.format(amount)}${slip ? ' (แนบสลิป)' : ''} รอยืนยัน`, t.id);
+    renderShared(); renderSharedList(); toast('บันทึกแล้ว');
+  });
+}
+async function shDecide(sid, id, ok){
+  const w = shGet(sid), t = w.tx.get(id); if (!t) return;
+  await saveSh(sid, 'tx', { ...t, status: ok ? SS_OK : SS_NO, cBy: me(), cAt: nowStamp(), updatedAt: nowStamp() });
+  await shChat(sid, `${ok ? 'ยืนยัน' : 'ปฏิเสธ'}${t.type} ฿${nf.format(Math.abs(t.amount))} วันที่ ${dayLabel(t.date)}`, id);
+  renderShared(); renderSharedList(); toast(ok ? 'ยืนยันแล้ว' : 'ปฏิเสธแล้ว');
+}
+function shDelete(sid, id){
+  const t = shGet(sid).tx.get(id); if (!t) return;
+  dialog(`<h3>ลบรายการนี้?</h3><p>${esc(t.type)} ${esc(baht(t.amount))} · ${esc(dayLabel(t.date))}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, async v => {
+    if (v !== 'yes') return; await saveSh(sid, 'tx', { ...t, deleted: true, updatedAt: nowStamp() }); renderShared(); renderSharedList(); toast('ลบแล้ว'); });
+}
+function addMemDialog(sid){
+  if (needGoogle()) return;
+  dialog(`<h3>เพิ่มสมาชิก</h3><label><span>อีเมล Google</span><input name="email" type="email" required></label><div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">เชิญ</button></div>`, async (v, f) => {
+    if (v !== 'ok') return; const e = parseEmails(f.email.value)[0]; if (!e) { toast('อีเมลไม่ถูกต้อง'); return; }
+    const w = shGet(sid); if (w.mem.has(e)) { toast('เป็นสมาชิกอยู่แล้ว'); return; }
+    try { await shareFile(sid, e, 'writer', true, s(w.info['ชื่อ'])); } catch (err) { console.error(err); toast('เชิญไม่สำเร็จ'); return; }
+    await saveSh(sid, 'mem', { id: e, name: '', role: 'สมาชิก', at: nowStamp() }); renderShared(); toast('ส่งคำเชิญแล้ว');
+  });
+}
+let chatPoll = null;
+function setChatPoll(){
+  clearInterval(chatPoll); chatPoll = null;
+  if (S.view === 'shared' && S.shTab === 'chat' && S.mode === 'google')
+    chatPoll = setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine && auth.token() && !S.syncing) syncShared(S.shOpen); }, 20000);
+}
+
 /* ---------- UI: สรุป ---------- */
 function bars(map, color){
   const arr = [...map].filter(([,v]) => v).sort((a,b) => Math.abs(b[1]) - Math.abs(a[1]));
@@ -759,14 +1079,15 @@ function renderBanners(){
   if (S.queue.length && Date.now() - oldest > 86400000) out.push(`<div class="ban warn">มีรายการรอซิงค์ค้างเกิน 1 วัน อย่าล้างข้อมูลเบราว์เซอร์หรือลบแอปจนกว่าจะซิงค์</div>`);
   $('banners').innerHTML = out.join('');
 }
-function renderAll(){ renderEntry(); renderHistory(); renderWallets(); renderSummary(); renderRec(); renderBadge(); renderBanners(); }
+function renderAll(){ renderEntry(); renderHistory(); renderWallets(); renderSharedList(); renderSummary(); renderRec(); if (S.view === 'shared') renderShared(); renderBadge(); renderBanners(); }
 
 const TITLES = { entry: 'บันทึก', history: 'ประวัติ', wallets: 'กระเป๋า', summary: 'สรุป', rec: 'รายการประจำ' };
 function showView(v){
   S.view = v;
-  ['entry','history','wallets','summary','rec'].forEach(k => $('v-'+k).hidden = k !== v);
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  $('viewTitle').textContent = TITLES[v];
+  ['entry','history','wallets','summary','rec','shared'].forEach(k => $('v-'+k).hidden = k !== v);
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'shared' ? 'wallets' : v)));
+  $('viewTitle').textContent = TITLES[v] || '';
+  setChatPoll();
 }
 
 /* ---------- dialog / toast ---------- */
@@ -835,11 +1156,23 @@ function bind(){
     const ok = e.target.closest('[data-ok]'); if (ok) return confirmTx(ok.dataset.ok);
     const sk = e.target.closest('[data-skip]'); if (sk) return skipTx(sk.dataset.skip);
     const rc = e.target.closest('[data-rec]'); if (rc) return recDialog(rc.dataset.rec);
+    const shb = e.target.closest('[data-sh]'); if (shb) return openShared(shb.dataset.sh);
+    const sok = e.target.closest('[data-shok]'); if (sok) return shDecide(S.shOpen, sok.dataset.shok, true);
+    const sno = e.target.closest('[data-shno]'); if (sno) return shDecide(S.shOpen, sno.dataset.shno, false);
+    const sdl = e.target.closest('[data-shdel]'); if (sdl) return shDelete(S.shOpen, sdl.dataset.shdel);
     const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'signin') startGoogle(); if (a === 'relogin') auth.login(); if (a === 'retry') scheduleSync(0); if (a === 'gorec') { showView('rec'); renderBanners(); window.scrollTo(0,0); } }
   });
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; showView(b.dataset.view); renderBanners(); window.scrollTo(0,0); };
   $('btnAddRec').onclick = () => recDialog(null);
   $('btnExport').onclick = exportDialog;
+  $('btnNewShared').onclick = newSharedDialog;
+  $('btnJoinShared').onclick = joinShared;
+  $('shBack').onclick = () => { showView('wallets'); renderSharedList(); };
+  $('btnShAdd').onclick = () => shTxDialog(S.shOpen);
+  $('btnShAddMem').onclick = () => addMemDialog(S.shOpen);
+  $('shSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.shTab = b.dataset.st; renderShared(); setChatPoll(); };
+  $('shChatForm').onsubmit = async e => { e.preventDefault(); const t = $('shChatInput').value.trim(); if (!t || !S.shOpen) return;
+    $('shChatInput').value = ''; await shChat(S.shOpen, t.slice(0, 500)); renderShared(); };
   $('search').oninput = renderHistory;
   $('btnAddWallet').onclick = addWalletDialog;
   $('btnMenu').onclick = menuDialog;
