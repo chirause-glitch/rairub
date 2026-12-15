@@ -100,7 +100,7 @@
     <section id="v-shared" class="view" hidden>
       <button id="shBack" class="btn ghost" type="button" style="margin-bottom:10px">‹ กระเป๋าทั้งหมด</button>
       <div class="hero" id="shHero"></div>
-      <div class="seg" id="shSeg"><button data-st="tx" class="on">รายการ</button><button data-st="chat">แชท<span id="shChatBadge"></span></button><button data-st="mem">สมาชิก</button></div>
+      <div class="seg" id="shSeg"><button data-st="tx" class="on">รายการ</button><button data-st="chat">แชท<span id="shChatBadge"></span></button><button data-st="mem">สมาชิก</button><button data-st="log">บันทึก</button></div>
       <div id="sh-tx">
         <button id="btnShAdd" class="btn primary big" style="margin:12px 0;max-width:none">+ บันทึก / แจ้งจ่าย พร้อมสลิป</button>
         <div id="shTxList"></div>
@@ -114,6 +114,10 @@
         <div id="shMemList" style="margin-top:12px"></div>
         <button id="btnShAddMem" class="btn primary wide">+ ชวนสมาชิก (ลิงก์ / QR / อีเมล)</button>
         <a id="shSheetLink" class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;color:inherit" target="_blank" rel="noopener">เปิดชีตของกระเป๋านี้</a>
+      </div>
+      <div id="sh-log" hidden>
+        <p class="small muted" style="margin:12px 2px 8px">ทุกการบันทึก แก้ ลบ ยืนยัน และชวนสมาชิก จะถูกจดไว้ที่นี่อัตโนมัติ (แก้ไขไม่ได้)</p>
+        <div id="shLogList"></div>
       </div>
     </section>
 

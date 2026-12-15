@@ -285,6 +285,7 @@ async function sync(){
     await runRecurring();
     for (const sid of S.shared.keys()) if (!S.shared.get(sid).hidden) await syncShared(sid);
     notifyNews();
+    await autoBackup();
     if (pendingJoin() && !joinTried) { joinTried = true; setTimeout(handleJoin, 0); }
     S.lastSync = Date.now(); await kv.set('lastSync', S.lastSync);
     S.needLogin = false;
@@ -833,27 +834,72 @@ const SHT = {
     fromRow: r => ({ id:s(r[0]), date:toDate(r[1]), type:s(r[2]), amount:num(r[3]), note:s(r[4]), by:s(r[5]).trim().toLowerCase(), status:s(r[6])||SS_OK, cBy:s(r[7]), cAt:s(r[8]), slip:s(r[9]), createdAt:s(r[10]), updatedAt:s(r[11]), deleted:num(r[12])===1, slipRef:s(r[13]) }) },
   chat: { title: 'แชท', last: 'E', head: ['id','เวลา','ผู้ส่ง','ข้อความ','อ้างอิงรายการ'],
     toRow: o => [o.id, o.at, o.by, o.text, o.ref||''],
+    fromRow: r => ({ id:s(r[0]), at:s(r[1]), by:s(r[2]).trim().toLowerCase(), text:s(r[3]), ref:s(r[4]) }) },
+  log: { title: 'บันทึกกิจกรรม', last: 'E', head: ['id','เวลา','ผู้ทำ','การกระทำ','อ้างอิงรายการ'],
+    toRow: o => [o.id, o.at, o.by, o.text, o.ref||''],
     fromRow: r => ({ id:s(r[0]), at:s(r[1]), by:s(r[2]).trim().toLowerCase(), text:s(r[3]), ref:s(r[4]) }) }
 };
-const SH_KINDS = ['mem','tx','chat'];
-function shFromStore(o){ return { id:o.id, info:o.info||{}, err:o.err||'', at:o.at||0, mem:new Map((o.mem||[]).map(x=>[x.id,x])), tx:new Map((o.tx||[]).map(x=>[x.id,x])), chat:new Map((o.chat||[]).map(x=>[x.id,x])) }; }
-function shToStore(w){ return { id:w.id, info:w.info, err:w.err, at:w.at, mem:[...w.mem.values()], tx:[...w.tx.values()], chat:[...w.chat.values()] }; }
+const SH_KINDS = ['mem','tx','chat','log'];
+function shFromStore(o){ return { id:o.id, info:o.info||{}, err:o.err||'', at:o.at||0, mem:new Map((o.mem||[]).map(x=>[x.id,x])), tx:new Map((o.tx||[]).map(x=>[x.id,x])), chat:new Map((o.chat||[]).map(x=>[x.id,x])), log:new Map((o.log||[]).map(x=>[x.id,x])) }; }
+function shToStore(w){ return { id:w.id, info:w.info, err:w.err, at:w.at, mem:[...w.mem.values()], tx:[...w.tx.values()], chat:[...w.chat.values()], log:[...w.log.values()] }; }
 const shGet = sid => { if (!S.sh.has(sid)) S.sh.set(sid, shFromStore({ id: sid })); return S.sh.get(sid); };
 const persistSh = sid => idb.put('sh', shToStore(shGet(sid)));
 const me = () => s(S.email).toLowerCase();
+// บันทึกกิจกรรม: ใครทำอะไรเมื่อไร สร้างอัตโนมัติจากการเปลี่ยนแปลงรายการและสมาชิก (เพิ่มต่อท้ายอย่างเดียว ไม่มีการแก้)
+function logText(w, kind, o, old){
+  const amt = t => t.type + ' ฿' + nf.format(t.amount);
+  if (kind === 'tx') {
+    if (!old) return 'บันทึก ' + amt(o) + (o.slip ? ' พร้อมสลิป' : '') + (o.note ? ' (' + o.note + ')' : '');
+    if (o.deleted && !old.deleted) return 'ลบ ' + amt(old);
+    if (o.status !== old.status && o.status === SS_OK) return 'ยืนยัน ' + amt(o) + ' ของ ' + memName(w, o.by);
+    if (o.status !== old.status && o.status === SS_NO) return 'ปฏิเสธ ' + amt(o) + ' ของ ' + memName(w, o.by);
+    const ch = [];
+    if (o.type !== old.type || o.amount !== old.amount) ch.push('จาก ' + amt(old) + ' เป็น ' + amt(o));
+    if (o.date !== old.date) ch.push('วันที่ ' + old.date + ' เป็น ' + o.date);
+    if ((o.note||'') !== (old.note||'')) ch.push('โน้ตเป็น "' + (o.note||'') + '"');
+    if ((o.slip||'') !== (old.slip||'')) ch.push(o.slip ? 'แนบสลิปใหม่' : 'เอาสลิปออก');
+    return ch.length ? 'แก้ ' + (ch[0].startsWith('จาก') ? '' : amt(o) + ': ') + ch.join(', ') : '';
+  }
+  if (kind === 'mem') {
+    if (!old) return o.id === me() ? 'เข้าร่วมกระเป๋า' : 'ชวน ' + o.id;
+    if ((o.name||'') !== (old.name||'')) return 'เปลี่ยนชื่อเรียก ' + o.id + ' เป็น "' + o.name + '"';
+  }
+  return '';
+}
+async function shLog(sid, text, ref){
+  await saveSh(sid, 'log', { id: uid(), at: nowStamp(), by: me(), text, ref: ref || '' });
+}
 async function saveSh(sid, kind, obj){
-  const w = shGet(sid); w[kind].set(obj.id, obj); await persistSh(sid);
+  const w = shGet(sid); const old = w[kind].get(obj.id);
+  const lt = (kind === 'tx' || kind === 'mem') ? logText(w, kind, obj, old) : '';
+  w[kind].set(obj.id, obj); await persistSh(sid);
   const item = { kind: 'sh.' + kind, sid, id: obj.id, row: SHT[kind].toRow(obj), ts: Date.now() };
   item.seq = await idb.put('queue', item); S.queue.push(item);
+  if (lt) await shLog(sid, lt, kind === 'tx' ? obj.id : '');
   scheduleSync(600); renderBadge();
 }
-async function pullShared(sid){
-  const qs = [rng(SH_INFO, 'A1:B30'), ...SH_KINDS.map(k => rng(SHT[k].title, 'A2:' + SHT[k].last))].map(x => 'ranges=' + x).join('&');
+// กระเป๋าที่สร้างก่อนมีบันทึกกิจกรรม: เพิ่มแท็บให้ครั้งแรกที่ซิงค์ (ถ้าเพิ่มไม่ได้ก็ข้ามไป)
+async function ensureLogTab(sid){
+  const key = 'shlog:' + sid; if (localStorage.getItem(key)) return true;
+  try {
+    const m = await api(SHEETS_API + '/' + sid + '?fields=sheets.properties.title');
+    if (!(m.sheets || []).some(x => x.properties.title === SHT.log.title)) {
+      await api(SHEETS_API + '/' + sid + ':batchUpdate', { method:'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: SHT.log.title, gridProperties: { frozenRowCount: 1 } } } }] }) });
+      await api(SHEETS_API + '/' + sid + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'" + SHT.log.title + "'!A1", values: [SHT.log.head] }] }) });
+    }
+    localStorage.setItem(key, '1'); return true;
+  } catch (e) { if (e instanceof AuthError) throw e; console.error(e); return false; }
+}
+const shKinds = hasLog => hasLog ? SH_KINDS : SH_KINDS.filter(k => k !== 'log');
+async function pullShared(sid, hasLog){
+  if (hasLog === undefined) hasLog = await ensureLogTab(sid);
+  const kinds = shKinds(hasLog);
+  const qs = [rng(SH_INFO, 'A1:B30'), ...kinds.map(k => rng(SHT[k].title, 'A2:' + SHT[k].last))].map(x => 'ranges=' + x).join('&');
   const res = await api(SHEETS_API + '/' + sid + '/values:batchGet?' + qs + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING');
   const w = shGet(sid); const info = {};
   ((res.valueRanges[0] || {}).values || []).forEach(r => { if (s(r[0])) info[s(r[0])] = r[1]; });
   w.info = info;
-  SH_KINDS.forEach((k, i) => {
+  kinds.forEach((k, i) => {
     const rows = (res.valueRanges[i + 1] || {}).values || [];
     const items = rows.filter(r => s(r[0]).trim()).map(SHT[k].fromRow);
     const pend = new Set(S.queue.filter(q => q.sid === sid && q.kind === 'sh.' + k).map(q => q.id));
@@ -866,9 +912,10 @@ async function pullShared(sid){
 }
 async function syncShared(sid){
   try {
+    const hasLog = await ensureLogTab(sid);
     const snap = S.queue.filter(q => q.sid === sid);
-    for (const k of SH_KINDS) await pushRows(sid, SHT[k], snap.filter(q => q.kind === 'sh.' + k));
-    await pullShared(sid);
+    for (const k of shKinds(hasLog)) await pushRows(sid, SHT[k], snap.filter(q => q.kind === 'sh.' + k));
+    await pullShared(sid, hasLog);
   } catch (e) {
     if (e instanceof AuthError) throw e;
     const w = shGet(sid); w.err = /HTTP 40[34]/.test(e.message) ? 'เข้าถึงไม่ได้ (อาจถูกยกเลิกการแชร์)' : 'ซิงค์ไม่สำเร็จ'; console.error(e);
@@ -990,7 +1037,7 @@ function renderShared(){
     : (iConfirm ? 'คุณเป็นผู้ดูแลเงิน รายการที่สมาชิกแจ้งต้องให้คุณยืนยัน' : 'ผู้ดูแลเงิน: ' + memName(w, c.confirmer) + ' รายการที่คุณแจ้งต้องรอยืนยัน');
   $('shHero').innerHTML = `<span>${debt ? 'ยอดหนี้คงค้าง' : 'ยอดกองกลาง'}</span><strong>${esc(baht(c.bal))}</strong><small>${esc(roleTxt)}</small>${w.err ? `<small class="warnline">${esc(w.err)}</small>` : ''}`;
   document.querySelectorAll('#shSeg button').forEach(b => b.classList.toggle('on', b.dataset.st === S.shTab));
-  ['tx','chat','mem'].forEach(k => $('sh-' + k).hidden = k !== S.shTab);
+  ['tx','chat','mem','log'].forEach(k => $('sh-' + k).hidden = k !== S.shTab);
   const u = unread(w); $('shChatBadge').textContent = u ? ' (' + u + ')' : '';
   const sign = new Map(SH_TYPES[c.kind]);
   const txs = [...w.tx.values()].filter(t => !t.deleted).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
@@ -1009,6 +1056,11 @@ function renderShared(){
   $('shMemList').innerHTML = members.map(m => `<div class="wal"><span class="mid"><b>${esc(memName(w, m.id))}${m.id === c.confirmer ? ' <span class="pend">' + (debt ? 'เจ้าหนี้' : 'ผู้ดูแลเงิน') + '</span>' : ''}</b><small>${esc(m.id)}${m.role && m.id !== c.confirmer ? ' · ' + esc(m.role) : ''}</small></span>${!debt ? `<span class="bal">${esc(baht(c.byMem.get(m.id) || 0))}<small>ฝากเข้าแล้ว</small></span>` : ''}</div>`).join('');
   $('btnShAddMem').hidden = c.owner !== me() || debt;
   $('shSheetLink').href = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sid) + '/edit';
+  // บันทึกกิจกรรม ใหม่สุดอยู่บน
+  const logs = [...w.log.values()].sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
+  let lastDay = '';
+  $('shLogList').innerHTML = logs.length ? logs.map(l => { const d = l.at.slice(0, 10), head = d !== lastDay ? `<div class="dayhead"><b>${esc(dayLabel(d))}</b></div>` : ''; lastDay = d;
+    return head + `<div class="logi"><span class="lt">${esc(l.at.slice(11, 16))}</span><span><b>${esc(memName(w, l.by))}</b> ${esc(l.text)}</span></div>`; }).join('') : '<div class="empty">ยังไม่มีบันทึก</div>';
 }
 const pendingShIds = sid => new Set(S.queue.filter(q => q.sid === sid && q.kind === 'sh.tx').map(q => q.id));
 async function shChat(sid, text, ref){
@@ -1049,7 +1101,7 @@ function newSharedDialog(){
 }
 async function createShared({ kind, name, iAmCreditor, opening, emails, myName }){
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Bangkok';
-  const titles = [SH_INFO, SHT.mem.title, SHT.tx.title, SHT.chat.title];
+  const titles = [SH_INFO, SHT.mem.title, SHT.tx.title, SHT.chat.title, SHT.log.title];
   const sh = await api(SHEETS_API, { method:'POST', body: JSON.stringify({ properties: { title: 'กระเป๋าส่วนกลาง - ' + name, locale: 'en_US', timeZone: tz },
     sheets: titles.map((t, i) => ({ properties: { title: t, index: i, gridProperties: { frozenRowCount: t === SH_INFO ? 0 : 1 } } })) }) });
   const sid = sh.spreadsheetId;
@@ -1064,7 +1116,9 @@ async function createShared({ kind, name, iAmCreditor, opening, emails, myName }
     { range: "'" + SH_INFO + "'!A1", values: info },
     { range: "'" + SHT.mem.title + "'!A1", values: [SHT.mem.head, ...mem.map(SHT.mem.toRow)] },
     { range: "'" + SHT.tx.title + "'!A1", values: [SHT.tx.head] },
-    { range: "'" + SHT.chat.title + "'!A1", values: [SHT.chat.head] } ] }) });
+    { range: "'" + SHT.chat.title + "'!A1", values: [SHT.chat.head] },
+    { range: "'" + SHT.log.title + "'!A1", values: [SHT.log.head, SHT.log.toRow({ id: uid(), at, by: my, text: 'สร้างกระเป๋า "' + name + '"' + (emails.length ? ' และชวน ' + emails.join(', ') : '') })] } ] }) });
+  localStorage.setItem('shlog:' + sid, '1');
   for (const e of emails) await shareFile(sid, e, 'writer', true, name);
   await saveObj('shared', { id: sid, name, kind, at, hidden: false });
   await pullShared(sid);
@@ -1123,6 +1177,93 @@ async function slipFolder(){
   id = f.files && f.files[0] && f.files[0].id;
   if (!id) id = (await api(DRIVE_API + '?fields=id', { method:'POST', body: JSON.stringify({ name: 'รายรับรายจ่าย - สลิป', mimeType: 'application/vnd.google-apps.folder', appProperties: { rairub: 'slips' } }) })).id;
   await kv.set('slipFolder', id); return id;
+}
+/* ---------- สำรองข้อมูล / กู้คืน (ไฟล์ JSON ในโฟลเดอร์ของแอปใน Google Drive) ---------- */
+// ทุกคนสำรองบัญชีร่วมที่ตัวเองเป็นสมาชิกไว้ในไดรฟ์ของตัวเอง ถ้าอีกฝ่ายแก้หรือลบ ก็ยังมีชุดเดิมให้กู้
+const BK_KEEP = 30, BK_KINDS = ['tx','cats','wallets','rec','goals','shared'];
+const BK_LABEL = { auto: 'อัตโนมัติ', manual: 'กดสำรองเอง', pre: 'ก่อนกู้คืน' };
+async function backupFolder(){
+  let id = await kv.get('backupFolder'); if (id) return id;
+  const q = encodeURIComponent("appProperties has { key='rairub' and value='backups' } and trashed=false");
+  const f = await api(DRIVE_API + '?q=' + q + '&fields=files(id)&spaces=drive');
+  id = f.files && f.files[0] && f.files[0].id;
+  if (!id) id = (await api(DRIVE_API + '?fields=id', { method:'POST', body: JSON.stringify({ name: 'รายรับรายจ่าย - ข้อมูลสำรอง', mimeType: 'application/vnd.google-apps.folder', appProperties: { rairub: 'backups' } }) })).id;
+  await kv.set('backupFolder', id); return id;
+}
+function snapshot(){
+  const personal = {}; BK_KINDS.forEach(k => personal[k] = [...S[k].values()]);
+  const shared = [...S.shared.values()].filter(x => !x.hidden).map(x => { const w = shGet(x.id); return { id: x.id, name: s(w.info['ชื่อ']) || x.name, info: w.info, mem: [...w.mem.values()], tx: [...w.tx.values()], chat: [...w.chat.values()] }; });
+  return { app: 'rairub', v: 1, at: nowStamp(), email: S.email, schema: SCHEMA, personal, shared };
+}
+async function makeBackup(kind){
+  const data = snapshot(), folder = await backupFolder(), b = 'rairub' + uid();
+  const meta = { name: 'สำรอง ' + data.at.replace(/:/g, '-').slice(0, 16) + ' (' + BK_LABEL[kind] + ').json', mimeType: 'application/json', parents: [folder], appProperties: { rairub: 'backup', kind, tx: String(data.personal.tx.length), sh: String(data.shared.length) } };
+  const body = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + JSON.stringify(data) + '\r\n--' + b + '--';
+  await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method:'POST', body, headers: { 'Content-Type': 'multipart/related; boundary=' + b } });
+  await kv.set('lastBackup', nowStamp());
+  try { const old = (await listBackups()).filter(f => (f.appProperties || {}).kind === 'auto').slice(BK_KEEP); for (const f of old) await api(DRIVE_API + '/' + f.id, { method: 'DELETE' }); } catch (e) { console.error(e); }
+}
+async function listBackups(){
+  const q = encodeURIComponent("'" + await backupFolder() + "' in parents and appProperties has { key='rairub' and value='backup' } and trashed=false");
+  const f = await api(DRIVE_API + '?q=' + q + '&orderBy=createdTime desc&pageSize=100&fields=files(id,name,createdTime,size,appProperties)&spaces=drive');
+  return f.files || [];
+}
+// สำรองอัตโนมัติวันละครั้ง หลังซิงค์เสร็จ (ข้อมูลตรงกับชีตแล้ว)
+async function autoBackup(){
+  if ((await kv.get('autoBackup')) === false || S.queue.length) return;
+  if (s(await kv.get('lastBackup')).slice(0, 10) === today()) return;
+  try { await makeBackup('auto'); } catch (e) { if (e instanceof AuthError) throw e; console.error('backup', e); }
+}
+async function backupNow(){
+  if (needGoogle()) return;
+  toast('กำลังสำรองข้อมูล…'); await sync();
+  if (S.queue.length) { toast('ยังซิงค์ไม่ครบ ลองใหม่อีกครั้ง', true); return; }
+  try { await makeBackup('manual'); toast('สำรองข้อมูลแล้ว'); } catch (e) { console.error(e); toast('สำรองไม่สำเร็จ', true); }
+}
+const fmtTime = iso => { const d = new Date(iso); return isNaN(d) ? s(iso) : dayLabel(ymd(d)) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+async function restoreDialog(){
+  if (needGoogle()) return;
+  let files; try { files = await listBackups(); } catch (e) { console.error(e); toast('โหลดรายการข้อมูลสำรองไม่ได้', true); return; }
+  dialog(`<h3>กู้คืนข้อมูลสำรอง</h3>
+    <p>เลือกชุดที่ต้องการ ข้อมูลสำรองเก็บอยู่ในโฟลเดอร์ “รายรับรายจ่าย - ข้อมูลสำรอง” ใน Google Drive ของคุณ</p>
+    <div class="bklist">${files.length ? files.map(f => { const a = f.appProperties || {}; return `<button class="bk" value="f:${esc(f.id)}" formnovalidate><b>${esc(fmtTime(f.createdTime))}</b><small>${esc(BK_LABEL[a.kind] || '')} · ${esc(a.tx || '?')} รายการ${+a.sh ? ' · บัญชีร่วม ' + esc(a.sh) : ''}</small></button>`; }).join('') : '<div class="empty">ยังไม่มีข้อมูลสำรอง</div>'}</div>
+    <div class="dact"><button class="btn" value="no" formnovalidate>ปิด</button></div>`, v => { if (s(v).startsWith('f:')) restorePick(v.slice(2)); });
+}
+async function restorePick(fileId){
+  let data; try { toast('กำลังโหลดข้อมูลสำรอง…'); data = await api(DRIVE_API + '/' + fileId + '?alt=media'); } catch (e) { console.error(e); toast('เปิดไฟล์สำรองไม่ได้', true); return; }
+  if (!data || data.app !== 'rairub' || !data.personal) { toast('ไฟล์นี้ไม่ใช่ข้อมูลสำรองของแอป', true); return; }
+  const live = n => n.filter(o => !o.deleted).length;
+  const shs = (data.shared || []).filter(x => S.shared.has(x.id) && !S.shared.get(x.id).hidden);
+  dialog(`<h3>กู้คืนชุด ${esc(data.at)}</h3>
+    <p>เลือกส่วนที่จะกู้คืน ข้อมูลส่วนนั้นในชีตจะถูกแทนด้วยข้อมูลในชุดสำรอง ก่อนกู้ แอปจะสำรองสถานะตอนนี้ไว้ให้ก่อน จึงย้อนกลับได้</p>
+    <label class="chk"><input type="checkbox" name="personal" checked> ข้อมูลส่วนตัว: ${live(data.personal.tx || [])} รายการ, ${(data.personal.wallets || []).filter(w => !w.hidden).length} กระเป๋า, ${(data.personal.cats || []).filter(c => !c.hidden).length} หมวด</label>
+    ${shs.map(x => `<label class="chk"><input type="checkbox" name="sh" value="${esc(x.id)}"> บัญชีร่วม “${esc(x.name)}”: ${live(x.tx || [])} รายการ, แชท ${(x.chat || []).length} ข้อความ</label>`).join('')}
+    <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn danger" value="ok">กู้คืน</button></div>`, async (v, f) => {
+    if (v !== 'ok') return;
+    const pick = { personal: f.personal.checked, sh: [...f.querySelectorAll('[name=sh]:checked')].map(x => x.value) };
+    if (!pick.personal && !pick.sh.length) { toast('ยังไม่ได้เลือกส่วนที่จะกู้'); return; }
+    await doRestore(data, pick);
+  });
+}
+// เขียนทับข้อมูลในแท็บ (ล้างแถว 2 ลงไปแล้วเขียนใหม่ หัวตารางและสูตรไม่แตะ)
+async function rewriteTab(fileId, T, objs){
+  await api(SHEETS_API + '/' + fileId + '/values:batchClear', { method:'POST', body: JSON.stringify({ ranges: ["'" + T.title + "'!A2:" + T.last] }) });
+  if (objs.length) await api(SHEETS_API + '/' + fileId + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'" + T.title + "'!A2", values: objs.map(T.toRow) }] }) });
+}
+async function doRestore(data, pick){
+  if (needGoogle()) return;
+  toast('กำลังซิงค์และสำรองสถานะปัจจุบัน…'); await sync();
+  if (S.queue.length || S.syncErr) { toast('ซิงค์ไม่สำเร็จ ยังกู้คืนไม่ได้ ลองใหม่อีกครั้ง', true); return; }
+  try { await makeBackup('pre'); } catch (e) { console.error(e); toast('สำรองสถานะปัจจุบันไม่สำเร็จ จึงยังไม่กู้คืน', true); return; }
+  S.syncing = true; renderBadge();
+  try {
+    if (pick.personal) for (const k of BK_KINDS) await rewriteTab(S.sheetId, TABS[k], data.personal[k] || []);
+    for (const sid of pick.sh) { const x = data.shared.find(y => y.id === sid); if (!x) continue;
+      await rewriteTab(sid, SHT.tx, x.tx || []); await rewriteTab(sid, SHT.chat, x.chat || []); }
+  } catch (e) { console.error(e); S.syncing = false; toast('กู้คืนไม่สำเร็จ ข้อมูลก่อนกู้ถูกสำรองไว้แล้ว', true); scheduleSync(0); return; }
+  S.syncing = false;
+  for (const sid of pick.sh) { await shChat(sid, 'กู้คืนรายการและแชทจากข้อมูลสำรองวันที่ ' + data.at); await shLog(sid, 'กู้คืนรายการและแชทจากข้อมูลสำรองวันที่ ' + data.at); }
+  await sync(); renderAll(); toast('กู้คืนแล้ว');
 }
 /* ---------- ตรวจสลิปซ้ำจาก QR (ฟรี ทำในเครื่อง) ---------- */
 // QR บนสลิปโอนเงินของธนาคารไทยเป็น TLV: แท็ก 00 มีเลขอ้างอิงรายการ (แท็กย่อย 02) และ 51 = TH
@@ -1474,7 +1615,33 @@ function dialog(html, cb){
 let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
-function menuDialog(){
+/* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
+const APP_VERSION = '0.7.0', APP_STAGE = 'ทดสอบ';
+const CHANGELOG = [
+  ['0.7.0', '15 ธ.ค. 2569', ['สำรองข้อมูลลง Google Drive อัตโนมัติวันละครั้ง และกดสำรองเองได้ เก็บ 30 ชุดล่าสุด', 'กู้คืนข้อมูลสำรอง เลือกได้ว่าจะกู้ข้อมูลส่วนตัวหรือบัญชีร่วมใบไหน', 'บัญชีร่วมมีแท็บ “บันทึก” จดว่าใครทำอะไรเมื่อไรอัตโนมัติ', 'ปุ่มส่งฟีดแบ็ก และเลขเวอร์ชัน']],
+  ['0.6.0', '15 ธ.ค. 2569', ['ชวนเข้าบัญชีร่วมด้วยลิงก์ QR code หรืออีเมล', 'จุดแดงแจ้งเตือนในแอปเมื่อมีรายการหรือแชทใหม่', 'ไอคอน 3D สวยขึ้น แยกกลุ่ม และแก้/ลบหมวดได้']],
+  ['0.5.0', '15 ธ.ค. 2569', ['หน้าตาใหม่ เปิดแอปมาบันทึกได้เลย', 'แป้นตัวเลขในแอป ไทม์ไลน์รายวัน กราฟสรุป', 'ตรวจสลิปซ้ำจาก QR']],
+  ['0.4.0', '15 ธ.ค. 2569', ['งบประมาณรายหมวด', 'ปฏิทินในหน้าประวัติ', 'เป้าหมายออม']],
+  ['0.3.0', '15 ธ.ค. 2569', ['บัญชีร่วม: หนี้สิน และกองกลาง/ครอบครัว พร้อมสลิปและแชท']],
+  ['0.2.0', '15 ธ.ค. 2569', ['รายการประจำและรายการล่วงหน้า', 'ส่งออก Excel และ PDF']],
+  ['0.1.0', '14 ธ.ค. 2569', ['บันทึกรายรับรายจ่าย ซิงค์ Google Sheet ใช้ตอนไม่มีเน็ตได้', 'หลายกระเป๋า โอนระหว่างกระเป๋า สรุปรายเดือน']]
+];
+function changelogDialog(){
+  dialog(`<h3>มีอะไรใหม่</h3><div class="chlog">${CHANGELOG.map(([v, d, items]) => `<h4>เวอร์ชัน ${esc(v)} <small>${esc(d)}</small></h4><ul>${items.map(x => '<li>' + esc(x) + '</li>').join('')}</ul>`).join('')}</div>
+    <div class="dact"><button class="btn" value="close">ปิด</button></div>`, () => {});
+}
+function feedbackUrl(){
+  const u = s(CFG.FEEDBACK_URL); if (!u) return '';
+  const info = 'v' + APP_VERSION + ' ' + (navigator.userAgent.match(/\(([^)]+)\)/) || ['', ''])[1];
+  return u.replace(/\{v\}/g, encodeURIComponent(info));
+}
+async function checkNewVersion(){
+  const seen = s(await kv.get('seenVersion'));
+  await kv.set('seenVersion', APP_VERSION);
+  if (seen && seen !== APP_VERSION) setTimeout(() => toast('อัปเดตเป็นเวอร์ชัน ' + APP_VERSION + ' แล้ว ดูมีอะไรใหม่ได้ในเมนูตั้งค่า'), 800);
+}
+async function menuDialog(){
+  const bkLast = s(await kv.get('lastBackup')), bkAuto = (await kv.get('autoBackup')) !== false;
   const url = S.sheetId ? 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(S.sheetId) + '/edit' : '';
   const last = S.lastSync ? new Date(S.lastSync).toLocaleString('th-TH') : 'ยังไม่เคย';
   dialog(`<h3>ตั้งค่า</h3>
@@ -1482,15 +1649,25 @@ function menuDialog(){
     <div class="menu" style="display:grid;gap:8px">
       ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">เปิด Google Sheet</a>` : ''}
       ${S.mode === 'google' ? '<button class="mi" value="sync">ซิงค์ตอนนี้</button>' : '<button class="mi" value="signin">เข้าสู่ระบบด้วย Google</button>'}
+      ${S.mode === 'google' ? `<div class="mhead">สำรองข้อมูลใน Google Drive ${bkLast ? '<small>ล่าสุด ' + esc(bkLast) + '</small>' : ''}</div>
+      <button class="mi" value="backup">สำรองข้อมูลตอนนี้</button>
+      <button class="mi" value="restore">กู้คืนข้อมูลสำรอง</button>
+      <label class="mi chk"><input type="checkbox" id="autoBk" ${bkAuto ? 'checked' : ''}> สำรองอัตโนมัติวันละครั้ง (เก็บ ${BK_KEEP} ชุดล่าสุด)</label>` : ''}
       ${'Notification' in window && Notification.permission !== 'granted' && S.mode === 'google' ? '<button class="mi" value="notif">เปิดแจ้งเตือนบนเครื่อง (บัญชีร่วม)</button>' : ''}
+      ${feedbackUrl() ? `<a href="${esc(feedbackUrl())}" target="_blank" rel="noopener">ส่งฟีดแบ็ก / แจ้งปัญหา</a>` : ''}
       <button class="mi" value="signout">${S.mode === 'demo' ? 'ล้างข้อมูลในเครื่องนี้' : 'ออกจากระบบ'}</button>
     </div>
+    <div class="ver"><span>เวอร์ชัน ${APP_VERSION}<span class="beta">${APP_STAGE}</span></span><button type="submit" value="news">มีอะไรใหม่</button></div>
     <div class="dact"><button class="btn" value="close">ปิด</button></div>`, v => {
+    if (v === 'news') changelogDialog();
     if (v === 'sync') scheduleSync(0);
+    if (v === 'backup') backupNow();
+    if (v === 'restore') restoreDialog();
     if (v === 'notif') Notification.requestPermission().then(p => toast(p === 'granted' ? 'เปิดแจ้งเตือนแล้ว จะเด้งเตือนเมื่อแอปเปิดอยู่' : 'ไม่ได้อนุญาตการแจ้งเตือน'));
     if (v === 'signin') startGoogle();
     if (v === 'signout') signOut();
   });
+  const ab = $('autoBk'); if (ab) ab.onchange = () => { kv.set('autoBackup', ab.checked); toast(ab.checked ? 'เปิดสำรองอัตโนมัติแล้ว' : 'ปิดสำรองอัตโนมัติแล้ว'); };
 }
 function signOut(){
   const n = S.queue.length;
@@ -1607,6 +1784,7 @@ async function start(){
     sessionStorage.setItem('silentTried', '1'); auth.login(true); return;
   }
   if (S.mode) enterApp(); else await enterLocal(); // เปิดมาเจอหน้าบันทึกเลย ล็อกอินทีหลังได้
+  checkNewVersion();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 start();
