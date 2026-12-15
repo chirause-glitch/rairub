@@ -5,7 +5,7 @@ window.APP_CONFIG = {
   // ชื่อไฟล์ Google Sheet ที่แอปจะสร้างใน Drive ของผู้ใช้
   SHEET_NAME: 'รายรับรายจ่าย',
   // API key สำหรับหน้าต่างเลือกไฟล์ของ Google (Google Picker) ใช้ตอนเข้าร่วมกระเป๋าส่วนกลาง
-  GOOGLE_API_KEY: '',
+  GOOGLE_API_KEY: 'AIzaSyBILhDSBGy9kcubim2o5KKM_T_Ojq74Prw',
   // หมายเลขโปรเจกต์ Google Cloud (ตัวเลขหน้าสุดของ Client ID)
   GOOGLE_APP_ID: '877107129185'
 };
