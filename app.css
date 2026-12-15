@@ -323,3 +323,11 @@ dialog label span{display:block;font-size:13px;color:var(--mut);margin-bottom:4p
 .mcat .mname .ic{width:34px;height:34px}
 .mcat button[data-mv]{border:0;border-radius:10px;min-height:44px;background:var(--chip);font-size:18px}
 .mcat button:disabled{opacity:.3}
+/* บัญชีร่วม: ลิงก์เชิญ / แจ้งเตือน */
+#banners .ban.news{background:color-mix(in srgb,var(--t) 22%,var(--card))}
+.tabs button.dot{position:relative}
+.tabs button.dot::after{content:"";position:absolute;top:8px;left:calc(50% + 8px);width:10px;height:10px;border-radius:50%;background:var(--r);border:2px solid var(--card)}
+.qrbox{display:grid;place-items:center;min-height:200px;background:#fff;border-radius:16px;padding:10px}
+.qrbox svg{width:min(220px,60vw);height:auto}
+.linkrow{display:flex;gap:8px}
+.linkrow input{flex:1;font-size:13px!important}
