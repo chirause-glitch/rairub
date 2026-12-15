@@ -527,3 +527,14 @@ html:not([lang=th]) .cat span{-webkit-hyphens:auto;hyphens:auto;overflow-wrap:an
 .sver{text-align:center;color:var(--mut);font-size:13px;margin-top:16px}
 .chold{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
 .chold summary{cursor:pointer;color:var(--mut);font-size:14px;padding:6px 0}
+/* ช่องบันทึกด่วนหลายบรรทัด + สแกนใบเสร็จ */
+.quick textarea{flex:1;min-width:0;font:inherit;font-size:16px;line-height:1.4;padding:11px 12px;min-height:46px;max-height:160px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit;resize:none;overflow-y:auto}
+.quick{align-items:flex-start}
+.rcseg{grid-template-columns:1fr 1fr;margin:4px 0 10px}
+.rcseg label{flex:1;margin:0}
+.rcseg input{position:absolute;opacity:0;pointer-events:none}
+.rcseg span{display:block;text-align:center;padding:8px 6px;border-radius:10px;font-size:14px;cursor:pointer}
+.rcseg input:checked + span{background:var(--card);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rcdiff{color:var(--mut);margin:-4px 0 8px}
+.rcone[hidden],.mlist[hidden]{display:none}
+.steps{padding-left:20px;line-height:1.6;margin:6px 0}
