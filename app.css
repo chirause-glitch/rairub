@@ -137,7 +137,22 @@ main{max-width:560px;margin:auto;padding:12px 14px calc(96px + env(safe-area-ins
 .wait .amt{font-weight:700;white-space:nowrap}
 .wait .wbtn{grid-column:1/-1;display:flex;gap:8px}
 .wait .wbtn .btn{flex:1;padding:8px 10px;min-height:40px}
-.item.off{opacity:.55}
+.item.off,.wait.off{opacity:.55}
+button.wal{width:100%;border:0;text-align:left;color:inherit}
+.wal .bal small{display:block;font-size:11px;font-weight:400;color:var(--mut)}
+.hero small{display:block;font-size:13px;opacity:.85;margin-top:4px}
+.hero .warnline{color:var(--y)}
+#v-shared .seg{grid-template-columns:repeat(3,1fr);margin-top:12px}
+.slip{display:inline-block;margin-top:4px;font-size:13px;color:var(--t);font-weight:600}
+.chat{background:var(--card);border-radius:16px;padding:12px;margin-top:12px;max-height:55dvh;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:82%;align-self:flex-start;background:var(--chip);border-radius:14px 14px 14px 4px;padding:6px 12px}
+.msg.mine{align-self:flex-end;background:var(--pri);color:var(--pri-ink);border-radius:14px 14px 4px 14px}
+.msg.sys{align-self:center;max-width:95%;background:transparent;border:1px dashed var(--line);color:var(--mut);border-radius:10px;text-align:center}
+.msg small{display:block;font-size:11px;opacity:.75}
+.msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.chatform{display:flex;gap:8px;margin-top:10px}
+.chatform input{flex:1;font-size:16px;padding:10px 12px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card)}
+dialog textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:inherit}
 .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 dialog{max-height:90dvh;overflow:auto}
 

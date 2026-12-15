@@ -3,5 +3,9 @@ window.APP_CONFIG = {
   // OAuth Client ID จาก Google Cloud Console (ประเภท Web application)
   GOOGLE_CLIENT_ID: '877107129185-b02ubt84hkihb40df9emsfrnmcripb9i.apps.googleusercontent.com',
   // ชื่อไฟล์ Google Sheet ที่แอปจะสร้างใน Drive ของผู้ใช้
-  SHEET_NAME: 'รายรับรายจ่าย'
+  SHEET_NAME: 'รายรับรายจ่าย',
+  // API key สำหรับหน้าต่างเลือกไฟล์ของ Google (Google Picker) ใช้ตอนเข้าร่วมกระเป๋าส่วนกลาง
+  GOOGLE_API_KEY: '',
+  // หมายเลขโปรเจกต์ Google Cloud (ตัวเลขหน้าสุดของ Client ID)
+  GOOGLE_APP_ID: '877107129185'
 };

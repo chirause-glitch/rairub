@@ -90,6 +90,30 @@
       <div class="hero"><span>ยอดรวมทุกกระเป๋า</span><strong id="walletTotal">฿0</strong></div>
       <div id="walletList"></div>
       <button id="btnAddWallet" class="btn ghost wide">+ เพิ่มกระเป๋า</button>
+      <h2 class="sub">กระเป๋าส่วนกลาง</h2>
+      <div id="sharedList"></div>
+      <div class="g2" style="margin-top:10px"><button id="btnNewShared" class="btn ghost">+ สร้างใหม่</button><button id="btnJoinShared" class="btn ghost">เข้าร่วมที่ถูกเชิญ</button></div>
+    </section>
+
+    <!-- กระเป๋าส่วนกลาง (ใบที่เปิดอยู่) -->
+    <section id="v-shared" class="view" hidden>
+      <button id="shBack" class="btn ghost" type="button" style="margin-bottom:10px">‹ กระเป๋าทั้งหมด</button>
+      <div class="hero" id="shHero"></div>
+      <div class="seg" id="shSeg"><button data-st="tx" class="on">รายการ</button><button data-st="chat">แชท<span id="shChatBadge"></span></button><button data-st="mem">สมาชิก</button></div>
+      <div id="sh-tx">
+        <button id="btnShAdd" class="btn primary big" style="margin:12px 0;max-width:none">+ บันทึก / แจ้งจ่าย พร้อมสลิป</button>
+        <div id="shTxList"></div>
+      </div>
+      <div id="sh-chat" hidden>
+        <div id="shChatList" class="chat"></div>
+        <form id="shChatForm" class="chatform"><input id="shChatInput" autocomplete="off" placeholder="พิมพ์ข้อความ" maxlength="500"><button class="btn primary">ส่ง</button></form>
+        <p class="small muted">ข้อความใหม่จะขึ้นภายในราว 20 วินาทีขณะเปิดหน้านี้</p>
+      </div>
+      <div id="sh-mem" hidden>
+        <div id="shMemList" style="margin-top:12px"></div>
+        <button id="btnShAddMem" class="btn ghost wide">+ เชิญสมาชิก</button>
+        <a id="shSheetLink" class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;color:inherit" target="_blank" rel="noopener">เปิดชีตของกระเป๋านี้</a>
+      </div>
     </section>
 
     <!-- สรุป -->
