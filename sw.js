@@ -1,5 +1,5 @@
 // เก็บไฟล์แอปไว้ในเครื่อง ให้เปิดได้แม้ไม่มีเน็ต
-const CACHE = 'rairub-v25';
+const CACHE = 'rairub-v26';
 const FILES = ['./','index.html','app.css','i18n.js','app.js','config.js','manifest.webmanifest',
   'icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/apple-touch-icon.png','icons/favicon.png','vendor/jsQR.min.js','vendor/qrcode.min.js'];
 // ติดตั้ง: ดึงไฟล์ใหม่จากเซิร์ฟเวอร์จริง ไม่ใช้แคชของเบราว์เซอร์ (GitHub Pages แคชไว้ 10 นาที)
