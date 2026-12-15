@@ -2183,12 +2183,13 @@ function renderBanners(){
   if (S.queue.length && Date.now() - oldest > 86400000) out.push(`<div class="ban warn">มีรายการรอซิงค์ค้างเกิน 1 วัน อย่าล้างข้อมูลเบราว์เซอร์หรือลบแอปจนกว่าจะซิงค์</div>`);
   $('banners').innerHTML = out.join('');
 }
-function renderAll(){ renderHome(); renderEntry(); renderHistory(); renderWallets(); renderSharedList(); renderSummary(); renderRec(); if (S.view === 'shared') renderShared(); renderBadge(); renderBanners(); }
+function renderAll(){ renderHome(); renderEntry(); renderHistory(); renderWallets(); renderSharedList(); renderSummary(); renderRec(); if (S.view === 'shared') renderShared(); renderBadge(); renderBanners(); if (S.view === 'settings') renderSettings(); }
 
-const TITLES = { home: 'หน้าแรก', entry: 'บันทึกรายการ', history: 'ประวัติ', wallets: 'กระเป๋า', summary: 'สรุป', rec: 'รายการประจำ' };
+const TITLES = { home: 'หน้าแรก', entry: 'บันทึกรายการ', history: 'ประวัติ', wallets: 'กระเป๋า', summary: 'สรุป', rec: 'รายการประจำ', settings: 'ตั้งค่า' };
 function showView(v){
   S.view = v;
-  ['home','entry','history','wallets','summary','rec','shared'].forEach(k => $('v-'+k).hidden = k !== v);
+  if (v === 'settings') renderSettings();
+  ['home','entry','history','wallets','summary','rec','shared','settings'].forEach(k => $('v-'+k).hidden = k !== v);
   $('fab').hidden = v !== 'home' && v !== 'history'; $('btnBack').hidden = v !== 'entry'; $('tabs').hidden = v === 'entry';
   document.body.classList.toggle('entrymode', v === 'entry');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'shared' ? 'wallets' : v)));
@@ -2207,8 +2208,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.13.4', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.14.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.14.0', '15 ธ.ค. 2569', ['ปุ่ม ⋯ มุมขวาบนย้ายไปเป็นแท็บ “ตั้งค่า” ด้านล่าง จัดเป็นกลุ่ม บัญชี การบันทึก ข้อมูล แอป', '“มีอะไรใหม่” แสดงแค่เวอร์ชันล่าสุด เวอร์ชันเก่าพับไว้', 'แก้หน้าค้างในภาษาอังกฤษและจีนตอนเปิดหน้าตั้งงบ']],
   ['0.13.4', '15 ธ.ค. 2569', ['พูด “ฝากเงิน” หรือ “ถอนเงิน” เป็นการโอนระหว่างเงินสดกับธนาคาร และหน้าตรวจทานเลือก “โอน” ได้', 'กระเป๋าที่พูดในรายการหนึ่งไม่ติดไปรายการอื่น และโน้ตไม่เหลือคำค้างอย่าง “ใน”', 'พูดเงินเป็นคำได้ เช่น “ห้าร้อย” “สองพันห้า” และรู้จักคำที่พูดบ่อยมากขึ้น', 'iPhone: กดไมค์แล้วมีลูกศรชี้ไปที่ไมค์บนคีย์บอร์ด']],
   ['0.13.3', '15 ธ.ค. 2569', ['iPhone: แตะไมค์ในแอปแล้วเปิดคีย์บอร์ดให้พูดด้วยไมค์บนคีย์บอร์ด ไม่ต้องขออนุญาตไมค์ทุกครั้ง พูดจบแล้วแอปกรอกหรือถามให้เอง']],
   ['0.13.2', '15 ธ.ค. 2569', ['เอา SlipOK ออกจากแอป สลิปยังตรวจ QR ซ้ำและให้อีกฝ่ายยืนยันเหมือนเดิม']],
@@ -2234,7 +2236,9 @@ const CHANGELOG = [
   ['0.1.0', '14 ธ.ค. 2569', ['บันทึกรายรับรายจ่าย ซิงค์ Google Sheet ใช้ตอนไม่มีเน็ตได้', 'หลายกระเป๋า โอนระหว่างกระเป๋า สรุปรายเดือน']]
 ];
 function changelogDialog(){
-  dialog(`<h3>มีอะไรใหม่</h3><div class="chlog">${CHANGELOG.map(([v, d, items]) => `<h4>เวอร์ชัน ${esc(v)} <small>${esc(d)}</small></h4><ul>${items.map(x => '<li>' + esc(x) + '</li>').join('')}</ul>`).join('')}</div>
+  const ver = ([v, d, items]) => `<h4>เวอร์ชัน ${esc(v)} <small>${esc(d)}</small></h4><ul>${items.map(x => '<li>' + esc(x) + '</li>').join('')}</ul>`;
+  const [cur, ...old] = CHANGELOG;
+  dialog(`<h3>มีอะไรใหม่</h3><div class="chlog">${ver(cur)}${old.length ? `<details class="chold"><summary>เวอร์ชันก่อนหน้า <small>(${old.length})</small></summary>${old.map(ver).join('')}</details>` : ''}</div>
     <div class="dact"><button class="btn" value="close">ปิด</button></div>`, () => {});
 }
 // ฟีดแบ็กส่งเข้า Google Form ของเจ้าของแอปเบื้องหลัง ไม่ต้องออกจากแอป
@@ -2324,40 +2328,61 @@ async function switchBook(id){
     r.onerror = () => res(); });
   localStorage.setItem('book', id); localStorage.removeItem('homeWal'); location.reload();
 }
-async function menuDialog(){
+// หน้าตั้งค่า (แท็บล่างสุด) รวมทุกอย่างที่เคยอยู่ในเมนู ⋯ จัดเป็นกลุ่ม
+const SET_IC = { sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
+const setRow = (k, label, val) => `<button type="button" class="srow" data-set="${k}"><span class="sic">${SET_IC[k] || ''}</span><span class="slab">${label}</span>${val ? `<span class="sval">${val}</span>` : ''}<span class="schev">›</span></button>`;
+const setLink = (k, label, href) => `<a class="srow" href="${esc(href)}" target="_blank" rel="noopener"><span class="sic">${SET_IC[k]}</span><span class="slab">${label}</span><span class="schev">↗</span></a>`;
+async function renderSettings(){
+  const el = $('setBody'); if (!el) return;
+  const g = S.mode === 'google';
   const bkLast = s(await kv.get('lastBackup')), bkAuto = (await kv.get('autoBackup')) !== false;
   const url = S.sheetId ? 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(S.sheetId) + '/edit' : '';
-  const last = S.lastSync ? new Date(S.lastSync).toLocaleString(I18.locale) : 'ยังไม่เคย';
-  dialog(`<h3>ตั้งค่า</h3>
-    <p>${S.mode === 'demo' ? 'ยังไม่ได้เข้าสู่ระบบ ข้อมูลอยู่ในเครื่องนี้เท่านั้น เข้าสู่ระบบด้วย Google เพื่อเก็บลง Google Sheet ของคุณและใช้ได้หลายเครื่อง รายการที่บันทึกไว้จะย้ายไปด้วย' : 'บัญชี: ' + esc(S.email || '-') + '<br>ซิงค์ล่าสุด: ' + esc(last) + '<br>รอซิงค์: ' + S.queue.length + ' รายการ'}</p>
-    <div class="menu" style="display:grid;gap:8px">
-      ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">เปิด Google Sheet</a>` : ''}
-      ${S.mode === 'google' ? '<button class="mi" value="sync">ซิงค์ตอนนี้</button>' : '<button class="mi" value="signin">เข้าสู่ระบบด้วย Google</button>'}
-      ${S.mode === 'google' ? `<div class="mhead">สำรองข้อมูลใน Google Drive ${bkLast ? '<small>ล่าสุด ' + esc(bkLast) + '</small>' : ''}</div>
-      <button class="mi" value="backup">สำรองข้อมูลตอนนี้</button>
-      <button class="mi" value="restore">กู้คืนข้อมูลสำรอง</button>
-      <label class="mi chk"><input type="checkbox" id="autoBk" ${bkAuto ? 'checked' : ''}> สำรองอัตโนมัติวันละครั้ง (เก็บ ${BK_KEEP} ชุดล่าสุด)</label>` : ''}
-      <label class="mi lang"><span>ภาษา</span><select id="langSel">${Object.entries(I18.LANGS).map(([k, v]) => `<option value="${k}"${k === I18.LANG ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      <button class="mi" value="gemini">ผู้ช่วย AI (Gemini) ${geminiOn() ? '· เปิดใช้อยู่' : '· ไม่บังคับ'}</button>
-      ${'Notification' in window && Notification.permission !== 'granted' && S.mode === 'google' ? '<button class="mi" value="notif">เปิดแจ้งเตือนบนเครื่อง (บัญชีร่วม)</button>' : ''}
-      ${feedbackForm() ? '<button class="mi" value="feedback">ส่งฟีดแบ็ก / แจ้งปัญหา</button>' : ''}
-      <button class="mi" value="signout">${S.mode === 'demo' ? 'ล้างข้อมูลในเครื่องนี้' : 'ออกจากระบบ'}</button>
-    </div>
-    <p class="legal"><a href="about.html?lang=${I18.LANG}" target="_blank" rel="noopener">เกี่ยวกับแอป</a> · <a href="privacy.html?lang=${I18.LANG}" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a> · <a href="terms.html?lang=${I18.LANG}" target="_blank" rel="noopener">ข้อกำหนดการใช้งาน</a></p>
-    <div class="ver"><span>เวอร์ชัน ${APP_VERSION}<span class="beta">${APP_STAGE}</span></span><button type="submit" value="news">มีอะไรใหม่</button></div>
-    <div class="dact"><button class="btn" value="close">ปิด</button></div>`, v => {
-    if (v === 'news') changelogDialog();
-    if (v === 'feedback') feedbackDialog();
-    if (v === 'gemini') geminiDialog();
-    if (v === 'sync') scheduleSync(0);
-    if (v === 'backup') backupNow();
-    if (v === 'restore') restoreDialog();
-    if (v === 'notif') Notification.requestPermission().then(p => toast(p === 'granted' ? 'เปิดแจ้งเตือนแล้ว จะเด้งเตือนเมื่อแอปเปิดอยู่' : 'ไม่ได้อนุญาตการแจ้งเตือน'));
-    if (v === 'signin') startGoogle();
-    if (v === 'signout') signOut();
-  });
+  const last = S.lastSync ? new Date(S.lastSync).toLocaleString(I18.locale, { dateStyle: 'short', timeStyle: 'short' }) : '';
+  const bk = curBook(), bookName = bk ? bk.name : '';
+  el.innerHTML = `
+    <div class="sprof">${g
+      ? `<span class="av">${esc((S.email || '?')[0].toUpperCase())}</span><div><b>${esc(S.email || '-')}</b><small>${S.queue.length ? 'รอซิงค์ ' + S.queue.length + ' รายการ' : last ? 'ซิงค์ล่าสุด ' + esc(last) : ''}</small></div>`
+      : `<span class="av">?</span><div><b>ยังไม่ได้เข้าสู่ระบบ</b><small>ข้อมูลอยู่ในเครื่องนี้เท่านั้น</small></div><button type="button" class="btn primary" data-set="signin">เข้าสู่ระบบ</button>`}</div>
+    ${g ? `<h4 class="shead">บัญชี</h4><div class="sgroup">
+      ${setRow('sync', 'ซิงค์ตอนนี้')}
+      ${setRow('book', 'สมุดบัญชี', esc(bookName))}
+      ${url ? setLink('sheet', 'เปิด Google Sheet', url) : ''}</div>` : ''}
+    <h4 class="shead">การบันทึก</h4><div class="sgroup">
+      ${setRow('cats', 'หมวดหมู่')}
+      ${setRow('budget', 'งบประมาณรายเดือน')}
+      ${setRow('gemini', 'ผู้ช่วย AI (Gemini)', geminiOn() ? 'เปิดอยู่' : 'ไม่บังคับ')}</div>
+    <h4 class="shead">ข้อมูล</h4><div class="sgroup">
+      ${setRow('export', 'ส่งออก Excel / PDF')}
+      ${g ? `${setRow('backup', 'สำรองข้อมูลตอนนี้', bkLast ? esc(bkLast) : '')}
+      ${setRow('restore', 'กู้คืนข้อมูลสำรอง')}
+      <label class="srow"><span class="sic">${SET_IC.auto}</span><span class="slab">สำรองอัตโนมัติวันละครั้ง</span><input type="checkbox" class="sw" id="autoBk" ${bkAuto ? 'checked' : ''}></label>` : ''}</div>
+    <h4 class="shead">แอป</h4><div class="sgroup">
+      <label class="srow"><span class="sic">${SET_IC.lang}</span><span class="slab">ภาษา</span><select id="langSel">${Object.entries(I18.LANGS).map(([k, v]) => `<option value="${k}"${k === I18.LANG ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      ${'Notification' in window && Notification.permission !== 'granted' && g ? setRow('notif', 'เปิดแจ้งเตือนบนเครื่อง') : ''}
+      ${setRow('news', 'มีอะไรใหม่', APP_VERSION)}
+      ${feedbackForm() ? setRow('feedback', 'ส่งฟีดแบ็ก / แจ้งปัญหา') : ''}
+      ${setLink('about', 'เกี่ยวกับแอป', 'about.html?lang=' + I18.LANG)}
+      ${setLink('privacy', 'นโยบายความเป็นส่วนตัว', 'privacy.html?lang=' + I18.LANG)}
+      ${setLink('terms', 'ข้อกำหนดการใช้งาน', 'terms.html?lang=' + I18.LANG)}</div>
+    <div class="sgroup"><button type="button" class="srow sdanger" data-set="signout"><span class="slab">${g ? 'ออกจากระบบ' : 'ล้างข้อมูลในเครื่องนี้'}</span></button></div>
+    <p class="sver">เวอร์ชัน ${APP_VERSION} <span class="beta">${APP_STAGE}</span></p>`;
   const ab = $('autoBk'); if (ab) ab.onchange = () => { kv.set('autoBackup', ab.checked); toast(ab.checked ? 'เปิดสำรองอัตโนมัติแล้ว' : 'ปิดสำรองอัตโนมัติแล้ว'); };
-  const ls = $('langSel'); if (ls) ls.onchange = () => I18.setLang(ls.value);
+  const ls = $('langSel'); if (ls) ls.onchange = () => { sessionStorage.setItem('reopen', 'settings'); I18.setLang(ls.value); }; // เปลี่ยนภาษาแล้วกลับมาหน้าตั้งค่าเดิม
+}
+function settingsAction(v){
+  if (v === 'news') changelogDialog();
+  if (v === 'feedback') feedbackDialog();
+  if (v === 'gemini') geminiDialog();
+  if (v === 'cats') manageCatsDialog();
+  if (v === 'budget') budgetDialog();
+  if (v === 'export') exportDialog();
+  if (v === 'book') bookDialog();
+  if (v === 'sync') { scheduleSync(0); toast('กำลังซิงค์…'); }
+  if (v === 'backup') backupNow();
+  if (v === 'restore') restoreDialog();
+  if (v === 'notif') Notification.requestPermission().then(p => { toast(p === 'granted' ? 'เปิดแจ้งเตือนแล้ว จะเด้งเตือนเมื่อแอปเปิดอยู่' : 'ไม่ได้อนุญาตการแจ้งเตือน'); renderSettings(); });
+  if (v === 'signin') startGoogle();
+  if (v === 'signout') signOut();
 }
 function signOut(){
   const n = S.queue.length;
@@ -2481,8 +2506,8 @@ function bind(){
     $('shChatInput').value = ''; await shChat(S.shOpen, t.slice(0, 500)); renderShared(); };
   $('search').oninput = renderHistory;
   $('btnAddWallet').onclick = addWalletDialog;
-  $('btnMenu').onclick = menuDialog;
-  $('syncBadge').onclick = () => { if (S.mode === 'google') { if (S.needLogin && navigator.onLine) auth.login(); else scheduleSync(0); } else if (CFG.GOOGLE_CLIENT_ID) startGoogle(); else menuDialog(); };
+  $('setBody').onclick = e => { const b = e.target.closest('[data-set]'); if (b) settingsAction(b.dataset.set); };
+  $('syncBadge').onclick = () => { if (S.mode === 'google') { if (S.needLogin && navigator.onLine) auth.login(); else scheduleSync(0); } else if (CFG.GOOGLE_CLIENT_ID) startGoogle(); else showView('settings'); };
   $('dlg').addEventListener('close', () => { document.documentElement.classList.remove('modal'); const cb = dlgCb; dlgCb = null; const v = $('dlg').returnValue; if (cb) cb(v, $('dlgForm')); });
   window.addEventListener('online', () => { renderBadge(); renderBanners(); scheduleSync(0); });
   window.addEventListener('offline', () => { renderBadge(); renderBanners(); });
@@ -2501,7 +2526,7 @@ function netPick(e){
 }
 function enterApp(){
   $('login').hidden = true; $('app').hidden = false;
-  resetForm(); showView('home'); renderAll(); if (S.mode === 'demo') runRecurring(); scheduleSync(0);
+  resetForm(); const backTo = sessionStorage.getItem('reopen'); sessionStorage.removeItem('reopen'); showView(backTo === 'settings' ? 'settings' : 'home'); renderAll(); if (S.mode === 'demo') runRecurring(); scheduleSync(0);
   if (pendingJoin() && S.mode !== 'google') handleJoin();
 }
 
