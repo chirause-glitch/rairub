@@ -299,3 +299,35 @@ dialog label span{display:block;font-size:13px;color:var(--mut);margin-bottom:4p
 .slipstat.good,.qr.good{background:color-mix(in srgb,var(--g) 20%,var(--card));color:var(--ink)!important}
 .slipstat.warnq,.qr.warnq{background:light-dark(#fff4c2,#4a4220);color:var(--ink)!important}
 .qr{font-size:11px;border-radius:6px;padding:1px 6px;font-weight:600;margin-left:4px}
+/* Fluent Emoji 3D */
+.ic img,.cat i img,#amtCat i img,.pkgrid img{width:78%;height:78%;object-fit:contain;display:block;pointer-events:none}
+.cat i img{width:86%;height:86%}
+#amtCat i{display:inline-grid;vertical-align:middle;width:24px;height:24px;margin-right:6px}
+#amtCat i img{width:100%;height:100%}
+.ic.big{width:56px;height:56px;font-size:30px;--c:#8a90a8}
+.pk{display:grid;gap:8px}
+.pkcur{display:flex;gap:10px;align-items:center}
+.pkcur input{flex:1}
+.pktabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.pktabs button{flex:none;border:0;border-radius:999px;padding:6px 12px;min-height:36px;background:var(--chip);font-size:13px;white-space:nowrap}
+.pktabs button.on{background:var(--pri);color:var(--pri-ink);font-weight:700}
+.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px;max-height:34dvh;overflow-y:auto;padding:2px}
+.pkgrid button{border:0;border-radius:12px;aspect-ratio:1;background:var(--bg);display:grid;place-items:center;padding:4px}
+.pkgrid button.on{outline:3px solid var(--t);background:var(--card)}
+.colors{display:flex;gap:8px;flex-wrap:wrap}
+.colors button{width:32px;height:32px;border-radius:50%;border:0}
+.colors button.on{outline:3px solid var(--ink);outline-offset:2px}
+.mcats{display:grid;gap:6px;max-height:55dvh;overflow-y:auto}
+.mcat{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;gap:6px;align-items:center}
+.mcat .mname{display:flex;align-items:center;gap:10px;border:0;background:var(--bg);border-radius:12px;padding:6px 10px;min-height:48px;text-align:left;font-weight:600}
+.mcat .mname .ic{width:34px;height:34px}
+.mcat button[data-mv]{border:0;border-radius:10px;min-height:44px;background:var(--chip);font-size:18px}
+.mcat button:disabled{opacity:.3}
+/* บัญชีร่วม: ลิงก์เชิญ / แจ้งเตือน */
+#banners .ban.news{background:color-mix(in srgb,var(--t) 22%,var(--card))}
+.tabs button.dot{position:relative}
+.tabs button.dot::after{content:"";position:absolute;top:8px;left:calc(50% + 8px);width:10px;height:10px;border-radius:50%;background:var(--r);border:2px solid var(--card)}
+.qrbox{display:grid;place-items:center;min-height:200px;background:#fff;border-radius:16px;padding:10px}
+.qrbox svg{width:min(220px,60vw);height:auto}
+.linkrow{display:flex;gap:8px}
+.linkrow input{flex:1;font-size:13px!important}
