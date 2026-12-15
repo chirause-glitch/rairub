@@ -30,7 +30,7 @@
 <!-- แอปหลัก -->
 <div id="app" hidden>
   <header class="top">
-    <button id="btnBack" class="iconbtn back" type="button" aria-label="กลับ" hidden>‹</button>
+    <button id="btnBack" class="iconbtn back" type="button" aria-label="กลับ" hidden><b>‹</b>กลับ</button>
     <h1 id="viewTitle">หน้าแรก</h1>
     <button id="syncBadge" class="badge" type="button">…</button>
     <button id="btnMenu" class="iconbtn" type="button" aria-label="ตั้งค่า">⋯</button>
@@ -40,9 +40,12 @@
   <main>
     <!-- หน้าแรก -->
     <section id="v-home" class="view">
-      <div class="hero homehero" id="homeHero"></div>
+      <div class="bookrow"><button id="bookBtn" type="button" class="bookbtn" aria-label="สลับบัญชี"></button></div>
+      <div class="carwrap"><div id="homeCar" class="hcar"></div>
+        <button id="carPrev" type="button" class="harr l" aria-label="กระเป๋าก่อนหน้า">‹</button><button id="carNext" type="button" class="harr r" aria-label="กระเป๋าถัดไป">›</button></div>
+      <div id="homeDots" class="hdots"></div>
       <div id="homeShared"></div>
-      <div class="sechead"><h2 class="sub">รายการล่าสุด</h2><button type="button" class="linkbtn" data-go="history">ดูทั้งหมด</button></div>
+      <div class="sechead"><h2 class="sub" id="homeListTitle">รายการล่าสุด</h2><button type="button" class="linkbtn" data-go="history">ดูทั้งหมด</button></div>
       <div id="homeList" class="list"></div>
     </section>
     <button id="fab" class="fab" type="button" aria-label="บันทึกรายการใหม่"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -123,6 +126,7 @@
       <div id="sh-mem" hidden>
         <div id="shMemList" style="margin-top:12px"></div>
         <button id="btnShAddMem" class="btn primary wide">+ ชวนสมาชิก (ลิงก์ / QR / อีเมล)</button>
+        <button id="btnShManage" class="btn ghost wide" type="button">จัดการบัญชี (ปิด / เอาออก)</button>
         <a id="shSheetLink" class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;color:inherit" target="_blank" rel="noopener">เปิดชีตของกระเป๋านี้</a>
       </div>
       <div id="sh-log" hidden>

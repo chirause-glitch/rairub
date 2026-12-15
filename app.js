@@ -76,11 +76,18 @@ function parseAmount(str){
   return Math.round(t.match(/[+\-]?\d+(\.\d+)?/g).reduce((a,b)=>a+parseFloat(b),0)*100)/100;
 }
 
+/* ---------- หลายบัญชี (แต่ละบัญชีมีชีตและข้อมูลในเครื่องแยกกัน) ---------- */
+const books = () => { try { const l = JSON.parse(localStorage.getItem('books') || 'null'); if (Array.isArray(l) && l.length) return l; } catch {} return [{ id: 'main', name: 'บัญชีหลัก' }]; };
+const saveBooks = l => localStorage.setItem('books', JSON.stringify(l));
+const curBookId = () => { const id = localStorage.getItem('book') || 'main'; return books().some(b => b.id === id) ? id : 'main'; };
+const curBook = () => books().find(b => b.id === curBookId()) || books()[0];
+const dbName = id => id === 'main' ? 'rairub' : 'rairub-' + id;
+
 /* ---------- IndexedDB ---------- */
 const idb = {
   db: null,
   open(){ return new Promise((res,rej) => {
-    const r = indexedDB.open('rairub', 4);
+    const r = indexedDB.open(dbName(curBookId()), 4);
     r.onupgradeneeded = () => { const d = r.result; const has = n => d.objectStoreNames.contains(n);
       if (!has('kv')) d.createObjectStore('kv');
       ['tx','cats','wallets','rec','shared','sh','goals'].forEach(n => { if (!has(n)) d.createObjectStore(n,{keyPath:'id'}); });
@@ -115,7 +122,7 @@ const kv = { get: k => idb.get('kv',k), set: (k,v) => idb.put('kv',v,k) };
 
 /* ---------- สถานะในหน่วยความจำ ---------- */
 const S = { mode:null, email:'', sheetId:'', tx:new Map(), cats:new Map(), wallets:new Map(), rec:new Map(), shared:new Map(), sh:new Map(), goals:new Map(), shOpen:'', shTab:'tx', queue:[],
-  histCal:false, histDay:'', type:T_EXP, cat:'', wallet:'', toWallet:'', editing:null, view:'home', backTo:'home', month:today().slice(0,7),
+  histCal:false, histDay:'', type:T_EXP, cat:'', wallet:'', toWallet:'', editing:null, view:'home', backTo:'home', homeWal: localStorage.getItem('homeWal') || '', month:today().slice(0,7),
   syncing:false, syncErr:'', needLogin:false, lastSync:0 };
 
 async function loadLocal(){
@@ -186,7 +193,8 @@ async function ensureEmail(){
 }
 async function ensureSheet(){
   if (S.sheetId) return S.sheetId;
-  const q = encodeURIComponent("appProperties has { key='rairub' and value='main' } and trashed=false");
+  const bid = curBookId();
+  const q = encodeURIComponent((bid === 'main' ? "appProperties has { key='rairub' and value='main' }" : "appProperties has { key='book' and value='" + bid + "' }") + " and trashed=false");
   const f = await api(DRIVE_API + '?q=' + q + '&fields=files(id,name,appProperties)&spaces=drive');
   const found = f.files && f.files[0];
   let id = found && found.id;
@@ -200,11 +208,11 @@ async function createSheet(){
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Bangkok';
   const titles = [TABS.tx.title, TABS.cats.title, TABS.wallets.title, 'รายการประจำ', 'สรุป', SHARED_TAB, GOAL_TAB];
   const sh = await api(SHEETS_API, { method:'POST', body: JSON.stringify({
-    properties: { title: CFG.SHEET_NAME || 'รายรับรายจ่าย', locale: 'en_US', timeZone: tz },
+    properties: { title: (CFG.SHEET_NAME || 'รายรับรายจ่าย') + (curBookId() === 'main' ? '' : ' - ' + curBook().name), locale: 'en_US', timeZone: tz },
     sheets: titles.map((t,i) => ({ properties: { title: t, index: i, gridProperties: { frozenRowCount: 1 } } }))
   }) });
   const id = sh.spreadsheetId;
-  await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { rairub: 'main', schema: String(SCHEMA) } }) });
+  await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: curBookId() === 'main' ? { rairub: 'main', schema: String(SCHEMA) } : { rairub: 'book', book: curBookId(), bookName: curBook().name.slice(0, 40), schema: String(SCHEMA) } }) });
   const cats = seedCats(), wallets = seedWallets();
   const F = formulas();
   await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: [
@@ -608,18 +616,40 @@ function renderHistory(){
 
 /* ---------- UI: หน้าแรก ---------- */
 function renderHome(){
-  const mo = today().slice(0, 7), mName = TH_MONTHS[+mo.slice(5) - 1];
-  let mi = 0, mx = 0, dx = 0;
-  liveTx().forEach(t => { if (!t.date.startsWith(mo)) return; if (t.type === T_INC) mi += t.amount; if (t.type === T_EXP) { mx += t.amount; if (t.date === today()) dx += t.amount; } });
-  const b = balances(), total = walletList().reduce((a, w) => a + (b.get(w.name) || 0), 0);
-  $('homeHero').innerHTML = `<span>คงเหลือเดือน${esc(mName)} (รับ − จ่าย)</span><strong class="${mi - mx < 0 ? 'neg' : ''}">${esc((mi - mx < 0 ? '−' : '') + '฿' + nf.format(Math.abs(mi - mx)))}</strong>
-    <div class="hk"><div><small>รายรับ</small><b>${esc(baht(mi))}</b></div><div><small>รายจ่าย</small><b>${esc(baht(mx))}</b></div><div><small>วันนี้จ่าย</small><b>${esc(baht(dx))}</b></div></div>
-    <button type="button" class="hwal" data-go="wallets"><span>เงินทุกกระเป๋า</span><b>${esc(baht(total))}</b><i>›</i></button>`;
+  const mo = today().slice(0, 7), ws = walletList(), b = balances();
+  $('bookBtn').innerHTML = `<span>${esc(curBook().name)}</span><i>▾</i>`;
+  if (!ws.length) { $('homeCar').innerHTML = '<div class="hero"><span>ยังไม่มีกระเป๋า</span><button type="button" class="hwal" data-go="wallets"><span>เพิ่มกระเป๋า</span><i>›</i></button></div>'; $('homeDots').innerHTML = ''; }
+  else {
+    let idx = ws.findIndex(w => w.id === S.homeWal); if (idx < 0) { idx = 0; S.homeWal = ws[0].id; }
+    const per = new Map(ws.map(w => [w.name, { mi: 0, mx: 0, dx: 0 }]));
+    liveTx().forEach(t => { if (!t.date.startsWith(mo)) return; const p = per.get(t.wallet); if (!p) return;
+      if (t.type === T_INC) p.mi += t.amount; if (t.type === T_EXP) { p.mx += t.amount; if (t.date === today()) p.dx += t.amount; } });
+    const sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name))).join('|');
+    const car = $('homeCar');
+    if (car.dataset.sig !== sig) {
+      car.dataset.sig = sig;
+      car.innerHTML = ws.map(w => { const v = b.get(w.name) || 0, p = per.get(w.name);
+        return `<div class="hero homehero hslide" data-wid="${esc(w.id)}"><span>${esc(w.name)}${w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 ? 'neg' : ''}">${esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
+          <div class="hk"><div><small>เดือนนี้รับ</small><b>${esc(baht(p.mi))}</b></div><div><small>เดือนนี้จ่าย</small><b>${esc(baht(p.mx))}</b></div><div><small>วันนี้จ่าย</small><b>${esc(baht(p.dx))}</b></div></div></div>`; }).join('');
+      requestAnimationFrame(() => { car.scrollLeft = idx * car.clientWidth; });
+    }
+    $('homeDots').innerHTML = ws.length > 1 ? ws.map((w, i) => `<button type="button" class="${i === idx ? 'on' : ''}" data-hw="${i}" aria-label="${esc(w.name)}"></button>`).join('') : '';
+    $('carPrev').hidden = idx === 0; $('carNext').hidden = idx >= ws.length - 1;
+  }
   const sh = [...S.shared.values()].filter(x => !x.hidden);
   $('homeShared').innerHTML = sh.length ? `<div class="hshared">${sh.map(x => { const w = shGet(x.id), c = shCalc(w), u = unread(w) + newTx(w).length;
     return `<button type="button" class="hsh${u ? ' dot' : ''}" data-shopen="${esc(x.id)}"><small>${esc(x.name)}</small><b>${esc(baht(c.bal))}</b></button>`; }).join('')}</div>` : '';
-  const recent = liveTx().filter(t => t.status !== ST_WAIT).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
+  const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
+  $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
+  const recent = liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
   $('homeList').innerHTML = recent.length ? itemsHtml(recent) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + มุมขวาล่างเพื่อเริ่มบันทึก</div>';
+}
+// เลื่อนการ์ดกระเป๋า: นิ้วปัด (มือถือ) หรือลูกศร/จุด (คอม)
+function homeGo(i){ const ws = walletList(); if (!ws[i]) return; const car = $('homeCar'); car.scrollTo({ left: i * car.clientWidth, behavior: 'smooth' }); }
+function homeScrolled(){
+  const car = $('homeCar'), ws = walletList(); if (!ws.length || !car.clientWidth) return;
+  const i = Math.max(0, Math.min(ws.length - 1, Math.round(car.scrollLeft / car.clientWidth)));
+  if (ws[i].id !== S.homeWal) { S.homeWal = ws[i].id; localStorage.setItem('homeWal', S.homeWal); S.wallet = ws[i].name; renderHome(); }
 }
 
 /* ---------- UI: กระเป๋า ---------- */
@@ -627,9 +657,25 @@ function renderWallets(){
   const b = balances(); const ws = walletList();
   $('walletTotal').textContent = baht(ws.reduce((a,w) => a + (b.get(w.name)||0), 0));
   $('walletList').innerHTML = ws.map(w => { const v = b.get(w.name)||0;
-    return `<div class="wal"><span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button></div>`; }).join('')
+    return `<div class="wal"><span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button></div>`; }).join('')
     || '<div class="empty">ยังไม่มีกระเป๋า</div>';
   renderGoals();
+}
+// ลบกระเป๋า: ถ้ามีรายการอยู่จะซ่อนไว้ (ประวัติยังอยู่ครบ) ถ้ายังไม่เคยใช้จะลบออกเลย
+function deleteWalletDialog(id){
+  const w = S.wallets.get(id); if (!w) return;
+  if (walletList().length <= 1) { toast('ต้องมีอย่างน้อย 1 กระเป๋า', true); return; }
+  const bal = balances().get(w.name) || 0, used = liveTx().filter(t => t.wallet === w.name || t.toWallet === w.name).length;
+  const recs = [...S.rec.values()].filter(x => !x.deleted && (x.wallet === w.name || x.toWallet === w.name)).length;
+  dialog(`<h3>ลบกระเป๋า “${esc(w.name)}”?</h3>
+    ${bal ? `<p class="exp"><b>ยังมียอดเงิน ${esc(baht(bal))}</b> ถ้าเงินยังอยู่จริง ควรโอนไปกระเป๋าอื่นก่อน (กดยกเลิก แล้วบันทึกแบบ “โอน”)</p>` : ''}
+    <p>${used ? `มี ${used} รายการที่ใช้กระเป๋านี้ รายการเหล่านั้นยังอยู่ในประวัติและสรุปตามเดิม กระเป๋าจะถูกซ่อนจากหน้าแรกและการบันทึก` : 'กระเป๋านี้ยังไม่มีรายการ จะถูกลบออก'}${recs ? ` · มีรายการประจำ ${recs} รายการที่ใช้กระเป๋านี้ ควรแก้ด้วย` : ''}</p>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, async v => {
+    if (v !== 'yes') return;
+    await saveObj('wallets', { ...w, hidden: true });
+    if (S.homeWal === id) S.homeWal = ''; $('homeCar').dataset.sig = '';
+    renderAll(); toast('ลบกระเป๋าแล้ว');
+  });
 }
 function addWalletDialog(){
   dialog(`<h3>เพิ่มกระเป๋า</h3>
@@ -981,7 +1027,7 @@ function renderSharedList(){
   const list = [...S.shared.values()].filter(x => !x.hidden);
   $('sharedList').innerHTML = list.length ? list.map(x => { const w = shGet(x.id); const c = shCalc(w); const u = unread(w);
     const kind = s(w.info['ชนิด']) || x.kind;
-    return `<button type="button" class="wal shw" data-sh="${esc(x.id)}"><span class="mid"><b>${esc(s(w.info['ชื่อ']) || x.name)}</b><small>${esc(kind === SK_DEBT ? 'กระเป๋าหนี้' : 'กองกลาง')} · ${w.mem.size} คน${c.wait ? ' · <span class="pend">รอยืนยัน ' + c.wait + '</span>' : ''}${u ? ' · <span class="pend">แชทใหม่ ' + u + '</span>' : ''}${newTx(w).length ? ' · <span class="pend">อัปเดตใหม่ ' + newTx(w).length + '</span>' : ''}${w.err ? ' · ' + esc(w.err) : ''}</small></span><span class="bal">${esc(baht(c.bal))}<small>${kind === SK_DEBT ? 'ค้างอยู่' : 'ยอดกองกลาง'}</small></span></button>`; }).join('')
+    return `<button type="button" class="wal shw" data-sh="${esc(x.id)}"><span class="mid"><b>${esc(s(w.info['ชื่อ']) || x.name)}</b><small>${esc(kind === SK_DEBT ? 'กระเป๋าหนี้' : 'กองกลาง')} · ${w.mem.size} คน${closedSh(w) ? ' · <span class="pend">ปิดแล้ว</span>' : reqClose(w) ? ' · <span class="pend">ขอปิดบัญชี</span>' : ''}${c.wait ? ' · <span class="pend">รอยืนยัน ' + c.wait + '</span>' : ''}${u ? ' · <span class="pend">แชทใหม่ ' + u + '</span>' : ''}${newTx(w).length ? ' · <span class="pend">อัปเดตใหม่ ' + newTx(w).length + '</span>' : ''}${w.err ? ' · ' + esc(w.err) : ''}</small></span><span class="bal">${esc(baht(c.bal))}<small>${kind === SK_DEBT ? 'ค้างอยู่' : 'ยอดกองกลาง'}</small></span></button>`; }).join('')
     : `<div class="empty">${S.mode === 'google' ? 'ยังไม่มีกระเป๋าส่วนกลาง สร้างใหม่ หรือเข้าร่วมกระเป๋าที่มีคนเชิญไว้' : 'กระเป๋าส่วนกลางต้องเข้าสู่ระบบ Google'}</div>`;
 }
 
@@ -1064,7 +1110,7 @@ function renderShared(){
   const members = [...w.mem.values()];
   const roleTxt = debt ? (iConfirm ? 'คุณเป็นเจ้าหนี้ รายการที่ลูกหนี้แจ้งต้องให้คุณยืนยัน' : 'คุณเป็นลูกหนี้ รายการที่แจ้งต้องรอ ' + memName(w, c.confirmer) + ' ยืนยัน')
     : (iConfirm ? 'คุณเป็นผู้ดูแลเงิน รายการที่สมาชิกแจ้งต้องให้คุณยืนยัน' : 'ผู้ดูแลเงิน: ' + memName(w, c.confirmer) + ' รายการที่คุณแจ้งต้องรอยืนยัน');
-  $('shHero').innerHTML = `<span>${debt ? 'ยอดหนี้คงค้าง' : 'ยอดกองกลาง'}${slipOnly(w) ? ' <b class="solock">🔒 ต้องแนบสลิป</b>' : ''}</span><strong>${esc(baht(c.bal))}</strong><small>${esc(slipOnly(w) ? 'ทุกรายการต้องแนบสลิปและให้อีกฝ่ายยืนยันยอดจึงเปลี่ยน' : roleTxt)}</small>${w.err ? `<small class="warnline">${esc(w.err)}</small>` : ''}`;
+  $('shHero').innerHTML = `<span>${debt ? 'ยอดหนี้คงค้าง' : 'ยอดกองกลาง'}${slipOnly(w) ? ' <b class="solock">🔒 ต้องแนบสลิป</b>' : ''}</span><strong>${esc(baht(c.bal))}</strong><small>${esc(closedSh(w) ? 'บัญชีนี้ปิดแล้ว ดูย้อนหลังได้อย่างเดียว' : reqClose(w) ? memName(w, reqClose(w)) + ' ขอปิดบัญชีนี้ ดูที่แท็บสมาชิก → จัดการบัญชี' : slipOnly(w) ? 'ทุกรายการต้องแนบสลิปและให้อีกฝ่ายยืนยันยอดจึงเปลี่ยน' : roleTxt)}</small>${w.err ? `<small class="warnline">${esc(w.err)}</small>` : ''}`;
   document.querySelectorAll('#shSeg button').forEach(b => b.classList.toggle('on', b.dataset.st === S.shTab));
   ['tx','chat','mem','log'].forEach(k => $('sh-' + k).hidden = k !== S.shTab);
   const u = unread(w); $('shChatBadge').textContent = u ? ' (' + u + ')' : '';
@@ -1084,7 +1130,9 @@ function renderShared(){
   if (S.shTab === 'chat') { markSeen(w); const l = $('shChatList'); requestAnimationFrame(() => l.scrollTop = l.scrollHeight); }
   // สมาชิก
   $('shMemList').innerHTML = members.map(m => `<div class="wal"><span class="mid"><b>${esc(memName(w, m.id))}${m.id === c.confirmer ? ' <span class="pend">' + (debt ? 'เจ้าหนี้' : 'ผู้ดูแลเงิน') + '</span>' : ''}</b><small>${esc(m.id)}${m.role && m.id !== c.confirmer ? ' · ' + esc(m.role) : ''}</small></span>${!debt ? `<span class="bal">${esc(baht(c.byMem.get(m.id) || 0))}<small>ฝากเข้าแล้ว</small></span>` : ''}</div>`).join('');
-  $('btnShAddMem').hidden = c.owner !== me() || debt;
+  $('btnShAddMem').hidden = c.owner !== me() || closedSh(w);
+  $('btnShAdd').hidden = closedSh(w);
+  $('btnShManage').classList.toggle('dot', !!reqClose(w) && reqClose(w) !== me() && !closedSh(w));
   $('shSheetLink').href = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sid) + '/edit';
   // บันทึกกิจกรรม ใหม่สุดอยู่บน
   const logs = [...w.log.values()].sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
@@ -1102,9 +1150,9 @@ const needGoogle = () => { if (S.mode !== 'google') { toast('ต้องเข�
 const parseEmails = t => [...new Set(s(t).split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)))];
 function newSharedDialog(){
   if (needGoogle()) return;
-  dialog(`<h3>สร้างกระเป๋าส่วนกลาง</h3>
-    <label><span>ชนิด</span><select name="kind"><option value="${SK_DEBT}">กระเป๋าหนี้ (2 คน)</option><option value="${SK_POOL}">กองกลาง / ครอบครัว</option></select></label>
-    <label><span>ชื่อกระเป๋า</span><input name="name" required maxlength="40" placeholder="เช่น หนี้ค่าคอนโด, กองกลางบ้าน"></label>
+  dialog(`<h3>สร้างบัญชีร่วม</h3>
+    <label><span>ชื่อบัญชี</span><input name="name" required maxlength="40" placeholder="ตั้งชื่ออะไรก็ได้"></label>
+    <div><span class="lbl2">ใช้สำหรับ</span><div class="kindsel"><button type="button" data-kind="${SK_DEBT}" class="on"><b>หนี้</b><small>ยืม–คืน มีเจ้าหนี้กับลูกหนี้</small></button><button type="button" data-kind="${SK_POOL}"><b>เก็บเงินรวม</b><small>หลายคนฝาก–ถอนเงินกองเดียว</small></button></div><input type="hidden" name="kind" value="${SK_DEBT}"></div>
     <label data-k="role"><span>คุณเป็น</span><select name="role"><option value="c">เจ้าหนี้ (ให้ยืม)</option><option value="d">ลูกหนี้ (ยืมมา)</option></select></label>
     <label><span data-k="openlbl">ยอดหนี้ตั้งต้น</span><input name="opening" inputmode="decimal" placeholder="0"></label>
     <label><span data-k="emlbl">อีเมล Google ของอีกฝ่าย</span><textarea name="emails" rows="2" placeholder="ไม่ใส่ก็ได้ ส่งลิงก์/QR ชวนทีหลังได้"></textarea></label>
@@ -1114,7 +1162,6 @@ function newSharedDialog(){
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">สร้างและเชิญ</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
     const kind = f.kind.value, emails = parseEmails(f.emails.value).filter(e => e !== me());
-    if (kind === SK_DEBT && emails.length > 1) { toast('กระเป๋าหนี้ใส่อีเมลอีกฝ่ายได้ 1 คน'); return; }
     if (kind === SK_DEBT && f.role.value !== 'c' && !emails.length) { toast('คุณเป็นลูกหนี้ ใส่อีเมลเจ้าหนี้ด้วย เพราะเจ้าหนี้เป็นคนยืนยันรายการ'); return; }
     const opening = f.opening.value.trim() ? parseAmount(f.opening.value) : 0;
     if (!isFinite(opening)) { toast('ยอดตั้งต้นไม่ถูกต้อง'); return; }
@@ -1126,9 +1173,10 @@ function newSharedDialog(){
   const sync = () => { const debt = f.kind.value === SK_DEBT;
     f.querySelector('[data-k=role]').hidden = !debt;
     f.querySelector('[data-k=openlbl]').textContent = debt ? 'ยอดหนี้ตั้งต้น' : 'ยอดเงินกองกลางตอนนี้';
-    f.querySelector('[data-k=emlbl]').textContent = debt ? 'อีเมล Google ของอีกฝ่าย' : 'อีเมล Google ของสมาชิก (คั่นด้วยเว้นวรรคหรือจุลภาค)';
-    f.querySelector('[data-k=hint]').textContent = debt ? 'ลูกหนี้แจ้งจ่ายคืนพร้อมแนบสลิป แล้วเจ้าหนี้กดยืนยัน ทั้งสองฝ่ายเห็นยอดตรงกัน' : 'คุณเป็นผู้ดูแลเงิน สมาชิกแจ้งฝากเงินพร้อมสลิป แล้วคุณกดยืนยัน ควรใช้บัญชีธนาคารแยกสำหรับกองกลาง'; };
-  f.kind.onchange = sync; sync();
+    f.querySelector('[data-k=emlbl]').textContent = debt ? 'อีเมล Google ของอีกฝ่าย (คั่นด้วยเว้นวรรคถ้ามีหลายคน)' : 'อีเมล Google ของสมาชิก (คั่นด้วยเว้นวรรคหรือจุลภาค)';
+    f.querySelector('[data-k=hint]').textContent = debt ? 'ยอดตั้งต้นแก้ไม่ได้ ลูกหนี้แจ้งจ่ายคืนพร้อมสลิป ยืนยันแล้วยอดลดลง ถ้าเจ้าหนี้ให้ยืมเพิ่ม ต้องแนบสลิปโอนจึงเพิ่มยอดได้ ชวนคนเพิ่มทีหลังได้' : 'ยอดตั้งต้นแก้ไม่ได้ สมาชิกแต่ละคนฝากหรือถอนเงิน (แนบสลิป) แล้วผู้ดูแลเงินกดยืนยัน ชวนสมาชิกเพิ่มทีหลังได้เสมอ'; };
+  f.querySelector('.kindsel').onclick = e => { const b = e.target.closest('[data-kind]'); if (!b) return; f.kind.value = b.dataset.kind; f.querySelectorAll('.kindsel button').forEach(x => x.classList.toggle('on', x === b)); sync(); };
+  sync();
 }
 async function createShared({ kind, name, iAmCreditor, opening, emails, myName, slipOnly }){
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Bangkok';
@@ -1384,8 +1432,9 @@ async function uploadSlip(sid, file){
 }
 function shTxDialog(sid){
   const w = shGet(sid), c = shCalc(w), iConfirm = c.confirmer === me();
+  if (closedSh(w)) { toast('บัญชีนี้ปิดแล้ว', true); return; }
   const so = slipOnly(w);
-  const types = SH_TYPES[c.kind].map(x => x[0]).filter(t => t !== 'ปรับยอด' || (iConfirm && !so));
+  const types = SH_TYPES[c.kind].map(x => x[0]).filter(t => t !== 'ปรับยอด' && (t !== 'ยืม' || iConfirm));
   const def = c.kind === SK_DEBT ? (iConfirm ? 'ยืม' : 'จ่ายคืน') : (iConfirm ? 'จ่ายออก' : 'ฝากเข้า');
   dialog(`<h3>บันทึกในกระเป๋านี้</h3>
     <div class="g2"><label><span>ประเภท</span><select name="type">${types.map(t => `<option${t === def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
@@ -1403,6 +1452,7 @@ function shTxDialog(sid){
     const file = f.slip.files && f.slip.files[0];
     let slip = '', slipRef = '', qr = '', check = '';
     if (so && !file) { toast('กระเป๋านี้ต้องแนบสลิป', true); return; }
+    if (type === 'ยืม' && !file) { toast('ให้ยืมเพิ่มต้องแนบสลิปโอนเงิน', true); return; }
     if (file) {
       qr = s(await (qrP || readQR(file))); slipRef = slipKey(qr);
       if (so && !slipRef.startsWith('ref:')) { toast('อ่าน QR สลิปธนาคารไม่ได้ ใช้รูปสลิปเต็มที่ไม่ครอป', true); return; }
@@ -1440,6 +1490,51 @@ function canDecide(w, c, t){
   if (t.by === me() && slipOnly(w)) return false;           // ห้ามยืนยันรายการของตัวเอง
   if (c.confirmer === me()) return true;
   return slipOnly(w) && t.by === c.confirmer;               // รายการของผู้ยืนยัน ให้อีกฝ่ายยืนยัน
+}
+/* ---------- ปิด / ออกจากบัญชีร่วม ----------
+   - ออกจากรายการของฉัน: ใครก็ทำได้ ซ่อนเฉพาะในแอปของเรา ชีตและคนอื่นไม่กระทบ เข้ากลับได้ด้วยลิงก์เชิญ
+   - ปิดบัญชี (สำหรับทุกคน): ยอดต้องเป็น 0 และไม่มีรายการรอยืนยัน คนหนึ่งขอปิด อีกฝ่ายกดยอมรับ (ถ้ามีคนเดียวปิดได้เลย)
+     ปิดแล้วอ่านอย่างเดียว ประวัติ แชท บันทึกกิจกรรม ยังอยู่ครบ
+   - ลบไฟล์ถาวร: เฉพาะเจ้าของ และต้องปิดบัญชีแล้ว (ย้ายชีตไปถังขยะ Drive กู้คืนได้ 30 วัน) */
+const closedSh = w => s(w.info['สถานะ']) === 'ปิดแล้ว';
+const reqClose = w => { const m = s(w.info['สถานะ']).match(/^ขอปิด:(.+)$/); return m ? m[1].toLowerCase() : ''; };
+async function setInfo(sid, key, val){
+  const res = await api(SHEETS_API + '/' + sid + '/values/' + rng(SH_INFO, 'A1:A40'));
+  const rows = (res.values || []); let n = rows.findIndex(r => s(r[0]) === key) + 1; if (!n) n = rows.length + 1;
+  await api(SHEETS_API + '/' + sid + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'" + SH_INFO + "'!A" + n + ':B' + n, values: [[key, val]] }] }) });
+  shGet(sid).info[key] = val; await persistSh(sid);
+}
+function shManageDialog(sid){
+  const w = shGet(sid), c = shCalc(w), name = s(w.info['ชื่อ']) || 'บัญชีร่วม', rq = reqClose(w), closed = closedSh(w);
+  const others = [...w.mem.keys()].filter(e => e !== me());
+  const blockers = [c.bal ? 'ยอดยังไม่เป็น 0 (' + baht(c.bal) + ')' : '', c.wait ? 'มีรายการรอยืนยัน ' + c.wait + ' รายการ' : ''].filter(Boolean);
+  let closeBtn = '';
+  if (closed) closeBtn = c.owner === me() ? '<button class="btn danger wide" value="trash">ลบไฟล์ชีตถาวร (ย้ายไปถังขยะ Drive)</button>' : '';
+  else if (rq && rq !== me()) closeBtn = blockers.length ? '' : '<button class="btn danger wide" value="accept">ยอมรับการปิดบัญชี</button><button class="btn wide" value="reject">ไม่ปิด</button>';
+  else if (rq === me()) closeBtn = '<button class="btn wide" value="cancel">ยกเลิกคำขอปิด</button>';
+  else closeBtn = blockers.length ? '' : `<button class="btn danger wide" value="close">${others.length ? 'ขอปิดบัญชี (อีกฝ่ายต้องยอมรับ)' : 'ปิดบัญชี'}</button>`;
+  dialog(`<h3>จัดการ “${esc(name)}”</h3>
+    ${closed ? '<p><b>บัญชีนี้ปิดแล้ว</b> ดูย้อนหลังได้ แต่บันทึกเพิ่มไม่ได้</p>' : rq ? `<p><b>${esc(memName(w, rq))} ขอปิดบัญชีนี้</b>${rq === me() ? ' รออีกฝ่ายยอมรับ' : ''}</p>` : ''}
+    ${!closed && blockers.length ? `<p class="exp">ยังปิดบัญชีไม่ได้: ${esc(blockers.join(' และ '))} ต้องเคลียร์ให้เรียบร้อยก่อน</p>` : ''}
+    ${closeBtn}
+    <button class="btn ghost wide" value="leave">เอาออกจากรายการของฉัน</button>
+    <p class="small muted">เอาออก = ซ่อนเฉพาะในแอปของคุณ คนอื่นยังใช้ต่อได้ และเข้ากลับได้ด้วยลิงก์เชิญ · ปิดบัญชี = ปิดสำหรับทุกคน ประวัติยังอยู่ครบ</p>
+    <div class="dact"><button class="btn" value="no">ปิดหน้าต่าง</button></div>`, async v => {
+    try {
+      if (v === 'close') { if (others.length) { await setInfo(sid, 'สถานะ', 'ขอปิด:' + me()); await shLog(sid, 'ขอปิดบัญชี'); await shChat(sid, 'ขอปิดบัญชีนี้ กดยอมรับได้ที่ “จัดการบัญชี” ในแท็บสมาชิก'); toast('ส่งคำขอปิดแล้ว รออีกฝ่ายยอมรับ'); }
+        else { await setInfo(sid, 'สถานะ', 'ปิดแล้ว'); await shLog(sid, 'ปิดบัญชี'); toast('ปิดบัญชีแล้ว'); } }
+      if (v === 'accept') { const c2 = shCalc(w); if (c2.bal || c2.wait) { toast('ยอดยังไม่เป็น 0 หรือมีรายการรอยืนยัน', true); return; }
+        await setInfo(sid, 'สถานะ', 'ปิดแล้ว'); await shLog(sid, 'ยอมรับการปิดบัญชี บัญชีปิดแล้ว'); await shChat(sid, 'ยอมรับการปิดบัญชีแล้ว'); toast('ปิดบัญชีแล้ว'); }
+      if (v === 'reject' || v === 'cancel') { await setInfo(sid, 'สถานะ', ''); await shLog(sid, v === 'reject' ? 'ไม่ยอมรับการปิดบัญชี' : 'ยกเลิกคำขอปิดบัญชี'); toast('เรียบร้อย'); }
+      if (v === 'leave') { const x = S.shared.get(sid); if (x) await saveObj('shared', { ...x, hidden: true }); showView('wallets'); renderAll(); toast('เอาออกจากรายการแล้ว'); return; }
+      if (v === 'trash') return dialog(`<h3>ลบไฟล์ชีตของ “${esc(name)}”?</h3><p>ไฟล์จะไปอยู่ในถังขยะ Google Drive ของคุณ กู้คืนได้ภายใน 30 วัน สมาชิกคนอื่นจะเปิดไม่ได้อีก</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, async v2 => {
+        if (v2 !== 'yes') return;
+        try { await api(DRIVE_API + '/' + sid + '?fields=id', { method:'PATCH', body: JSON.stringify({ trashed: true }) });
+          const x = S.shared.get(sid); if (x) await saveObj('shared', { ...x, hidden: true }); showView('wallets'); renderAll(); toast('ลบแล้ว'); }
+        catch (e) { console.error(e); toast('ลบไม่สำเร็จ', true); } });
+    } catch (e) { console.error(e); toast('ทำไม่สำเร็จ ลองใหม่ (ต้องมีเน็ต)', true); }
+    if (S.view === 'shared') renderShared(); renderSharedList();
+  });
 }
 async function shDecide(sid, id, ok){
   const w = shGet(sid), t = w.tx.get(id); if (!t) return;
@@ -1702,14 +1797,16 @@ function showView(v){
 let dlgCb = null;
 function dialog(html, cb){
   const d = $('dlg'); $('dlgForm').innerHTML = html; dlgCb = cb; d.returnValue = '';
-  d.showModal(); const first = d.querySelector('input'); if (first) setTimeout(() => first.focus(), 50);
+  d.showModal(); document.documentElement.classList.add('modal'); $('dlgForm').scrollTop = 0;
+  const first = d.querySelector('input'); if (first && matchMedia('(hover: hover)').matches) setTimeout(() => first.focus(), 50); // มือถือไม่เด้งคีย์บอร์ดเอง
 }
 let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.8.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.9.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.9.0', '15 ธ.ค. 2569', ['หน้าแรกเลื่อนดูทีละกระเป๋า (ปัดซ้ายขวา หรือลูกศรบนคอม) พร้อมจุดบอกตำแหน่ง', 'ลบกระเป๋าได้ และปิด/ออกจากบัญชีร่วมได้', 'หลายบัญชี: สร้างบัญชีใหม่แยกข้อมูลกันหมด สลับได้ที่มุมขวาบนหน้าแรก', 'สร้างบัญชีร่วมง่ายขึ้น: ตั้งชื่อเอง แล้วเลือก หนี้ หรือ เก็บเงินรวม', 'ปุ่มกลับใหญ่ขึ้น หน้าต่างเลื่อนได้บนมือถือ']],
   ['0.8.1', '15 ธ.ค. 2569', ['แอปอัปเดตเป็นเวอร์ชันใหม่ให้เองเมื่อเปิดแอป ไม่ต้องปิดเปิดหลายรอบ']],
   ['0.8.0', '15 ธ.ค. 2569', ['หน้าแรกใหม่: ดูยอดเดือนนี้และรายการล่าสุด กดปุ่ม + มุมขวาล่างเพื่อบันทึก', 'บัญชีร่วมแบบ “ต้องแนบสลิปเท่านั้น” ยอดเปลี่ยนได้เฉพาะรายการที่มีสลิปและอีกฝ่ายยืนยัน', 'ใส่ SlipOK ของตัวเองเพื่อตรวจสลิปกับธนาคารได้ (ไม่บังคับ)']],
   ['0.7.0', '15 ธ.ค. 2569', ['สำรองข้อมูลลง Google Drive อัตโนมัติวันละครั้ง และกดสำรองเองได้ เก็บ 30 ชุดล่าสุด', 'กู้คืนข้อมูลสำรอง เลือกได้ว่าจะกู้ข้อมูลส่วนตัวหรือบัญชีร่วมใบไหน', 'บัญชีร่วมมีแท็บ “บันทึก” จดว่าใครทำอะไรเมื่อไรอัตโนมัติ', 'ปุ่มส่งฟีดแบ็ก และเลขเวอร์ชัน']],
@@ -1733,6 +1830,63 @@ async function checkNewVersion(){
   const seen = s(await kv.get('seenVersion'));
   await kv.set('seenVersion', APP_VERSION);
   if (seen && seen !== APP_VERSION) setTimeout(() => toast('อัปเดตเป็นเวอร์ชัน ' + APP_VERSION + ' แล้ว ดูมีอะไรใหม่ได้ในเมนูตั้งค่า'), 800);
+}
+/* ---------- สลับ/สร้างบัญชี ---------- */
+async function bookDialog(){
+  // เครื่องใหม่: ดึงรายชื่อบัญชีที่เคยสร้างจาก Drive
+  if (S.mode === 'google' && auth.token() && navigator.onLine) {
+    try {
+      const q = encodeURIComponent("appProperties has { key='rairub' and value='book' } and trashed=false");
+      const f = await api(DRIVE_API + '?q=' + q + '&fields=files(id,appProperties)&spaces=drive');
+      const l = books(); let ch = false;
+      (f.files || []).forEach(x => { const a = x.appProperties || {}; if (a.book && !l.some(b => b.id === a.book)) { l.push({ id: a.book, name: a.bookName || 'บัญชี' }); ch = true; } });
+      if (ch) saveBooks(l);
+    } catch (e) { console.error(e); }
+  }
+  const l = books(), cur = curBookId();
+  dialog(`<h3>บัญชีของคุณ</h3>
+    <p>แต่ละบัญชีแยกกันหมด ทั้งรายการ กระเป๋า หมวด และ Google Sheet</p>
+    <div class="bklist">${l.map(b => `<button class="bk${b.id === cur ? ' on' : ''}" value="b:${esc(b.id)}"><b>${esc(b.name)}${b.id === cur ? ' ✓' : ''}</b><small>${b.id === cur ? 'กำลังใช้อยู่' : 'แตะเพื่อสลับ'}</small></button>`).join('')}</div>
+    <button class="btn primary wide" value="new">+ บัญชีใหม่</button>
+    ${l.length > 1 ? '<button class="btn ghost wide" value="manage">เปลี่ยนชื่อ / ลบบัญชี</button>' : '<button class="btn ghost wide" value="manage">เปลี่ยนชื่อบัญชี</button>'}
+    <div class="dact"><button class="btn" value="close">ปิด</button></div>`, v => {
+    if (v === 'new') return newBookDialog();
+    if (v === 'manage') return manageBooksDialog();
+    if (v && v.startsWith('b:') && v.slice(2) !== cur) switchBook(v.slice(2));
+  });
+}
+function newBookDialog(){
+  dialog(`<h3>บัญชีใหม่</h3><p>เริ่มใหม่หมด มีกระเป๋าและหมวดเริ่มต้นให้ ${S.mode === 'google' ? 'และสร้าง Google Sheet แยกให้อีกไฟล์' : ''}</p>
+    <label><span>ชื่อบัญชี</span><input name="name" required maxlength="30" placeholder="เช่น ร้านค้า, ครอบครัว, ทริปญี่ปุ่น"></label>
+    <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">สร้าง</button></div>`, (v, f) => {
+    if (v !== 'ok') return; const name = f.name.value.trim(); if (!name) return;
+    const id = uid().slice(0, 12).replace(/[^\w]/g, ''); const l = books(); l.push({ id, name }); saveBooks(l); switchBook(id);
+  });
+}
+function manageBooksDialog(){
+  const l = books(), cur = curBookId();
+  dialog(`<h3>เปลี่ยนชื่อ / ลบบัญชี</h3>
+    ${l.map(b => `<label><span>${b.id === cur ? 'บัญชีที่ใช้อยู่' : 'บัญชี'}</span><div class="linkrow"><input name="n_${esc(b.id)}" value="${esc(b.name)}" maxlength="30">${b.id !== 'main' && b.id !== cur ? `<button class="btn danger" value="del:${esc(b.id)}" formnovalidate>ลบ</button>` : ''}</div></label>`).join('')}
+    <p class="small muted">ลบบัญชีจะลบเฉพาะข้อมูลในเครื่องนี้ ส่วน Google Sheet ของบัญชีนั้นยังอยู่ใน Drive (ลบเองได้) บัญชีหลักและบัญชีที่ใช้อยู่ลบไม่ได้</p>
+    <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึกชื่อ</button></div>`, (v, f) => {
+    if (v && v.startsWith('del:')) { const id = v.slice(4), b = l.find(x => x.id === id);
+      return dialog(`<h3>ลบบัญชี “${esc(b.name)}”?</h3><p>ข้อมูลของบัญชีนี้ในเครื่องนี้จะถูกลบ Google Sheet ยังอยู่ใน Drive</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v2 => {
+        if (v2 !== 'yes') return; saveBooks(books().filter(x => x.id !== id)); try { indexedDB.deleteDatabase(dbName(id)); } catch {} toast('ลบบัญชีแล้ว'); }); }
+    if (v !== 'ok') return;
+    saveBooks(l.map(b => ({ ...b, name: (f['n_' + b.id] && f['n_' + b.id].value.trim()) || b.name }))); renderHome(); toast('บันทึกแล้ว');
+  });
+}
+async function switchBook(id){
+  // บัญชีใหม่ใช้ Google เดียวกัน: เตรียมสถานะล็อกอินในฐานข้อมูลของบัญชีนั้นก่อนโหลดใหม่
+  if (S.mode === 'google') await new Promise(res => { const r = indexedDB.open(dbName(id), 4);
+    r.onupgradeneeded = () => { const d = r.result; const has = n => d.objectStoreNames.contains(n);
+      if (!has('kv')) d.createObjectStore('kv'); ['tx','cats','wallets','rec','shared','sh','goals'].forEach(n => { if (!has(n)) d.createObjectStore(n,{keyPath:'id'}); });
+      if (!has('queue')) d.createObjectStore('queue',{keyPath:'seq',autoIncrement:true}); };
+    r.onsuccess = () => { const d = r.result; const t = d.transaction('kv', 'readwrite'); const st = t.objectStore('kv');
+      st.get('mode').onsuccess = e => { if (!e.target.result) { st.put('google', 'mode'); st.put(S.email, 'email'); } };
+      t.oncomplete = () => { d.close(); res(); }; t.onerror = () => { d.close(); res(); }; };
+    r.onerror = () => res(); });
+  localStorage.setItem('book', id); localStorage.removeItem('homeWal'); location.reload();
 }
 async function menuDialog(){
   const bkLast = s(await kv.get('lastBackup')), bkAuto = (await kv.get('autoBackup')) !== false;
@@ -1806,7 +1960,13 @@ function bind(){
   $('btnCancelEdit').onclick = () => { resetForm(); renderEntry(); };
   $('btnDelete').onclick = () => { const id = S.editing; if (!id) return; const t = S.tx.get(id);
     dialog(`<h3>ลบรายการนี้?</h3><p>${esc(t.cat || t.type)} ${esc(baht(t.amount))} · ${esc(dayLabel(t.date))}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v => { if (v === 'yes') deleteTx(id); }); };
-  $('fab').onclick = () => { resetForm(); openEntry(); renderEntry(); };
+  $('fab').onclick = () => { resetForm(); const hw = S.wallets.get(S.homeWal); if (hw && S.view === 'home') S.wallet = hw.name; openEntry(); renderEntry(); };
+  let carT = null; $('homeCar').addEventListener('scroll', () => { clearTimeout(carT); carT = setTimeout(homeScrolled, 120); }, { passive: true });
+  $('carPrev').onclick = () => homeGo(walletList().findIndex(w => w.id === S.homeWal) - 1);
+  $('carNext').onclick = () => homeGo(walletList().findIndex(w => w.id === S.homeWal) + 1);
+  $('homeDots').onclick = e => { const d = e.target.closest('[data-hw]'); if (d) homeGo(+d.dataset.hw); };
+  $('bookBtn').onclick = bookDialog;
+  window.addEventListener('resize', () => { const car = $('homeCar'); car.dataset.sig = ''; if (S.view === 'home') renderHome(); });
   $('btnBack').onclick = () => { if (S.editing) resetForm(); closeEntry(); };
   document.addEventListener('click', e => {
     const it = e.target.closest('[data-tx]'); if (it) return startEdit(it.dataset.tx);
@@ -1816,6 +1976,8 @@ function bind(){
     const dy = e.target.closest('[data-day]'); if (dy) { S.histDay = S.histDay === dy.dataset.day ? '' : dy.dataset.day; return renderHistory(); }
     const gl = e.target.closest('[data-goal]'); if (gl) return goalDialog(gl.dataset.goal);
     const adj = e.target.closest('[data-adj]'); if (adj) return adjustDialog(adj.dataset.adj);
+    const wd = e.target.closest('[data-wdel]'); if (wd) return deleteWalletDialog(wd.dataset.wdel);
+    const hw = e.target.closest('.hshared [data-shopen]'); if (hw) return;
     const ok = e.target.closest('[data-ok]'); if (ok) return confirmTx(ok.dataset.ok);
     const sk = e.target.closest('[data-skip]'); if (sk) return skipTx(sk.dataset.skip);
     const rc = e.target.closest('[data-rec]'); if (rc) return recDialog(rc.dataset.rec);
@@ -1823,6 +1985,7 @@ function bind(){
     const sok = e.target.closest('[data-shok]'); if (sok) return shDecide(S.shOpen, sok.dataset.shok, true);
     const sno = e.target.closest('[data-shno]'); if (sno) return shDecide(S.shOpen, sno.dataset.shno, false);
     const sdl = e.target.closest('[data-shdel]'); if (sdl) return shDelete(S.shOpen, sdl.dataset.shdel);
+    if (e.target.closest('#btnShManage')) return shManageDialog(S.shOpen);
     const sso = e.target.closest('[data-shso]'); if (sso) return shSlipokVerify(S.shOpen, sso.dataset.shso);
     const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'signin') startGoogle(); if (a === 'relogin') auth.login(); if (a === 'retry') scheduleSync(0); if (a === 'gorec') { showView('rec'); renderBanners(); window.scrollTo(0,0); } }
   });
@@ -1845,7 +2008,7 @@ function bind(){
   $('btnAddWallet').onclick = addWalletDialog;
   $('btnMenu').onclick = menuDialog;
   $('syncBadge').onclick = () => { if (S.mode === 'google') { if (S.needLogin && navigator.onLine) auth.login(); else scheduleSync(0); } else if (CFG.GOOGLE_CLIENT_ID) startGoogle(); else menuDialog(); };
-  $('dlg').addEventListener('close', () => { const cb = dlgCb; dlgCb = null; const v = $('dlg').returnValue; if (cb) cb(v, $('dlgForm')); });
+  $('dlg').addEventListener('close', () => { document.documentElement.classList.remove('modal'); const cb = dlgCb; dlgCb = null; const v = $('dlg').returnValue; if (cb) cb(v, $('dlgForm')); });
   window.addEventListener('online', () => { renderBadge(); renderBanners(); scheduleSync(0); });
   window.addEventListener('offline', () => { renderBadge(); renderBanners(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(0); });
