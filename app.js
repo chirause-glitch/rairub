@@ -363,9 +363,14 @@ const waitingTx = () => [...S.tx.values()].filter(t => !t.deleted && t.status ==
 const catList = type => [...S.cats.values()].filter(c => c.type === type && !c.hidden).sort((a,b) => a.order - b.order);
 const walletList = () => [...S.wallets.values()].filter(w => !w.hidden).sort((a,b) => a.order - b.order);
 // ไอคอนหมวด: ใช้ที่ผู้ใช้ตั้งเองก่อน ไม่มีก็เดาจากชื่อ ไม่เจอก็ใช้ตัวอักษรแรก
-const ICON_GUESS = [[/อาหาร|ข้าว|กิน/,'🍜'],[/เครื่องดื่ม|กาแฟ|ชานม|น้ำดื่ม/,'🧋'],[/น้ำมัน|เติมน้ำ/,'⛽'],[/เดินทาง|แท็กซี่|รถไฟ|bts|mrt/i,'🚕'],[/ของใช้|ในบ้าน/,'🧴'],[/ช้อป|ซื้อของ/,'🛍️'],[/บิล|ค่าไฟ|ค่าน้ำ/,'💡'],[/เน็ต|โทรศัพท์|มือถือ/,'📶'],[/ที่พัก|บ้าน|ห้อง|เช่า|คอนโด/,'🏠'],[/สุขภาพ|ยา|หมอ|รักษา/,'💊'],[/บันเทิง|หนัง|เพลง/,'🎬'],[/เกม/,'🎮'],[/เที่ยว/,'✈️'],[/การศึกษา|เรียน|หนังสือ/,'📚'],[/ครอบครัว|ลูก|พ่อ|แม่/,'👪'],[/ทำบุญ|บริจาค|ให้/,'🙏'],[/ของขวัญ|โบนัส/,'🎁'],[/เสื้อ|ผ้า/,'👕'],[/ตัดผม|ความงาม|ดูแลตัว/,'💇'],[/สัตว์|แมว|หมา/,'🐾'],[/มอไซ|รถ/,'🛵'],[/หนี้|ผ่อน|บัตร/,'💳'],[/ประกัน/,'🛡️'],[/ภาษี/,'🧾'],[/ลงทุน|หุ้น|ปันผล|ดอกเบี้ย/,'📈'],[/เงินเดือน|ค่าจ้าง/,'💼'],[/เสริม|ฟรีแลนซ์/,'🧰'],[/คืน/,'💸'],[/ออม/,'🐷'],[/อื่น/,'✨']];
+const ICON_GUESS = [[/อาหาร|ข้าว|กิน/,'steaming-bowl'],[/เครื่องดื่ม|ชานม|น้ำดื่ม/,'bubble-tea'],[/กาแฟ/,'hot-beverage'],[/น้ำมัน|เติมน้ำ/,'fuel-pump'],[/เดินทาง|แท็กซี่/,'taxi'],[/รถไฟ|bts|mrt/i,'metro'],[/ของใช้|ในบ้าน/,'lotion-bottle'],[/ช้อป|ซื้อของ/,'shopping-bags'],[/บิล|ค่าไฟ|ค่าน้ำ/,'light-bulb'],[/เน็ต|โทรศัพท์|มือถือ/,'mobile-phone'],[/ที่พัก|บ้าน|ห้อง|เช่า|คอนโด/,'house-with-garden'],[/สุขภาพ|ยา|หมอ|รักษา/,'pill'],[/บันเทิง|หนัง|เพลง/,'popcorn'],[/เกม/,'video-game'],[/เที่ยว/,'airplane'],[/การศึกษา|เรียน|หนังสือ/,'books'],[/ครอบครัว|ลูก|พ่อ|แม่/,'people-hugging'],[/ทำบุญ|บริจาค|ให้/,'folded-hands'],[/ของขวัญ/,'wrapped-gift'],[/โบนัส/,'party-popper'],[/เสื้อ|ผ้า/,'t-shirt'],[/ตัดผม|ความงาม|ดูแลตัว/,'lipstick'],[/สัตว์|แมว/,'cat-face'],[/หมา/,'dog-face'],[/มอไซ/,'motor-scooter'],[/รถ/,'automobile'],[/หนี้|ผ่อน|บัตร/,'credit-card'],[/ประกัน/,'hospital'],[/ภาษี/,'receipt'],[/ลงทุน|หุ้น/,'chart-increasing'],[/ปันผล|ดอกเบี้ย/,'coin'],[/เงินเดือน|ค่าจ้าง/,'briefcase'],[/เสริม|ฟรีแลนซ์/,'laptop'],[/คืน/,'money-with-wings'],[/ออม/,'money-bag'],[/อื่น/,'sparkles']].map(([re, k]) => [re, 'fe:' + k]);
+const FE_GROUPS = [{"id":"food","name":"อาหาร/เครื่องดื่ม","icons":["steaming-bowl","cooked-rice","curry-rice","spaghetti","pizza","hamburger","french-fries","hot-dog","sandwich","sushi","bento-box","fried-shrimp","dumpling","poultry-leg","cut-of-meat","bread","croissant","shortcake","birthday-cake","doughnut","cookie","soft-ice-cream","shaved-ice","candy","chocolate-bar","red-apple","banana","watermelon","mango","pineapple","grapes","strawberry","broccoli","carrot","hot-beverage","bubble-tea","beverage-box","cup-with-straw","tropical-drink","beer-mug","wine-glass","baby-bottle","fork-and-knife-with-plate","ice","spoon","cooking"]},{"id":"travel","name":"เดินทาง/ท่องเที่ยว","icons":["airplane","automobile","taxi","bus","motor-scooter","motorcycle","bicycle","kick-scooter","train","metro","ship","fuel-pump","ticket","luggage","beach-with-umbrella","camping","tent","world-map","hotel","ferris-wheel","compass","desert-island","pickup-truck","racing-car","oncoming-taxi","helicopter","rocket","high-speed-train","snow-capped-mountain"]},{"id":"home","name":"บ้าน/บิล/ของใช้","icons":["house","house-with-garden","light-bulb","electric-plug","droplet","fire","mobile-phone","laptop","television","satellite-antenna","antenna-bars","bed","couch-and-lamp","bathtub","toilet","broom","basket","soap","lotion-bottle","roll-of-paper","sponge","key","hammer-and-wrench","toolbox","package","receipt","battery","bucket","door","chair","hammer"]},{"id":"shop","name":"ช้อปปิ้ง/แฟชั่น","icons":["shopping-bags","shopping-cart","dress","jeans","running-shoe","handbag","backpack","glasses","sunglasses","lipstick","ring","gem-stone","watch","wrapped-gift","ribbon","necktie","billed-cap","nail-polish","barber-pole","scissors","socks","womans-hat","purse","shorts","bikini","coat","gloves","scarf","t-shirt","high-heeled-shoe"]},{"id":"health","name":"สุขภาพ/ความงาม","icons":["pill","syringe","stethoscope","hospital","adhesive-bandage","tooth","anatomical-heart","drop-of-blood","thermometer","microbe","flexed-biceps","person-in-lotus-position","person-running","person-lifting-weights","bone","lungs","brain","petri-dish","test-tube","dna","crutch","herb","leafy-green","sweat-droplets","manual-wheelchair"]},{"id":"work","name":"งาน/การเงิน","icons":["briefcase","office-building","money-bag","money-with-wings","dollar-banknote","yen-banknote","coin","credit-card","bank","chart-increasing","chart-decreasing","bar-chart","calendar","spiral-calendar","memo","clipboard","pushpin","envelope","inbox-tray","trophy","handshake","gem-stone","light-bulb","desktop-computer","printer","telephone","file-folder","open-file-folder","card-index","paperclip","pen","abacus","classical-building","balance-scale"]},{"id":"fun","name":"เรียน/บันเทิง","icons":["books","open-book","graduation-cap","pencil","school","video-game","joystick","musical-note","headphone","guitar","clapper-board","popcorn","performing-arts","microphone","soccer-ball","basketball","badminton","bowling","artist-palette","camera","puzzle-piece","teddy-bear","balloon","party-popper","confetti-ball","pool-8-ball","game-die","movie-camera","radio","saxophone","ping-pong","tennis","fishing-pole","person-swimming"]},{"id":"family","name":"ครอบครัว/สัตว์/บุญ","icons":["baby","people-hugging","cat-face","dog-face","paw-prints","tropical-fish","bird","rabbit-face","hamster","pig-face","turtle","seedling","potted-plant","sunflower","bouquet","rose","christmas-tree","folded-hands","red-heart","love-letter","heart-with-ribbon","place-of-worship","hindu-temple","candle","diya-lamp","lotus","cow-face","chicken","elephant","monkey-face","unicorn"]},{"id":"mood","name":"อารมณ์","icons":["grinning-face","face-with-tears-of-joy","smiling-face-with-sunglasses","partying-face","hugging-face","thinking-face","neutral-face","pensive-face","crying-face","loudly-crying-face","pouting-face","exploding-head","face-screaming-in-fear","sleeping-face","nauseated-face","hot-face","cold-face","zany-face","relieved-face","face-with-rolling-eyes","smiling-face-with-halo","face-with-hand-over-mouth","pleading-face","yawning-face","skull","ghost","pile-of-poo","clown-face","alien","robot","smiling-face-with-heart-eyes","star-struck","money-mouth-face","upside-down-face"]},{"id":"misc","name":"สัญลักษณ์อื่นๆ","icons":["sparkles","star","glowing-star","high-voltage","rainbow","sun","cloud-with-rain","snowflake","crown","bell","locked","check-mark-button","cross-mark","red-question-mark","warning","hundred-points","stop-sign","four-leaf-clover","hourglass-done","alarm-clock","recycling-symbol","pig-nose","bomb","magic-wand","crystal-ball","red-envelope","shopping-bags","label","bookmark","round-pushpin"]}];
+const FE_SET = new Set(FE_GROUPS.flatMap(x => x.icons));
+// ไอคอน: "fe:ชื่อ" = รูป Fluent Emoji 3D ในแอป, อย่างอื่น = อีโมจิ/ตัวอักษรที่พิมพ์เอง
+function iconHtml(ic){ const k = s(ic); if (k.startsWith('fe:') && FE_SET.has(k.slice(3))) return `<img src="icons/fe/${k.slice(3)}.webp" alt="" width="96" height="96" loading="lazy" draggable="false">`; return esc(k); }
 const catOf = (name, type) => [...S.cats.values()].find(c => c.name === name && c.type === type);
-function catIcon(name, type){ const c = catOf(name, type); if (c && c.icon) return c.icon; const g = ICON_GUESS.find(([re]) => re.test(name || '')); return g ? g[1] : initial(name); }
+function catIconKey(name, type){ const c = catOf(name, type); if (c && c.icon) return c.icon; const g = ICON_GUESS.find(([re]) => re.test(name || '')); return g ? g[1] : initial(name); }
+const catIcon = (name, type) => iconHtml(catIconKey(name, type));
 const catColor = (name, type) => { const c = [...S.cats.values()].find(c => c.name === name && c.type === type); return (c && c.color) || '#5a6390'; };
 const pendingIds = () => new Set(S.queue.filter(q => q.kind === 'tx').map(q => q.id));
 function balances(){
@@ -384,19 +389,14 @@ function balances(){
 const sortTx = arr => arr.reverse().sort((a,b) => (b.date+b.createdAt).localeCompare(a.date+a.createdAt));
 
 /* ---------- UI: บันทึก ---------- */
-function usageOrder(type){
-  const since = ymd(new Date(Date.now() - 90*86400000)); const cnt = {};
-  liveTx().forEach(t => { if (t.type === type && t.date >= since) cnt[t.cat] = (cnt[t.cat]||0) + 1; });
-  return catList(type).sort((a,b) => (cnt[b.name]||0) - (cnt[a.name]||0) || a.order - b.order);
-}
 function renderEntry(){
   document.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.type === S.type));
   const isTrf = S.type === T_TRF;
   $('catBlock').hidden = isTrf; $('trfBlock').hidden = !isTrf; $('walletChips').hidden = isTrf;
   if (!isTrf) {
-    const cats = usageOrder(S.type);
-    $('cats').innerHTML = cats.map(c => `<button type="button" class="cat${c.name===S.cat?' on':''}" data-cat="${esc(c.name)}" style="--c:${esc(c.color||'#5a6390')}"><i>${esc(catIcon(c.name, c.type))}</i><span>${esc(c.name)}</span></button>`).join('')
-      + `<button type="button" class="cat add" data-addcat="1"><i>+</i><span>เพิ่มหมวด</span></button>`;
+    const cats = catList(S.type);
+    $('cats').innerHTML = cats.map(c => `<button type="button" class="cat${c.name===S.cat?' on':''}" data-cat="${esc(c.name)}" style="--c:${esc(c.color||'#5a6390')}"><i>${catIcon(c.name, c.type)}</i><span>${esc(c.name)}</span></button>`).join('')
+      + `<button type="button" class="cat add" data-addcat="1"><i>+</i><span>เพิ่มหมวด</span></button><button type="button" class="cat add" data-mcat="1"><i>✎</i><span>แก้/ลบหมวด</span></button>`;
   }
   const ws = walletList();
   if (!ws.some(w => w.name === S.wallet)) S.wallet = (ws[0]||{}).name || '';
@@ -411,7 +411,7 @@ function renderEntry(){
   $('editBar').hidden = !editing;
   $('editNote').textContent = editing && (S.tx.get(S.editing)||{}).status === ST_WAIT ? 'ตรวจยอดแล้วกด ✓ เพื่อยืนยัน' : 'กำลังแก้ไขรายการ';
   $('btnSave').setAttribute('aria-label', editing ? 'บันทึกการแก้ไข' : 'บันทึก');
-  $('amtCat').textContent = isTrf ? (S.wallet + ' → ' + S.toWallet) : S.cat ? catIcon(S.cat, S.type) + ' ' + S.cat : 'เลือกหมวดด้านบน';
+  $('amtCat').innerHTML = isTrf ? esc(S.wallet + ' → ' + S.toWallet) : S.cat ? '<i>' + catIcon(S.cat, S.type) + '</i>' + esc(S.cat) : 'เลือกหมวดด้านบน';
   $('pad').dataset.type = S.type;
   const d = $('date').value || today();
   $('dateLbl').textContent = d === today() ? 'วันนี้' : (+d.slice(8)) + ' ' + TH_MONTHS[+d.slice(5,7)-1];
@@ -441,7 +441,7 @@ function itemHtml(t, pend){
   const sign = t.type === T_INC || (isAdj && t.amount > 0) ? 'inc' : isTrf ? '' : 'exp';
   const amt = isAdj ? baht(t.amount) : (t.type === T_INC ? '+' : t.type === T_EXP ? '−' : '') + '฿' + nf.format(t.amount);
   const sub = [isTrf || isAdj ? '' : t.wallet, t.note, isAdj ? t.wallet : ''].filter(Boolean).join(' · ');
-  return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="--c:${esc(color)}">${esc(isTrf?'⇄':isAdj?'±':catIcon(t.cat, t.type))}</i><span class="mid"><b>${esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small></span><span class="amt ${sign}">${esc(amt)}</span></button>`;
+  return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="--c:${esc(color)}">${isTrf?'⇄':isAdj?'±':catIcon(t.cat, t.type)}</i><span class="mid"><b>${esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small></span><span class="amt ${sign}">${esc(amt)}</span></button>`;
 }
 function itemsHtml(list){ const p = pendingIds(); return list.map(t => itemHtml(t, p)).join(''); }
 function resetForm(){
@@ -630,19 +630,70 @@ function adjustDialog(wid){
     renderAll(); toast('ปรับยอดแล้ว ส่วนต่าง ' + baht(diff));
   });
 }
+// ตัวเลือกไอคอน แยกเป็นกลุ่ม (เก็บค่าไว้ใน input ชื่อ icon ของฟอร์ม)
+function pickerHtml(cur){
+  return `<input type="hidden" name="icon" value="${esc(cur||'')}">
+    <div class="pk"><div class="pkcur"><i class="ic big" id="pkPrev">${cur ? iconHtml(cur) : '?'}</i><input name="emoji" maxlength="8" placeholder="หรือพิมพ์อีโมจิเอง" aria-label="อีโมจิ"></div>
+    <div class="pktabs">${FE_GROUPS.map((g,i) => `<button type="button" data-pg="${i}" class="${i ? '' : 'on'}">${esc(g.name)}</button>`).join('')}</div>
+    <div class="pkgrid" id="pkGrid"></div></div>`;
+}
+function bindPicker(f){
+  const show = gi => { f.querySelectorAll('[data-pg]').forEach(b => b.classList.toggle('on', +b.dataset.pg === gi));
+    $('pkGrid').innerHTML = FE_GROUPS[gi].icons.map(k => `<button type="button" data-ic="fe:${k}" class="${f.icon.value === 'fe:' + k ? 'on' : ''}" aria-label="${esc(k.replace(/-/g,' '))}">${iconHtml('fe:' + k)}</button>`).join(''); };
+  const cur = f.icon.value; const gi = Math.max(0, FE_GROUPS.findIndex(g => cur && g.icons.includes(cur.slice(3)))); show(gi);
+  f.querySelector('.pktabs').onclick = e => { const b = e.target.closest('[data-pg]'); if (b) show(+b.dataset.pg); };
+  $('pkGrid').onclick = e => { const b = e.target.closest('[data-ic]'); if (!b) return; f.icon.value = b.dataset.ic; f.emoji.value = '';
+    $('pkGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); $('pkPrev').innerHTML = iconHtml(b.dataset.ic); };
+  f.emoji.oninput = () => { const v = f.emoji.value.trim(); if (v) { f.icon.value = v; $('pkPrev').innerHTML = iconHtml(v); } };
+}
 function addCatDialog(){
-  const EMO = ['🍜','🧋','☕','⛽','🚕','🛵','🏠','💡','📶','🛍️','👕','💇','💊','🎮','🎬','✈️','📚','👪','🐾','🎁','🙏','💳','📈','💼','🧰','🐷','🧾','✨'];
   dialog(`<h3>เพิ่มหมวด${esc(S.type)}</h3><label><span>ชื่อหมวด</span><input name="name" required maxlength="30"></label>
-    <label><span>ไอคอน (เลือกหรือพิมพ์อีโมจิ)</span><input name="icon" maxlength="8" placeholder="เดาจากชื่อให้"></label>
-    <div class="emo">${EMO.map(x => `<button type="button" data-emo="${x}">${x}</button>`).join('')}</div>
+    ${pickerHtml('')}
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">เพิ่ม</button></div>`, async (v, f) => {
     if (v !== 'ok') return; const name = f.name.value.trim(); if (!name) return;
     if (catList(S.type).some(c => c.name === name)) { toast('มีหมวดนี้แล้ว'); return; }
+    const old = [...S.cats.values()].find(c => c.name === name && c.type === S.type && c.hidden);
     const all = [...S.cats.values()]; const order = Math.max(0, ...all.map(c => c.order)) + 1;
-    await saveObj('cats', { id: uid(), name, type: S.type, color: COLORS[all.length % COLORS.length], order, hidden: false, icon: f.icon.value.trim() });
+    if (old) await saveObj('cats', { ...old, hidden: false, order, icon: (f.icon.dataset.auto ? '' : f.icon.value.trim()) || old.icon || f.icon.value.trim() }); // เคยลบไว้ เอากลับมา
+    else await saveObj('cats', { id: uid(), name, type: S.type, color: COLORS[all.length % COLORS.length], order, hidden: false, icon: f.icon.value.trim() });
     S.cat = name; renderEntry();
   });
-  $('dlgForm').querySelector('.emo').onclick = e => { const b = e.target.closest('[data-emo]'); if (b) $('dlgForm').icon.value = b.dataset.emo; };
+  const f = $('dlgForm'); bindPicker(f);
+  f.name.oninput = () => { if (f.icon.value && !f.icon.dataset.auto) return; const g = ICON_GUESS.find(([re]) => re.test(f.name.value)); f.icon.value = g ? g[1] : ''; f.icon.dataset.auto = '1'; $('pkPrev').innerHTML = g ? iconHtml(g[1]) : '?'; };
+  $('pkGrid').addEventListener('click', () => { delete f.icon.dataset.auto; });
+}
+// แก้หมวด: เปลี่ยนไอคอน/สี หรือลบ (ซ่อน) รายการเก่าที่ใช้หมวดนี้ยังอยู่ครบ
+const CAT_COLORS = ['#e8452c','#f08a24','#d6a400','#1f9d6b','#2aa7ad','#3b6fd8','#6b4fd8','#b5479b','#7a5c3e','#5a6390'];
+function editCatDialog(id){
+  const c = S.cats.get(id); if (!c) return;
+  const used = [...S.tx.values()].filter(t => !t.deleted && t.cat === c.name && t.type === c.type).length;
+  dialog(`<h3>แก้หมวด “${esc(c.name)}”</h3>
+    ${pickerHtml(catIconKey(c.name, c.type))}
+    <div><span class="lbl">สี</span><div class="colors">${CAT_COLORS.map(x => `<button type="button" data-col="${x}" style="background:${x}" class="${x === c.color ? 'on' : ''}" aria-label="สี ${x}"></button>`).join('')}</div><input type="hidden" name="color" value="${esc(c.color||'')}"></div>
+    <p>${used ? `มี ${used} รายการที่ใช้หมวดนี้ ถ้าลบหมวด รายการเก่ายังอยู่และยังนับในสรุป แต่จะเลือกหมวดนี้ตอนบันทึกใหม่ไม่ได้` : 'ยังไม่มีรายการที่ใช้หมวดนี้'}</p>
+    <div class="dact"><button class="btn danger" value="del" formnovalidate>ลบหมวด</button><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
+    if (v === 'del') { await saveObj('cats', { ...c, hidden: true }); if (S.cat === c.name) S.cat = ''; renderAll(); toast('ลบหมวด ' + c.name + ' แล้ว'); return; }
+    if (v !== 'ok') return;
+    await saveObj('cats', { ...c, icon: f.icon.value.trim(), color: f.color.value || c.color }); renderAll(); toast('บันทึกแล้ว');
+  });
+  const f = $('dlgForm'); bindPicker(f);
+  f.querySelector('.colors').onclick = e => { const b = e.target.closest('[data-col]'); if (!b) return; f.color.value = b.dataset.col; f.querySelectorAll('[data-col]').forEach(x => x.classList.toggle('on', x === b)); };
+}
+// จัดการหมวดทั้งหมดของประเภทนี้: เรียงลำดับ แก้ ลบ
+function manageCatsDialog(){
+  const type = S.type === T_TRF ? T_EXP : S.type;
+  const list = () => catList(type);
+  dialog(`<h3>จัดการหมวด${esc(type)}</h3><p>แตะหมวดเพื่อเปลี่ยนไอคอนหรือลบ ใช้ลูกศรเพื่อเรียงลำดับ</p><div class="mcats" id="mcats"></div>
+    <div class="dact"><button class="btn" value="add" formnovalidate>+ เพิ่มหมวด</button><button class="btn primary" value="no" formnovalidate>เสร็จ</button></div>`, v => { if (v === 'add') addCatDialog(); if (s(v).startsWith('ec:')) editCatDialog(v.slice(3)); });
+  const draw = () => { const l = list(); $('mcats').innerHTML = l.map((c, i) => `<div class="mcat"><button class="mname" value="ec:${esc(c.id)}" formnovalidate><i class="ic" style="--c:${esc(c.color||'#5a6390')}">${catIcon(c.name, c.type)}</i>${esc(c.name)}</button><button type="button" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="ขึ้น">↑</button><button type="button" data-mv="${i}" data-d="1" ${i < l.length - 1 ? '' : 'disabled'} aria-label="ลง">↓</button></div>`).join(''); };
+  draw();
+  $('mcats').onclick = async e => {
+    const mv = e.target.closest('[data-mv]'); if (!mv) return;
+    const l = list(), i = +mv.dataset.mv, j = i + (+mv.dataset.d); if (!l[j]) return;
+    l.forEach((c, k) => c._o = k + 1); [l[i]._o, l[j]._o] = [l[j]._o, l[i]._o];
+    for (const c of l) { const o = c._o; delete c._o; if (c.order !== o) await saveObj('cats', { ...c, order: o }); }
+    draw(); renderEntry();
+  };
 }
 
 /* ---------- รายการประจำ / ล่วงหน้า ---------- */
@@ -710,9 +761,9 @@ function renderRec(){
   $('waitList').innerHTML = w.length ? w.map(t => `<div class="wait"><span class="mid"><b>${esc(t.note || t.cat)}</b><small>${esc(dayLabel(t.date))} · ${esc(t.type === T_TRF ? t.wallet + ' → ' + t.toWallet : t.cat + ' · ' + t.wallet)}</small></span><span class="amt ${t.type === T_INC ? 'inc' : t.type === T_EXP ? 'exp' : ''}">${esc(baht(t.amount))}</span><span class="wbtn"><button type="button" class="btn primary" data-ok="${esc(t.id)}">ยืนยัน</button><button type="button" class="btn" data-tx="${esc(t.id)}">แก้</button><button type="button" class="btn" data-skip="${esc(t.id)}">ข้าม</button></span></div>`).join('') : '<div class="empty">ไม่มีรายการรอยืนยัน</div>';
   $('waitHead').hidden = !w.length; $('waitList').hidden = !w.length;
   const up = upcoming(30);
-  $('upList').innerHTML = up.length ? up.map(({rc,d}) => `<div class="item"><i class="ic" style="--c:${esc(rc.type === T_TRF ? '#2aa7ad' : catColor(rc.cat, rc.type))}">${esc(rc.type === T_TRF ? '⇄' : catIcon(rc.cat, rc.type))}</i><span class="mid"><b>${esc(rc.name)}</b><small>${esc(dayLabel(d))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></div>`).join('') : '<div class="empty">ไม่มีรายการใน 30 วันข้างหน้า</div>';
+  $('upList').innerHTML = up.length ? up.map(({rc,d}) => `<div class="item"><i class="ic" style="--c:${esc(rc.type === T_TRF ? '#2aa7ad' : catColor(rc.cat, rc.type))}">${rc.type === T_TRF ? '⇄' : catIcon(rc.cat, rc.type)}</i><span class="mid"><b>${esc(rc.name)}</b><small>${esc(dayLabel(d))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></div>`).join('') : '<div class="empty">ไม่มีรายการใน 30 วันข้างหน้า</div>';
   const all = [...S.rec.values()].sort((a,b) => (a.off - b.off) || a.name.localeCompare(b.name, 'th'));
-  $('recList').innerHTML = all.length ? all.map(rc => `<button type="button" class="item${rc.off ? ' off' : ''}" data-rec="${esc(rc.id)}"><i class="ic" style="--c:${esc(rc.type === T_TRF ? '#2aa7ad' : catColor(rc.cat, rc.type))}">${esc(rc.type === T_TRF ? '⇄' : catIcon(rc.cat, rc.type))}</i><span class="mid"><b>${esc(rc.name)}${rc.off ? ' <span class="pend">ปิดใช้</span>' : ''}</b><small>${esc(recDesc(rc))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></button>`).join('') : '<div class="empty">ยังไม่มีรายการประจำ เช่น เงินเดือน ค่าห้อง ค่าเน็ต</div>';
+  $('recList').innerHTML = all.length ? all.map(rc => `<button type="button" class="item${rc.off ? ' off' : ''}" data-rec="${esc(rc.id)}"><i class="ic" style="--c:${esc(rc.type === T_TRF ? '#2aa7ad' : catColor(rc.cat, rc.type))}">${rc.type === T_TRF ? '⇄' : catIcon(rc.cat, rc.type)}</i><span class="mid"><b>${esc(rc.name)}${rc.off ? ' <span class="pend">ปิดใช้</span>' : ''}</b><small>${esc(recDesc(rc))}</small></span><span class="amt ${rc.type === T_INC ? 'inc' : rc.type === T_EXP ? 'exp' : ''}">${esc(baht(rc.amount))}</span></button>`).join('') : '<div class="empty">ยังไม่มีรายการประจำ เช่น เงินเดือน ค่าห้อง ค่าเน็ต</div>';
 }
 function recDialog(id){
   const rc = id ? S.rec.get(id) : { name:'', type:T_EXP, amount:'', cat:'', wallet:(walletList()[0]||{}).name||'', toWallet:'', unit:'เดือน', every:1, start:today(), end:'', count:0, mode:M_ASK, note:'' };
@@ -1132,7 +1183,7 @@ function donut(map, type){
   const segs = top.map(([k,v]) => { const len = v / tot * C, gap = top.length > 1 ? Math.min(2, len / 3) : 0;
     const out = `<circle r="${R}" cx="60" cy="60" fill="none" stroke="${esc(col(k))}" stroke-width="20" stroke-dasharray="${(len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"><title>${esc(k)} ${esc(baht(v))} (${pc(v).toFixed(1)}%)</title></circle>`; off += len; return out; }).join('');
   const legend = top.map(([k,v]) => `<li><i style="background:${esc(col(k))}"></i><span>${esc(k)}</span><b>${pc(v).toFixed(1)}%</b></li>`).join('');
-  const rows = arr.map(([k,v]) => `<div class="crow"><i class="ic" style="--c:${esc(catColor(k, type))}">${esc(catIcon(k, type))}</i><div class="cm"><div class="bl"><span>${esc(k)}</span><b>${esc(baht(v))}</b></div><div class="track"><div class="fill" style="width:${pc(v).toFixed(1)}%;background:${esc(catColor(k, type))}"></div></div></div><small>${pc(v).toFixed(1)}%</small></div>`).join('');
+  const rows = arr.map(([k,v]) => `<div class="crow"><i class="ic" style="--c:${esc(catColor(k, type))}">${catIcon(k, type)}</i><div class="cm"><div class="bl"><span>${esc(k)}</span><b>${esc(baht(v))}</b></div><div class="track"><div class="fill" style="width:${pc(v).toFixed(1)}%;background:${esc(catColor(k, type))}"></div></div></div><small>${pc(v).toFixed(1)}%</small></div>`).join('');
   return `<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="สัดส่วนตามหมวด"><g transform="rotate(-90 60 60)">${segs}</g><text x="60" y="56" text-anchor="middle" class="dl">รวม</text><text x="60" y="72" text-anchor="middle" class="dv">${esc(nf.format(Math.round(tot)))}</text></svg><ul>${legend}</ul></div>${rows}`;
 }
 // กราฟเส้นยอดสุทธิรายเดือน (รับ − จ่าย) 12 เดือนจนถึงเดือนที่เลือก
@@ -1399,7 +1450,12 @@ function bind(){
   document.addEventListener('keydown', e => { if (S.view !== 'entry' || e.target.matches('input,textarea,select') || $('dlg').open || e.metaKey || e.ctrlKey) return;
     const k = e.key === 'Backspace' ? 'back' : e.key; if (/^[\d.+\-]$/.test(k) || k === 'back') { e.preventDefault(); pressKey(k); } else if (e.key === 'Enter') saveEntry(); });
   $('typeSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (S.type !== b.dataset.type) { S.type = b.dataset.type; S.cat = ''; } renderEntry(); };
-  $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.addcat) return addCatDialog(); S.cat = b.dataset.cat; renderEntry(); };
+  let lpT = null, lpDone = false;
+  $('cats').addEventListener('pointerdown', e => { const b = e.target.closest('[data-cat]'); lpDone = false; clearTimeout(lpT); if (!b) return;
+    lpT = setTimeout(() => { lpDone = true; const c = catOf(b.dataset.cat, S.type); if (c) editCatDialog(c.id); }, 550); });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => $('cats').addEventListener(ev, () => clearTimeout(lpT)));
+  $('cats').addEventListener('contextmenu', e => { if (e.target.closest('[data-cat]')) e.preventDefault(); });
+  $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (lpDone) { lpDone = false; return; } if (b.dataset.addcat) return addCatDialog(); if (b.dataset.mcat) return manageCatsDialog(); S.cat = b.dataset.cat; renderEntry(); };
   $('walletChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.wallet = b.dataset.w; renderEntry(); };
   $('toWalletChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.toWallet = b.dataset.tw; renderEntry(); };
   $('btnSave').onclick = saveEntry;
