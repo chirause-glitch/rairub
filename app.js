@@ -155,12 +155,13 @@ const auth = {
   token(){ const a = this.get(); return a && a.exp > Date.now() + 60000 ? a.token : null; },
   clear(){ try { localStorage.removeItem('auth'); } catch {} },
   redirectUri(){ return location.origin + location.pathname; },
-  login(silent){
+  login(silent, opt = {}){
     const st = uid(); sessionStorage.setItem('oauthState', st);
     const p = new URLSearchParams({ client_id: CFG.GOOGLE_CLIENT_ID, redirect_uri: this.redirectUri(), response_type: 'token',
       scope: SCOPE, include_granted_scopes: 'true', state: st });
-    // ใส่อีเมลที่เคยใช้ให้ Google เติมให้เลย (แอปบนหน้าโฮมของ iPhone แยกการล็อกอินจาก Safari จึงไม่มีรายชื่อบัญชีให้เลือก)
-    const hint = S.email || localStorage.getItem('lastEmail'); if (hint) p.set('login_hint', hint);
+    // ใส่อีเมลให้ Google เติมให้เลย (แอปบนหน้าโฮมของ iPhone แยกการล็อกอินจาก Safari จึงไม่มีรายชื่อบัญชีให้เลือก)
+    const hint = opt.choose ? '' : (opt.hint || S.email); if (hint) p.set('login_hint', hint);
+    if (opt.choose) p.set('prompt', 'select_account');
     if (silent) p.set('prompt', 'none'); // ถ้าเคยอนุญาตแล้ว Google จะส่งกลับมาทันทีโดยไม่ถาม
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p);
   },
@@ -192,7 +193,7 @@ const rng = (title, a1) => encodeURIComponent("'"+title+"'!"+a1);
 async function ensureEmail(){
   if (S.email) return;
   const u = await api('https://openidconnect.googleapis.com/v1/userinfo');
-  S.email = u.email || ''; await kv.set('email', S.email); if (S.email) localStorage.setItem('lastEmail', S.email);
+  S.email = u.email || ''; await kv.set('email', S.email); if (S.email) rememberEmail(S.email);
 }
 async function ensureSheet(){
   if (S.sheetId) return S.sheetId;
@@ -2063,8 +2064,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.10.2', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.10.3', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.10.3', '15 ธ.ค. 2569', ['หลายบัญชี Google: ตอนเข้าสู่ระบบแตะเลือกบัญชีที่เคยใช้ในเครื่องนี้ หรือใช้บัญชีอื่น และเอาบัญชีออกจากรายการได้']],
   ['0.10.2', '15 ธ.ค. 2569', ['ส่งฟีดแบ็กในแอปได้แล้ว: เมนูตั้งค่า → ส่งฟีดแบ็ก / แจ้งปัญหา', 'แอปจำอีเมล Google ที่เคยใช้ ล็อกอินครั้งต่อไปไม่ต้องพิมพ์อีเมลใหม่']],
   ['0.10.1', '15 ธ.ค. 2569', ['หน้าแนะนำแอป นโยบายความเป็นส่วนตัว และข้อกำหนดการใช้งาน 3 ภาษา ดูได้จากเมนูตั้งค่า']],
   ['0.10.0', '15 ธ.ค. 2569', ['ไมค์ในแอป: แตะครั้งเดียวเริ่มฟัง แตะอีกครั้งหยุด (เดิมต้องกดค้าง ซึ่งใช้บน iPhone ไม่ได้)', 'ถ้าไมค์ใช้ไม่ได้ จะบอกสาเหตุและวิธีแก้ เช่น ยังไม่อนุญาตไมค์ หรือให้ใช้ไมค์บนคีย์บอร์ด', 'แอปมี 3 ภาษา ไทย อังกฤษ จีน เลือกตามภาษาของเครื่อง เปลี่ยนได้ในเมนูตั้งค่า', 'บันทึกด่วนเข้าใจคำไทย อังกฤษ จีน ปนกันได้']],
@@ -2216,11 +2218,33 @@ function signOut(){
     auth.clear(); await idb.clearAll(); location.reload();
   });
 }
-async function startGoogle(ok){
+// บัญชี Google ที่เคยเข้าสู่ระบบในเครื่องนี้ (เก็บแค่อีเมล ไว้ให้แตะเลือกตอนล็อกอิน)
+function knownEmails(){
+  let a = []; try { a = JSON.parse(localStorage.getItem('emails') || '[]'); } catch {}
+  const old = localStorage.getItem('lastEmail'); if (old) { if (!a.includes(old)) a.unshift(old); localStorage.removeItem('lastEmail'); localStorage.setItem('emails', JSON.stringify(a)); }
+  return a.filter(Boolean);
+}
+function rememberEmail(e){ const a = knownEmails().filter(x => x !== e); a.unshift(e); localStorage.setItem('emails', JSON.stringify(a.slice(0, 10))); }
+function forgetEmail(e){ localStorage.setItem('emails', JSON.stringify(knownEmails().filter(x => x !== e))); }
+function accountDialog(){
+  const list = knownEmails();
+  dialog(`<h3>เลือกบัญชี Google</h3>
+    <div class="accts">${list.map(e => `<div class="acct"><button class="mi" value="use:${esc(e)}"><span class="av">${esc(e[0].toUpperCase())}</span><span>${esc(e)}</span></button><button type="button" class="x" data-forget="${esc(e)}" aria-label="เอาออกจากรายการ">×</button></div>`).join('')}
+    <button class="mi" value="other"><span class="av">+</span><span>ใช้บัญชีอื่น</span></button></div>
+    <p class="small muted">รายชื่อนี้เก็บในเครื่องนี้เท่านั้น กด × เพื่อเอาออก</p>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button></div>`, v => {
+    if (v && v.startsWith('use:')) startGoogle(true, v.slice(4));
+    else if (v === 'other') startGoogle(true, '', true);
+  });
+  $('dlgForm').querySelectorAll('[data-forget]').forEach(b => b.onclick = () => { forgetEmail(b.dataset.forget); const d = $('dlg'); dlgCb = null; d.close(); if (knownEmails().length) accountDialog(); });
+}
+async function startGoogle(ok, hint, choose){
   if (!CFG.GOOGLE_CLIENT_ID) { toast('ยังไม่ได้ตั้งค่า Google Client ID'); return; }
+  // เคยมีบัญชีในเครื่องนี้: ให้แตะเลือก
+  if (!ok && knownEmails().length) { accountDialog(); return; }
   // แอปบนหน้าโฮม: บอกก่อนว่าครั้งแรกต้องพิมพ์อีเมลเอง (ไม่มีรายชื่อบัญชีจากเบราว์เซอร์)
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  if (!ok && standalone && !localStorage.getItem('lastEmail')) {
+  if (!ok && standalone) {
     dialog(`<h3>เข้าสู่ระบบด้วย Google</h3>
       <p>แอปที่เพิ่มไว้หน้าโฮมจะแยกการล็อกอินจากเบราว์เซอร์ จึงต้องใส่อีเมลและรหัสผ่าน Google ครั้งแรกครั้งเดียว (iPhone เติมรหัสผ่านที่บันทึกไว้ให้ได้) หลังจากนั้นแอปจะจำไว้</p>
       <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">ไปต่อ</button></div>`, v => { if (v === 'ok') startGoogle(true); });
@@ -2228,13 +2252,13 @@ async function startGoogle(ok){
   }
   if (S.mode === 'demo') await kv.set('carry', 1); // ย้ายรายการที่บันทึกก่อนล็อกอินขึ้นชีตหลังล็อกอินเสร็จ
   await kv.set('mode', 'google');
-  auth.login();
+  auth.login(false, { hint, choose });
 }
 
 /* ---------- ผูกเหตุการณ์ ---------- */
 function bind(){
   $('btnGoogle').onclick = () => startGoogle();
-  $('pwaNote').hidden = !((matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) && !localStorage.getItem('lastEmail'));
+  $('pwaNote').hidden = !((matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) && !knownEmails().length);
   $('btnDemo').onclick = enterLocal;
   $('keys').onclick = e => { const b = e.target.closest('[data-k]'); if (b) pressKey(b.dataset.k); };
   $('amount').addEventListener('input', updateAmt);
@@ -2338,7 +2362,7 @@ async function start(){
   const jm = location.hash.match(/^#join=([\w-]{3,})/); if (jm) { setPendingJoin(decodeURIComponent(jm[1])); history.replaceState(null, '', location.pathname + location.search); }
   const r = auth.consumeRedirect();
   await loadLocal();
-  if (S.email) localStorage.setItem('lastEmail', S.email);
+  if (S.email) rememberEmail(S.email);
   if (r && r.ok) { S.mode = 'google'; await kv.set('mode','google'); }
   const silentFail = r && /interaction_required|login_required|consent_required|account_selection_required/.test(r.error);
   if (r && r.error && silentFail) S.needLogin = true;
