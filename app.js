@@ -2319,7 +2319,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.15.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.15.1', '15 ธ.ค. 2569', ['ปุ่มกล้องถ่ายหรือเลือกรูปสลิป แล้วอ่านตัวหนังสือในเครื่อง (ไทย+อังกฤษ) ใช้ได้ทุกเครื่อง ไม่ใช้ AI ไม่อัปโหลดรูป', 'ตัวอ่านสลิปโหลดครั้งแรกประมาณ 8 MB แล้วใช้ตอนไม่มีเน็ตได้']],
+  ['0.15.1', '15 ธ.ค. 2569', ['ปุ่มกล้องถ่ายหรือเลือกรูปสลิป แล้วอ่านตัวหนังสือในเครื่อง (ไทย+อังกฤษ) ใช้ได้ทุกเครื่อง ไม่ใช้ AI ไม่อัปโหลดรูป', 'ตัวอ่านสลิปโหลดครั้งแรกประมาณ 8 MB แล้วใช้ตอนไม่มีเน็ตได้', 'ตั้งค่า: เลือกธีม ตามเครื่อง สว่าง หรือมืด']],
   ['0.15.0', '15 ธ.ค. 2569', ['ปุ่มกล้องแทนปุ่ม “กรอก”: สแกนสลิปหรือใบเสร็จด้วยการสแกนข้อความของเครื่อง (ไม่ใช้ AI) แล้วแยกเป็นรายการให้', 'ใบเสร็จ: เลือกบันทึกแยกทีละรายการ หรือรวมเป็นรายการเดียว', 'พิมพ์แล้วกด Enter เพื่อกรอก']],
   ['0.14.0', '15 ธ.ค. 2569', ['ปุ่ม ⋯ มุมขวาบนย้ายไปเป็นแท็บ “ตั้งค่า” ด้านล่าง จัดเป็นกลุ่ม บัญชี การบันทึก ข้อมูล แอป', '“มีอะไรใหม่” แสดงแค่เวอร์ชันล่าสุด เวอร์ชันเก่าพับไว้', 'แก้หน้าค้างในภาษาอังกฤษและจีนตอนเปิดหน้าตั้งงบ']],
   ['0.13.4', '15 ธ.ค. 2569', ['พูด “ฝากเงิน” หรือ “ถอนเงิน” เป็นการโอนระหว่างเงินสดกับธนาคาร และหน้าตรวจทานเลือก “โอน” ได้', 'กระเป๋าที่พูดในรายการหนึ่งไม่ติดไปรายการอื่น และโน้ตไม่เหลือคำค้างอย่าง “ใน”', 'พูดเงินเป็นคำได้ เช่น “ห้าร้อย” “สองพันห้า” และรู้จักคำที่พูดบ่อยมากขึ้น', 'iPhone: กดไมค์แล้วมีลูกศรชี้ไปที่ไมค์บนคีย์บอร์ด']],
@@ -2440,7 +2440,7 @@ async function switchBook(id){
   localStorage.setItem('book', id); localStorage.removeItem('homeWal'); location.reload();
 }
 // หน้าตั้งค่า (แท็บล่างสุด) รวมทุกอย่างที่เคยอยู่ในเมนู ⋯ จัดเป็นกลุ่ม
-const SET_IC = { sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
+const SET_IC = { theme: '🌓', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
 const setRow = (k, label, val) => `<button type="button" class="srow" data-set="${k}"><span class="sic">${SET_IC[k] || ''}</span><span class="slab">${label}</span>${val ? `<span class="sval">${val}</span>` : ''}<span class="schev">›</span></button>`;
 const setLink = (k, label, href) => `<a class="srow" href="${esc(href)}" target="_blank" rel="noopener"><span class="sic">${SET_IC[k]}</span><span class="slab">${label}</span><span class="schev">↗</span></a>`;
 async function renderSettings(){
@@ -2469,6 +2469,7 @@ async function renderSettings(){
       <label class="srow"><span class="sic">${SET_IC.auto}</span><span class="slab">สำรองอัตโนมัติวันละครั้ง</span><input type="checkbox" class="sw" id="autoBk" ${bkAuto ? 'checked' : ''}></label>` : ''}</div>
     <h4 class="shead">แอป</h4><div class="sgroup">
       <label class="srow"><span class="sic">${SET_IC.lang}</span><span class="slab">ภาษา</span><select id="langSel">${Object.entries(I18.LANGS).map(([k, v]) => `<option value="${k}"${k === I18.LANG ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="srow"><span class="sic">${SET_IC.theme}</span><span class="slab">ธีม</span><select id="themeSel">${[['', 'ตามเครื่อง'], ['light', 'สว่าง'], ['dark', 'มืด']].map(([k, v]) => `<option value="${k}"${k === (localStorage.getItem('theme') || '') ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       ${'Notification' in window && Notification.permission !== 'granted' && g ? setRow('notif', 'เปิดแจ้งเตือนบนเครื่อง') : ''}
       ${setRow('news', 'มีอะไรใหม่', APP_VERSION)}
       ${feedbackForm() ? setRow('feedback', 'ส่งฟีดแบ็ก / แจ้งปัญหา') : ''}
@@ -2478,6 +2479,7 @@ async function renderSettings(){
     <div class="sgroup"><button type="button" class="srow sdanger" data-set="signout"><span class="slab">${g ? 'ออกจากระบบ' : 'ล้างข้อมูลในเครื่องนี้'}</span></button></div>
     <p class="sver">เวอร์ชัน ${APP_VERSION} <span class="beta">${APP_STAGE}</span></p>`;
   const ab = $('autoBk'); if (ab) ab.onchange = () => { kv.set('autoBackup', ab.checked); toast(ab.checked ? 'เปิดสำรองอัตโนมัติแล้ว' : 'ปิดสำรองอัตโนมัติแล้ว'); };
+  const th = $('themeSel'); if (th) th.onchange = () => { const v = th.value; if (v) localStorage.setItem('theme', v); else localStorage.removeItem('theme'); document.documentElement.style.colorScheme = v; };
   const ls = $('langSel'); if (ls) ls.onchange = () => { sessionStorage.setItem('reopen', 'settings'); I18.setLang(ls.value); }; // เปลี่ยนภาษาแล้วกลับมาหน้าตั้งค่าเดิม
 }
 function settingsAction(v){
