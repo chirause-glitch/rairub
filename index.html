@@ -44,34 +44,29 @@
         <button data-type="รายรับ">รายรับ</button>
         <button data-type="โอน">โอน</button>
       </div>
-      <p id="editNote" class="editnote" hidden>กำลังแก้ไขรายการ</p>
-      <label class="amount">
-        <span>฿</span>
-        <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="จำนวนเงิน">
-      </label>
-      <div id="catBlock">
-        <div class="cats" id="cats"></div>
-      </div>
-      <div class="field">
-        <span class="lbl" id="walletLbl">กระเป๋า</span>
-        <div class="chips" id="walletChips"></div>
-      </div>
-      <div class="field" id="toWalletField" hidden>
-        <span class="lbl">ไปที่</span>
-        <div class="chips" id="toWalletChips"></div>
-      </div>
-      <div class="row2">
-        <label class="field"><span class="lbl">วันที่</span><input type="date" id="date"></label>
-        <label class="field"><span class="lbl">โน้ต</span><input id="note" autocomplete="off" placeholder="ไม่ใส่ก็ได้"></label>
-      </div>
-      <div class="actions">
-        <button id="btnSave" class="btn primary big">บันทึก</button>
-        <button id="btnCancelEdit" class="btn ghost" hidden>ยกเลิก</button>
-        <button id="btnDelete" class="btn danger" hidden>ลบ</button>
-      </div>
       <div class="totals" id="todayTotals"></div>
-      <h2 class="sub">ล่าสุด</h2>
-      <div id="recent" class="list"></div>
+      <div id="catBlock"><div class="cats" id="cats"></div></div>
+      <div id="trfBlock" class="trf" hidden>
+        <span class="lbl">จากกระเป๋า</span><div class="wgrid" id="fromGrid"></div>
+        <span class="lbl">ไปที่</span><div class="wgrid" id="toWalletChips"></div>
+      </div>
+      <div class="pad" id="pad">
+        <div class="editbar" id="editBar" hidden><span id="editNote">กำลังแก้ไขรายการ</span><button id="btnCancelEdit" type="button">ยกเลิก</button><button id="btnDelete" type="button" class="del">ลบ</button></div>
+        <div class="amtrow">
+          <label class="amount"><small id="amtCat"></small><input id="amount" inputmode="none" autocomplete="off" placeholder="0" aria-label="จำนวนเงิน"><small id="amtEq"></small></label>
+        </div>
+        <div class="opts">
+          <input id="note" autocomplete="off" placeholder="โน้ต (ไม่ใส่ก็ได้)" aria-label="โน้ต">
+          <label class="datebtn"><span id="dateLbl">วันนี้</span><input type="date" id="date" aria-label="วันที่"></label>
+        </div>
+        <div class="chips" id="walletChips" aria-label="กระเป๋า"></div>
+        <div class="keys" id="keys">
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="back" class="op" aria-label="ลบตัวเลข">⌫</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="+" class="op">+</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="-" class="op">−</button>
+          <button type="button" data-k=".">.</button><button type="button" data-k="0">0</button><button type="button" data-k="clear" class="op small">ล้าง</button><button type="button" id="btnSave" class="ok" aria-label="บันทึก">✓</button>
+        </div>
+      </div>
     </section>
 
     <!-- ประวัติ -->
@@ -81,10 +76,11 @@
         <strong class="monthlbl"></strong>
         <button class="iconbtn" data-month="1" aria-label="เดือนถัดไป">›</button>
       </div>
+      <div class="kpis two" id="histKpi"></div>
       <div class="hbar"><input id="search" type="search" placeholder="ค้นหา หมวด กระเป๋า โน้ต" class="search"><button id="btnCal" type="button" class="iconbtn calbtn" aria-label="ปฏิทิน"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button></div>
       <div id="cal" class="cal" hidden></div>
       <div id="dayFilter" class="dayfilter" hidden><span id="dayFilterLbl"></span><button id="btnDayClear" type="button">ดูทั้งเดือน</button></div>
-      <div id="historyList"></div>
+      <div id="historyList" class="timeline"></div>
     </section>
 
     <!-- กระเป๋า -->
@@ -135,6 +131,8 @@
       <div id="expBars" class="bars"></div>
       <h2 class="sub">รายรับตามหมวด</h2>
       <div id="incBars" class="bars"></div>
+      <h2 class="sub">ยอดสุทธิ 12 เดือน (รับ − จ่าย)</h2>
+      <div id="netChart" class="bars netchart"></div>
       <h2 class="sub">ตามกระเป๋า (เข้า − ออก)</h2>
       <div id="walBars" class="bars"></div>
       <button id="btnExport" class="btn ghost wide">ส่งออก Excel / PDF</button>
