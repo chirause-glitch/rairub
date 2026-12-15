@@ -662,7 +662,22 @@ const micOn = on => { $('btnMic').classList.toggle('rec', on); $('btnMic').setAt
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function micToggle(){
   if (micSR) { try { micSR.stop(); } catch {} return; }
+  if (useKbMic()) { kbDictate($('quick'), t => micHint(t), () => runQuick()); return; }
   micBrowser(); // บันทึกรายการใช้ระบบในเครื่องเท่านั้น ไม่ใช้ AI (เร็ว ไม่ต้องมีเน็ต)
+}
+// iPhone/iPad: เปิดคีย์บอร์ดให้ใช้ไมค์บนคีย์บอร์ด (ไม่ต้องขออนุญาตไมค์ทุกครั้ง)
+// พูดจบแล้วข้อความหยุดเปลี่ยน 2 วินาที แอปกรอก/ถามให้เอง
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const useKbMic = () => localStorage.getItem('kbMic') ? localStorage.getItem('kbMic') === '1' : isIOS();
+function kbDictate(inp, hint, done){
+  hint('แตะไมค์บนคีย์บอร์ด แล้วพูดได้เลย พูดจบแล้วแอปจะกรอกให้เอง');
+  inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch {}
+  let t = 0, last = inp.value;
+  const fire = () => { if (inp.value.trim() && inp.value !== last) { off(); inp.blur(); done(); } };
+  const onIn = () => { clearTimeout(t); t = setTimeout(fire, 2000); };
+  const off = () => { clearTimeout(t); inp.removeEventListener('input', onIn); inp.removeEventListener('blur', onBlur); };
+  const onBlur = () => setTimeout(() => { if (document.activeElement !== inp) off(); }, 300);
+  inp.addEventListener('input', onIn); inp.addEventListener('blur', onBlur);
 }
 const errText = e => String((e && e.message) || e || '').slice(0, 220);
 // พูดแล้วแปลงเป็นข้อความในเครื่อง (ระบบรู้จำเสียงของเบราว์เซอร์) แล้วค่อยส่งข้อความไปวิเคราะห์
@@ -998,6 +1013,7 @@ function renderAsk(){
   $('askMic').onclick = () => {
     if (micSR) { try { micSR.stop(); } catch {} return; }
     askCancel(); // แตะไมค์ = ยกเลิกคำถามที่กำลังรอ
+    if (useKbMic()) { kbDictate($('askIn'), t => ui.hint(t), () => { const t = $('askIn').value.trim(); $('askIn').value = ''; if (t) runAsk({ text: t }); }); return; }
     if (srListen({ ...ui, text: t => { $('askIn').value = t; } }, t => { $('askIn').value = ''; runAsk({ text: t }); })) return;
     ui.hint('แตะช่องพิมพ์ แล้วกดไมค์บนคีย์บอร์ดเพื่อพูด จากนั้นกด “ถาม”'); $('askIn').focus();
   };
@@ -2139,8 +2155,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.13.2', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.13.3', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.13.3', '15 ธ.ค. 2569', ['iPhone: แตะไมค์ในแอปแล้วเปิดคีย์บอร์ดให้พูดด้วยไมค์บนคีย์บอร์ด ไม่ต้องขออนุญาตไมค์ทุกครั้ง พูดจบแล้วแอปกรอกหรือถามให้เอง']],
   ['0.13.2', '15 ธ.ค. 2569', ['เอา SlipOK ออกจากแอป สลิปยังตรวจ QR ซ้ำและให้อีกฝ่ายยืนยันเหมือนเดิม']],
   ['0.13.1', '15 ธ.ค. 2569', ['ไมค์หยุดฟังเองเมื่อพูดจบ แล้วกรอกให้ทันที', 'พูดรายรับได้ เช่น “เก็บเงินตกได้ 100” “ถูกหวย 2000” “แม่ให้ 500” และเปลี่ยนรายรับ/รายจ่ายได้ในหน้าตรวจทาน', 'ผู้ช่วยที่หน้าแรก: ไมค์แปลงเป็นข้อความก่อนถาม ตอบเร็วขึ้น กดคำถามใหม่หรือไมค์เพื่อยกเลิกคำถามเดิม']],
   ['0.13.0', '15 ธ.ค. 2569', ['บันทึกด้วยเสียงแบบออฟไลน์ ไม่ใช้ AI: เร็ว ไม่ต้องรอ', 'พูดหรือพิมพ์หลายรายการในครั้งเดียว เช่น “ข้าว 50 กาแฟ 65 เงินสด” แล้วตรวจทานก่อนบันทึกทั้งหมด', 'Gemini ใช้เฉพาะผู้ช่วยถามตอบที่หน้าแรก']],
