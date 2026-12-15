@@ -1498,7 +1498,7 @@ function renderShared(){
   const pend = pendingShIds(sid);
   const row = t => { const v = (sign.get(t.type) || 0) * t.amount; const mine = t.by === me();
     const dec = t.status === SS_WAIT && canDecide(w, c, t), so = slipOnly(w);
-    const btns = t.status === SS_WAIT ? (dec ? `<button type="button" class="btn primary" data-shok="${esc(t.id)}">ยืนยัน</button><button type="button" class="btn" data-shno="${esc(t.id)}">ปฏิเสธ</button>${t.qr && slipokReady() && !/^SlipOK ผ่าน/.test(t.check) ? `<button type="button" class="btn" data-shso="${esc(t.id)}">ตรวจด้วย SlipOK</button>` : ''}` : '') + (mine || (iConfirm && !so) ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '') : (iConfirm && !so ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '');
+    const btns = t.status === SS_WAIT ? (dec ? `<button type="button" class="btn primary" data-shok="${esc(t.id)}">ยืนยัน</button><button type="button" class="btn" data-shno="${esc(t.id)}">ปฏิเสธ</button>` : '') + (mine || (iConfirm && !so) ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '') : (iConfirm && !so ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '');
     return `<div class="wait shtx ${t.status === SS_NO ? 'off' : ''}"><span class="mid"><b>${esc(t.type)}${t.status === SS_WAIT ? ' <span class="pend">รอยืนยัน</span>' : t.status === SS_NO ? ' <span class="pend">ปฏิเสธ</span>' : ''}${pend.has(t.id) ? ' <span class="pend">รอซิงค์</span>' : ''}</b><small>${esc(dayLabel(t.date))} · ${esc(memName(w, t.by))}${t.note ? ' · ' + esc(t.note) : ''}</small>${t.slip ? `<a class="slip" href="${esc(t.slip)}" target="_blank" rel="noopener">ดูสลิป</a>${slipBadge(t)}` : ''}${t.check ? `<small class="chk ${/ผ่าน/.test(t.check) && !/ไม่ผ่าน/.test(t.check) ? 'ok' : 'bad'}">${esc(t.check)}</small>` : ''}</span><span class="amt ${v > 0 ? (debt ? 'exp' : 'inc') : (debt ? 'inc' : 'exp')}">${esc((v >= 0 ? '+' : '−') + '฿' + nf.format(Math.abs(t.amount)))}</span>${btns ? `<span class="wbtn">${btns}</span>` : ''}</div>`; };
   const waiting = txs.filter(t => t.status === SS_WAIT);
   $('shTxList').innerHTML = (waiting.length ? '<h2 class="sub">รอยืนยัน</h2>' + waiting.map(row).join('') + '<h2 class="sub">ทั้งหมด</h2>' : '')
@@ -1536,7 +1536,7 @@ function newSharedDialog(){
     <label><span data-k="openlbl">ยอดหนี้ตั้งต้น</span><input name="opening" inputmode="decimal" placeholder="0"></label>
     <label><span data-k="emlbl">อีเมล Google ของอีกฝ่าย</span><textarea name="emails" rows="2" placeholder="ไม่ใส่ก็ได้ ส่งลิงก์/QR ชวนทีหลังได้"></textarea></label>
     <label><span>ชื่อเรียกของคุณในกระเป๋านี้</span><input name="myname" maxlength="30" placeholder="ไม่ใส่ก็ได้"></label>
-    <label class="chk"><input type="checkbox" name="slipOnly"> <span>ต้องแนบสลิปเท่านั้น<small>ยอดตั้งต้นใส่ได้ครั้งเดียวตอนนี้ หลังจากนั้นทุกรายการต้องแนบสลิปที่มี QR ไม่ซ้ำ และให้อีกฝ่ายกดยืนยัน (หรือ SlipOK ตรวจผ่าน) ยอดจึงเปลี่ยน รายการที่ยืนยันแล้วลบไม่ได้</small></span></label>
+    <label class="chk"><input type="checkbox" name="slipOnly"> <span>ต้องแนบสลิปเท่านั้น<small>ยอดตั้งต้นใส่ได้ครั้งเดียวตอนนี้ หลังจากนั้นทุกรายการต้องแนบสลิปที่มี QR ไม่ซ้ำ และให้อีกฝ่ายกดยืนยัน ยอดจึงเปลี่ยน รายการที่ยืนยันแล้วลบไม่ได้</small></span></label>
     <p data-k="hint"></p>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">สร้างและเชิญ</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
@@ -1723,49 +1723,6 @@ async function doRestore(data, pick){
   for (const sid of pick.sh) { await shChat(sid, 'กู้คืนรายการและแชทจากข้อมูลสำรองวันที่ ' + data.at); await shLog(sid, 'กู้คืนรายการและแชทจากข้อมูลสำรองวันที่ ' + data.at); }
   await sync(); renderAll(); toast('กู้คืนแล้ว');
 }
-/* ---------- SlipOK (ไม่บังคับ แต่ละคนใช้บัญชีของตัวเอง) ---------- */
-// key เก็บในเครื่องนี้เท่านั้น ไม่ขึ้นชีต ไม่อยู่ในโค้ด
-const slipokCfg = () => { try { return JSON.parse(localStorage.getItem('slipok') || 'null'); } catch { return null; } };
-const slipokReady = () => { const c = slipokCfg(); return !!(c && c.branch && c.key); };
-async function slipokCheck(qr, amount){
-  const c = slipokCfg(); if (!c) return { ok: false, text: '' };
-  let res, j = {};
-  try {
-    res = await fetch('https://api.slipok.com/api/line/apikey/' + encodeURIComponent(c.branch), { method: 'POST',
-      headers: { 'x-authorization': c.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ data: qr, amount, log: false }) });
-    j = await res.json().catch(() => ({}));
-  } catch (e) { console.error(e); return { ok: false, text: 'SlipOK เชื่อมต่อไม่ได้ รออีกฝ่ายยืนยัน' }; }
-  const d = j.data || {};
-  if (res.ok && (j.success || d.success)) {
-    const who = x => s(x && (x.displayName || x.name));
-    return { ok: true, text: 'SlipOK ผ่าน ฿' + nf.format(num(d.amount) || amount) + (who(d.sender) ? ' · ' + who(d.sender) + ' → ' + who(d.receiver) : '') + (d.transRef ? ' · ' + d.transRef : '') };
-  }
-  const msg = { 1002: 'key ไม่ถูกต้อง', 1003: 'แพ็กเกจหมดอายุ', 1004: 'โควตาเดือนนี้หมด', 1006: 'รูปไม่ถูกต้อง', 1007: 'ไม่พบ QR', 1008: 'QR ไม่ใช่สลิปโอนเงิน', 1009: 'ธนาคารขัดข้องชั่วคราว', 1010: 'ธนาคารยังไม่อัปเดต ลองใหม่ภายหลัง', 1011: 'ไม่พบรายการโอนนี้ในธนาคาร', 1012: 'สลิปซ้ำ', 1013: 'ยอดเงินไม่ตรงกับสลิป' }[j.code] || s(j.message) || 'HTTP ' + res.status;
-  return { ok: false, text: 'SlipOK ไม่ผ่าน: ' + msg };
-}
-async function shSlipokVerify(sid, id){
-  const w = shGet(sid), t = w.tx.get(id); if (!t || !t.qr) return;
-  toast('กำลังตรวจสลิปกับ SlipOK…');
-  const r = await slipokCheck(t.qr, t.amount);
-  await saveSh(sid, 'tx', { ...t, check: r.text, updatedAt: nowStamp() });
-  if (r.ok && canDecide(w, shCalc(w), t)) await shDecide(sid, id, true); else { renderShared(); toast(r.text, !r.ok); }
-}
-function slipokDialog(){
-  const c = slipokCfg() || {};
-  dialog(`<h3>ตรวจสลิปกับธนาคารด้วย SlipOK</h3>
-    <p class="small">ไม่บังคับ ใช้บัญชี SlipOK ของคุณเอง (แพ็กฟรีตรวจได้เดือนละ 100 สลิป) ถ้าไม่ใส่ แอปยังตรวจ QR ซ้ำ และให้อีกฝ่ายกดยืนยันเหมือนเดิม</p>
-    <a class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;color:inherit" href="https://slipok.com/" target="_blank" rel="noopener">สมัคร SlipOK (เปิดเว็บ slipok.com)</a>
-    <label><span>Branch ID</span><input name="branch" inputmode="numeric" autocomplete="off" value="${esc(c.branch || '')}"></label>
-    <label><span>API key</span><input name="key" autocomplete="off" value="${esc(c.key || '')}"></label>
-    <p class="small muted">key เก็บในเครื่องนี้เท่านั้น ไม่ขึ้น Google Sheet ใช้หลายเครื่องต้องใส่ทุกเครื่อง</p>
-    <div class="dact">${c.key ? '<button class="btn danger" value="clear" formnovalidate>เลิกใช้</button>' : ''}<button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
-    if (v === 'clear') { localStorage.removeItem('slipok'); toast('เลิกใช้ SlipOK แล้ว'); return; }
-    if (v !== 'ok') return;
-    const branch = f.branch.value.trim(), key = f.key.value.trim();
-    if (!branch || !key) { toast('ใส่ Branch ID และ API key ให้ครบ'); return; }
-    localStorage.setItem('slipok', JSON.stringify({ branch, key })); toast('บันทึกแล้ว สลิปที่แนบจะตรวจกับ SlipOK');
-  });
-}
 /* ---------- ตรวจสลิปซ้ำจาก QR (ฟรี ทำในเครื่อง) ---------- */
 // QR บนสลิปโอนเงินของธนาคารไทยเป็น TLV: แท็ก 00 มีเลขอ้างอิงรายการ (แท็กย่อย 02) และ 51 = TH
 let jsqrP = null;
@@ -1822,7 +1779,7 @@ function shTxDialog(sid){
     <label><span>โน้ต</span><input name="note" maxlength="80"></label></div>
     <label><span>แนบสลิป (รูป)${so ? ' <b class="exp">จำเป็น</b>' : ''}</span><input type="file" name="slip" accept="image/*"${so ? ' required' : ''}></label>
     <p class="slipstat" id="slipStat" hidden></p>
-    <p>${so ? 'ต้องแนบสลิปที่มี QR ของธนาคาร รายการจะรอให้อีกฝ่ายยืนยัน' + (slipokReady() ? ' หรือนับทันทีถ้า SlipOK ตรวจผ่าน' : '') : iConfirm ? 'คุณเป็นผู้ยืนยัน รายการของคุณนับทันที' : 'รายการจะขึ้นสถานะ “รอยืนยัน” จนกว่า ' + esc(memName(w, c.confirmer)) + ' จะกดยืนยัน'}</p>
+    <p>${so ? 'ต้องแนบสลิปที่มี QR ของธนาคาร รายการจะรอให้อีกฝ่ายยืนยัน' : iConfirm ? 'คุณเป็นผู้ยืนยัน รายการของคุณนับทันที' : 'รายการจะขึ้นสถานะ “รอยืนยัน” จนกว่า ' + esc(memName(w, c.confirmer)) + ' จะกดยืนยัน'}</p>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
     const raw = f.amount.value.trim(); const neg = /^[-−]/.test(raw); let amount = parseAmount(raw.replace(/^[-−]/, ''));
@@ -1842,8 +1799,7 @@ function shTxDialog(sid){
       try { slip = await uploadSlip(sid, file); } catch (e) { console.error(e); toast('อัปโหลดสลิปไม่สำเร็จ'); return; }
     }
     let okNow = iConfirm && !so;
-    if (qr && slipokReady()) { toast('กำลังตรวจสลิปกับ SlipOK…'); const r = await slipokCheck(qr, amount); check = r.text; if (r.ok && so) okNow = true; }
-    const t = { id: uid(), date: f.date.value || today(), type, amount, note: f.note.value.trim(), by: me(), status: okNow ? SS_OK : SS_WAIT, cBy: okNow ? (so ? 'SlipOK' : me()) : '', cAt: okNow ? nowStamp() : '', slip, slipRef, qr, check, createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false };
+    const t = { id: uid(), date: f.date.value || today(), type, amount, note: f.note.value.trim(), by: me(), status: okNow ? SS_OK : SS_WAIT, cBy: okNow ? me() : '', cAt: okNow ? nowStamp() : '', slip, slipRef, qr, check, createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false };
     await saveSh(sid, 'tx', t);
     if (!okNow) await shChat(sid, `แจ้ง${type} ฿${nf.format(amount)}${slip ? ' (แนบสลิป)' : ''}${check ? ' · ' + check : ''} รอยืนยัน`, t.id);
     else if (so) await shChat(sid, `${type} ฿${nf.format(amount)} · ${check} นับยอดแล้ว`, t.id);
@@ -2183,8 +2139,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.13.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.13.2', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.13.2', '15 ธ.ค. 2569', ['เอา SlipOK ออกจากแอป สลิปยังตรวจ QR ซ้ำและให้อีกฝ่ายยืนยันเหมือนเดิม']],
   ['0.13.1', '15 ธ.ค. 2569', ['ไมค์หยุดฟังเองเมื่อพูดจบ แล้วกรอกให้ทันที', 'พูดรายรับได้ เช่น “เก็บเงินตกได้ 100” “ถูกหวย 2000” “แม่ให้ 500” และเปลี่ยนรายรับ/รายจ่ายได้ในหน้าตรวจทาน', 'ผู้ช่วยที่หน้าแรก: ไมค์แปลงเป็นข้อความก่อนถาม ตอบเร็วขึ้น กดคำถามใหม่หรือไมค์เพื่อยกเลิกคำถามเดิม']],
   ['0.13.0', '15 ธ.ค. 2569', ['บันทึกด้วยเสียงแบบออฟไลน์ ไม่ใช้ AI: เร็ว ไม่ต้องรอ', 'พูดหรือพิมพ์หลายรายการในครั้งเดียว เช่น “ข้าว 50 กาแฟ 65 เงินสด” แล้วตรวจทานก่อนบันทึกทั้งหมด', 'Gemini ใช้เฉพาะผู้ช่วยถามตอบที่หน้าแรก']],
   ['0.12.1', '15 ธ.ค. 2569', ['ไมค์: แสดงข้อความที่ Gemini ได้ยินในช่องพิมพ์ เตือนเมื่อไมค์ไม่ได้รับเสียง และแก้การอัดเสียงบน iPhone']],
@@ -2312,7 +2269,6 @@ async function menuDialog(){
       <label class="mi chk"><input type="checkbox" id="autoBk" ${bkAuto ? 'checked' : ''}> สำรองอัตโนมัติวันละครั้ง (เก็บ ${BK_KEEP} ชุดล่าสุด)</label>` : ''}
       <label class="mi lang"><span>ภาษา</span><select id="langSel">${Object.entries(I18.LANGS).map(([k, v]) => `<option value="${k}"${k === I18.LANG ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <button class="mi" value="gemini">ผู้ช่วย AI (Gemini) ${geminiOn() ? '· เปิดใช้อยู่' : '· ไม่บังคับ'}</button>
-      ${S.mode === 'google' ? `<button class="mi" value="slipok">ตรวจสลิปกับธนาคาร (SlipOK) ${slipokReady() ? '· เปิดใช้อยู่' : '· ไม่บังคับ'}</button>` : ''}
       ${'Notification' in window && Notification.permission !== 'granted' && S.mode === 'google' ? '<button class="mi" value="notif">เปิดแจ้งเตือนบนเครื่อง (บัญชีร่วม)</button>' : ''}
       ${feedbackForm() ? '<button class="mi" value="feedback">ส่งฟีดแบ็ก / แจ้งปัญหา</button>' : ''}
       <button class="mi" value="signout">${S.mode === 'demo' ? 'ล้างข้อมูลในเครื่องนี้' : 'ออกจากระบบ'}</button>
@@ -2322,7 +2278,6 @@ async function menuDialog(){
     <div class="dact"><button class="btn" value="close">ปิด</button></div>`, v => {
     if (v === 'news') changelogDialog();
     if (v === 'feedback') feedbackDialog();
-    if (v === 'slipok') slipokDialog();
     if (v === 'gemini') geminiDialog();
     if (v === 'sync') scheduleSync(0);
     if (v === 'backup') backupNow();
@@ -2437,7 +2392,6 @@ function bind(){
     const sno = e.target.closest('[data-shno]'); if (sno) return shDecide(S.shOpen, sno.dataset.shno, false);
     const sdl = e.target.closest('[data-shdel]'); if (sdl) return shDelete(S.shOpen, sdl.dataset.shdel);
     if (e.target.closest('#btnShManage')) return shManageDialog(S.shOpen);
-    const sso = e.target.closest('[data-shso]'); if (sso) return shSlipokVerify(S.shOpen, sso.dataset.shso);
     const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'signin') startGoogle(); if (a === 'relogin') auth.login(); if (a === 'retry') scheduleSync(0); if (a === 'gorec') { showView('rec'); renderBanners(); window.scrollTo(0,0); } }
   });
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; showView(b.dataset.view); renderBanners(); window.scrollTo(0,0); };
