@@ -593,7 +593,7 @@ function applyQuick(q, src){
 async function runQuick(){
   const text = $('quick').value.trim(); if (!text) return;
   let q = null, src = 'local';
-  if (geminiOn() && navigator.onLine) { $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังถาม Gemini…'; try { q = await geminiParse({ text }); src = 'ai'; } catch (e) { console.error(e); toast(I18.T('Gemini ใช้ไม่ได้ตอนนี้ ใช้แบบในเครื่องแทน') + ' (' + errText(e) + ')', true); } }
+  if (geminiOn() && navigator.onLine) { $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังถาม Gemini…'; try { q = await geminiParse({ text }, t => { $('quickHint').textContent = t; }); src = 'ai'; } catch (e) { console.error(e); toast(I18.T('Gemini ใช้ไม่ได้ตอนนี้ ใช้แบบในเครื่องแทน') + ' (' + errText(e) + ')', true); } }
   if (!q) q = parseQuick(text);
   applyQuick(q, src); $('quick').value = '';
 }
@@ -651,14 +651,14 @@ function voiceToggle(ui, done){
       try { audio = { mime: 'audio/wav', data: await blobB64(await toWav(blob)) }; }
       catch (e) { console.warn('wav', e); audio = { mime: type === 'audio/mp4' ? 'audio/aac' : type, data: await blobB64(blob) }; }
       try { await done(audio); }
-      catch (e) { console.error(e); ui.hint(I18.T('Gemini ฟังไม่สำเร็จ') + ': ' + errText(e), true); }
+      catch (e) { console.error(e); ui.hint(e.status && GEM_BUSY(e.status) ? e.message : I18.T('Gemini ฟังไม่สำเร็จ') + ': ' + errText(e), true); }
     };
     rec.start(250); vT = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 30000);
   }).catch(e => { vBusy = false; ui.on(false);
     ui.hint(e && e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตไมค์ ไปที่ ตั้งค่า > Safari (หรือเบราว์เซอร์ที่ใช้) > ไมโครโฟน แล้วเลือก อนุญาต หรือใช้ไมค์บนคีย์บอร์ดแทน' : I18.T('เปิดไมค์ไม่ได้') + ': ' + errText(e && (e.name + ' ' + e.message)), true); });
 }
 function micGemini(){
-  voiceToggle({ hint: micHint, on: micOn, noMic: () => $('quick').focus() }, async audio => applyQuick(await geminiParse({ audio }), 'ai'));
+  voiceToggle({ hint: micHint, on: micOn, noMic: () => $('quick').focus() }, async audio => applyQuick(await geminiParse({ audio }, t => micHint(t)), 'ai'));
 }
 function micBrowser(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -678,17 +678,43 @@ function micBrowser(){
 /* ---------- Gemini (ไม่บังคับ ใช้ key ของแต่ละคน) ---------- */
 const gemCfg = () => { try { return JSON.parse(localStorage.getItem('gemini') || 'null'); } catch { return null; } };
 const geminiOn = () => { const c = gemCfg(); return !!(c && c.key && c.on !== false); };
-async function geminiCall(cfg, parts, temp = 0){
-  const model = cfg.model || 'gemini-flash-latest';
+// Gemini ฟรีมักตอบ 503/429 ตอนคนใช้เยอะ: ลองซ้ำรุ่นเดิม 1 ครั้ง แล้วสลับไปรุ่น flash อื่นที่ key นี้ใช้ได้
+const GEM_BUSY = st => st === 503 || st === 429 || st === 500 || st === 504;
+let gemModels = null;
+async function gemAlternates(cfg, cur){
+  if (!gemModels) { try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': cfg.key } });
+    const j = await r.json(); gemModels = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''))
+      .filter(n => /flash/.test(n) && !/image|tts|live|audio|embed|thinking|preview|exp/.test(n));
+  } catch { gemModels = []; } }
+  const rank = n => (/-latest$/.test(n) ? 0 : 1) * 100 - (parseFloat((n.match(/(\d+(\.\d+)?)/) || [0, 0])[1]) || 0) + (/lite/.test(n) ? 0.5 : 0);
+  const list = ['gemini-flash-lite-latest', 'gemini-flash-latest', ...gemModels.sort((a, b) => rank(a) - rank(b))];
+  return [...new Set(list)].filter(n => n !== cur && (!gemModels.length || gemModels.includes(n))).slice(0, 2);
+}
+async function geminiOnce(cfg, model, parts, temp){
   const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
     body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: temp } }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + ((j.error && j.error.message) || ''));
+  if (!r.ok) { const e = new Error('HTTP ' + r.status + ' ' + ((j.error && j.error.message) || '')); e.status = r.status; throw e; }
   const txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join('');
   return JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());
 }
-async function geminiParse({ text, audio }){
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+async function geminiCall(cfg, parts, temp = 0, onWait){
+  const model = cfg.model || 'gemini-flash-latest';
+  try { return await geminiOnce(cfg, model, parts, temp); }
+  catch (e) { if (!GEM_BUSY(e.status)) throw e;
+    if (onWait) onWait('Gemini คนใช้เยอะ กำลังลองใหม่…'); await sleep(1500);
+    try { return await geminiOnce(cfg, model, parts, temp); } catch (e2) { if (!GEM_BUSY(e2.status)) throw e2; }
+    for (const m of await gemAlternates(cfg, model)) {
+      if (onWait) onWait('Gemini คนใช้เยอะ กำลังลองรุ่นอื่น…');
+      try { return await geminiOnce(cfg, m, parts, temp); } catch (e3) { if (!GEM_BUSY(e3.status) && e3.status !== 404) throw e3; }
+    }
+    const busy = new Error(I18.T('ตอนนี้ Gemini มีคนใช้เยอะมาก ลองใหม่อีกสักครู่ หรือพิมพ์แทนไปก่อน')); busy.status = e.status; throw busy;
+  }
+}
+async function geminiParse({ text, audio }, onWait){
   const cfg = gemCfg();
   const ex = catList(T_EXP).map(c => c.name), inc = catList(T_INC).map(c => c.name), ws = walletList().map(w => w.name);
   const prompt = `คุณช่วยกรอกรายการรายรับรายจ่ายภาษาไทย วันนี้คือ ${today()} เวลา ${nowStamp().slice(11, 16)}
@@ -698,7 +724,7 @@ ${audio ? 'ฟังเสียงที่แนบมา แล้ว' : 'อ
 กระเป๋าที่มี: ${ws.join(', ')}
 เลือก category และ wallet จากรายการที่มีเท่านั้น ถ้าไม่แน่ใจ wallet ให้เว้นว่าง ถ้าไม่บอกวันที่ใช้วันนี้${text ? '\nข้อความ: ' + text : ''}`;
   const parts = [{ text: prompt }]; if (audio) parts.push({ inlineData: { mimeType: audio.mime, data: audio.data } });
-  const j = await geminiCall(cfg, parts);
+  const j = await geminiCall(cfg, parts, 0, onWait);
   const type = [T_EXP, T_INC, T_TRF].includes(j.type) ? j.type : T_EXP;
   const okW = n => ws.includes(n) ? n : '';
   return { type, amount: Math.abs(num(j.amount)) || 0, cat: catOf(s(j.category), type) ? s(j.category) : '', wallet: okW(s(j.wallet)), toWallet: okW(s(j.toWallet)),
@@ -931,7 +957,7 @@ function finSummary(){
     wallets: walletList().map(w => ({ name: w.name, balance: r2(b.get(w.name) || 0) })), budgetsThisMonth: budgets,
     upcoming: waitingTx().slice(0, 10).map(t => ({ date: t.date, type: t.type, category: t.cat, amount: t.amount })) };
 }
-async function geminiAsk({ text, audio }){
+async function geminiAsk({ text, audio }, onWait){
   const lang = ASK_LANG[I18.LANG] || 'English';
   const prompt = `You are a friendly personal-finance assistant inside an income/expense app. Answer in ${lang}.
 Use ONLY the data below (the user's own summary; category and wallet names are in Thai, translate them into ${lang} when answering). Amounts are Thai baht, write them like ฿1,234.
@@ -940,7 +966,7 @@ ${audio ? 'The question is in the attached audio (it may be Thai, English or Chi
 Reply as JSON: {"question":"the question as you understood it, in ${lang}","answer":"your answer"}
 DATA: ${JSON.stringify(finSummary())}`;
   const parts = [{ text: prompt }]; if (audio) parts.push({ inlineData: { mimeType: audio.mime, data: audio.data } });
-  const j = await geminiCall(gemCfg(), parts, 0.4);
+  const j = await geminiCall(gemCfg(), parts, 0.4, onWait);
   return { q: s(j.question) || text || '', a: s(j.answer) };
 }
 const mdLite = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -949,8 +975,8 @@ async function runAsk(input){
   if (askBusy) return; const box = $('askOut');
   if (!navigator.onLine) { box.hidden = false; box.innerHTML = '<p class="warn">ถามผู้ช่วยต้องใช้เน็ต</p>'; return; }
   askBusy = true; box.hidden = false; box.innerHTML = `${input.text ? `<p class="askq">${esc(input.text)}</p>` : ''}<p class="muted askwait">กำลังคิด…</p>`;
-  try { const { q, a } = await geminiAsk(input); box.innerHTML = `<p class="askq">${esc(q)}</p><div class="aska">${mdLite(a)}</div>`; }
-  catch (e) { console.error(e); box.innerHTML = `<p class="warn"><span>ถาม Gemini ไม่สำเร็จ</span>: ${esc(errText(e))}</p>`; }
+  try { const { q, a } = await geminiAsk(input, t => { const w = box.querySelector('.askwait'); if (w) w.textContent = t; }); box.innerHTML = `<p class="askq">${esc(q)}</p><div class="aska">${mdLite(a)}</div>`; }
+  catch (e) { console.error(e); box.innerHTML = e.status && GEM_BUSY(e.status) ? `<p class="warn">${esc(e.message)}</p>` : `<p class="warn"><span>ถาม Gemini ไม่สำเร็จ</span>: ${esc(errText(e))}</p>`; }
   finally { askBusy = false; }
 }
 function renderAsk(){
@@ -2148,8 +2174,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.11.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.11.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.11.1', '15 ธ.ค. 2569', ['Gemini คนใช้เยอะ (503): ลองใหม่ให้เอง แล้วสลับไปใช้รุ่นอื่นอัตโนมัติ']],
   ['0.11.0', '15 ธ.ค. 2569', ['ถามผู้ช่วย AI (Gemini) ที่หน้าแรก: กดคำถามแนะนำแล้วตอบเลย หรือพิมพ์/พูดถามเอง', 'แก้ Gemini ฟังเสียงไม่ได้บน iPhone (แปลงเสียงเป็น WAV ก่อนส่ง) และแสดงสาเหตุเมื่อใช้ไม่ได้']],
   ['0.10.3', '15 ธ.ค. 2569', ['หลายบัญชี Google: ตอนเข้าสู่ระบบแตะเลือกบัญชีที่เคยใช้ในเครื่องนี้ หรือใช้บัญชีอื่น และเอาบัญชีออกจากรายการได้']],
   ['0.10.2', '15 ธ.ค. 2569', ['ส่งฟีดแบ็กในแอปได้แล้ว: เมนูตั้งค่า → ส่งฟีดแบ็ก / แจ้งปัญหา', 'แอปจำอีเมล Google ที่เคยใช้ ล็อกอินครั้งต่อไปไม่ต้องพิมพ์อีเมลใหม่']],
