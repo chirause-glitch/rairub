@@ -159,7 +159,8 @@ const auth = {
     const st = uid(); sessionStorage.setItem('oauthState', st);
     const p = new URLSearchParams({ client_id: CFG.GOOGLE_CLIENT_ID, redirect_uri: this.redirectUri(), response_type: 'token',
       scope: SCOPE, include_granted_scopes: 'true', state: st });
-    if (S.email) p.set('login_hint', S.email);
+    // ใส่อีเมลที่เคยใช้ให้ Google เติมให้เลย (แอปบนหน้าโฮมของ iPhone แยกการล็อกอินจาก Safari จึงไม่มีรายชื่อบัญชีให้เลือก)
+    const hint = S.email || localStorage.getItem('lastEmail'); if (hint) p.set('login_hint', hint);
     if (silent) p.set('prompt', 'none'); // ถ้าเคยอนุญาตแล้ว Google จะส่งกลับมาทันทีโดยไม่ถาม
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p);
   },
@@ -191,7 +192,7 @@ const rng = (title, a1) => encodeURIComponent("'"+title+"'!"+a1);
 async function ensureEmail(){
   if (S.email) return;
   const u = await api('https://openidconnect.googleapis.com/v1/userinfo');
-  S.email = u.email || ''; await kv.set('email', S.email);
+  S.email = u.email || ''; await kv.set('email', S.email); if (S.email) localStorage.setItem('lastEmail', S.email);
 }
 async function ensureSheet(){
   if (S.sheetId) return S.sheetId;
@@ -2062,8 +2063,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.10.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.10.2', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.10.2', '15 ธ.ค. 2569', ['ส่งฟีดแบ็กในแอปได้แล้ว: เมนูตั้งค่า → ส่งฟีดแบ็ก / แจ้งปัญหา', 'แอปจำอีเมล Google ที่เคยใช้ ล็อกอินครั้งต่อไปไม่ต้องพิมพ์อีเมลใหม่']],
   ['0.10.1', '15 ธ.ค. 2569', ['หน้าแนะนำแอป นโยบายความเป็นส่วนตัว และข้อกำหนดการใช้งาน 3 ภาษา ดูได้จากเมนูตั้งค่า']],
   ['0.10.0', '15 ธ.ค. 2569', ['ไมค์ในแอป: แตะครั้งเดียวเริ่มฟัง แตะอีกครั้งหยุด (เดิมต้องกดค้าง ซึ่งใช้บน iPhone ไม่ได้)', 'ถ้าไมค์ใช้ไม่ได้ จะบอกสาเหตุและวิธีแก้ เช่น ยังไม่อนุญาตไมค์ หรือให้ใช้ไมค์บนคีย์บอร์ด', 'แอปมี 3 ภาษา ไทย อังกฤษ จีน เลือกตามภาษาของเครื่อง เปลี่ยนได้ในเมนูตั้งค่า', 'บันทึกด่วนเข้าใจคำไทย อังกฤษ จีน ปนกันได้']],
   ['0.9.0', '15 ธ.ค. 2569', ['หน้าแรกเลื่อนดูทีละกระเป๋า (ปัดซ้ายขวา หรือลูกศรบนคอม) พร้อมจุดบอกตำแหน่ง', 'ลบกระเป๋าได้ และปิด/ออกจากบัญชีร่วมได้', 'หลายบัญชี: สร้างบัญชีใหม่แยกข้อมูลกันหมด สลับได้ที่มุมขวาบนหน้าแรก', 'สร้างบัญชีร่วมง่ายขึ้น: ตั้งชื่อเอง แล้วเลือก หนี้ หรือ เก็บเงินรวม', 'ปุ่มกลับใหญ่ขึ้น หน้าต่างเลื่อนได้บนมือถือ', 'บันทึกด่วน: พิมพ์หรือพูดเป็นประโยค เช่น “ข้าวมันไก่ 50 เงินสด” แอปกรอกให้ (ใช้ได้ไม่ต้องมีเน็ต) หรือใช้ Gemini ด้วย key ของตัวเอง', 'เลือกวันและเวลาของรายการได้', 'ฟันเฟืองบนการ์ดกระเป๋า: เปลี่ยนสี ข้อความ และตัวเลขที่จะโชว์', 'ส่งฟีดแบ็กในแอปได้เลย พิมพ์แล้วกดส่ง']],
@@ -2094,7 +2096,7 @@ function feedbackForm(){
 }
 function feedbackDialog(){
   const fm = feedbackForm(); if (!fm) return;
-  const info = 'v' + APP_VERSION + ' · ' + (navigator.userAgent.match(/\(([^)]+)\)/) || ['', ''])[1];
+  const info = 'v' + APP_VERSION + ' · ' + I18.LANG + ' · ' + (navigator.userAgent.match(/\(([^)]+)\)/) || ['', ''])[1];
   dialog(`<h3>ส่งฟีดแบ็ก / แจ้งปัญหา</h3>
     <label><span>อยากบอกอะไรเรา</span><textarea name="msg" rows="5" required maxlength="3000" placeholder="เช่น เจอปัญหาตรงไหน หรืออยากได้ฟีเจอร์อะไร"></textarea></label>
     <p class="small muted">ส่งแบบไม่ระบุชื่อ แนบเลขเวอร์ชันและรุ่นเครื่องไปด้วยเพื่อช่วยแก้ปัญหา (${esc(info)})</p>
@@ -2214,8 +2216,16 @@ function signOut(){
     auth.clear(); await idb.clearAll(); location.reload();
   });
 }
-async function startGoogle(){
+async function startGoogle(ok){
   if (!CFG.GOOGLE_CLIENT_ID) { toast('ยังไม่ได้ตั้งค่า Google Client ID'); return; }
+  // แอปบนหน้าโฮม: บอกก่อนว่าครั้งแรกต้องพิมพ์อีเมลเอง (ไม่มีรายชื่อบัญชีจากเบราว์เซอร์)
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (!ok && standalone && !localStorage.getItem('lastEmail')) {
+    dialog(`<h3>เข้าสู่ระบบด้วย Google</h3>
+      <p>แอปที่เพิ่มไว้หน้าโฮมจะแยกการล็อกอินจากเบราว์เซอร์ จึงต้องใส่อีเมลและรหัสผ่าน Google ครั้งแรกครั้งเดียว (iPhone เติมรหัสผ่านที่บันทึกไว้ให้ได้) หลังจากนั้นแอปจะจำไว้</p>
+      <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">ไปต่อ</button></div>`, v => { if (v === 'ok') startGoogle(true); });
+    return;
+  }
   if (S.mode === 'demo') await kv.set('carry', 1); // ย้ายรายการที่บันทึกก่อนล็อกอินขึ้นชีตหลังล็อกอินเสร็จ
   await kv.set('mode', 'google');
   auth.login();
@@ -2223,7 +2233,8 @@ async function startGoogle(){
 
 /* ---------- ผูกเหตุการณ์ ---------- */
 function bind(){
-  $('btnGoogle').onclick = startGoogle;
+  $('btnGoogle').onclick = () => startGoogle();
+  $('pwaNote').hidden = !((matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) && !localStorage.getItem('lastEmail'));
   $('btnDemo').onclick = enterLocal;
   $('keys').onclick = e => { const b = e.target.closest('[data-k]'); if (b) pressKey(b.dataset.k); };
   $('amount').addEventListener('input', updateAmt);
@@ -2327,6 +2338,7 @@ async function start(){
   const jm = location.hash.match(/^#join=([\w-]{3,})/); if (jm) { setPendingJoin(decodeURIComponent(jm[1])); history.replaceState(null, '', location.pathname + location.search); }
   const r = auth.consumeRedirect();
   await loadLocal();
+  if (S.email) localStorage.setItem('lastEmail', S.email);
   if (r && r.ok) { S.mode = 'google'; await kv.set('mode','google'); }
   const silentFail = r && /interaction_required|login_required|consent_required|account_selection_required/.test(r.error);
   if (r && r.error && silentFail) S.needLogin = true;
