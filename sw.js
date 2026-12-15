@@ -1,6 +1,6 @@
 // เก็บไฟล์แอปไว้ในเครื่อง ให้เปิดได้แม้ไม่มีเน็ต
-const CACHE = 'rairub-v13';
-const FILES = ['./','index.html','app.css','app.js','config.js','manifest.webmanifest',
+const CACHE = 'rairub-v15';
+const FILES = ['./','index.html','app.css','i18n.js','app.js','config.js','manifest.webmanifest',
   'icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/apple-touch-icon.png','icons/favicon.png','vendor/jsQR.min.js','vendor/qrcode.min.js'];
 // ติดตั้ง: ดึงไฟล์ใหม่จากเซิร์ฟเวอร์จริง ไม่ใช้แคชของเบราว์เซอร์ (GitHub Pages แคชไว้ 10 นาที)
 self.addEventListener('install', e => {
@@ -11,7 +11,7 @@ self.addEventListener('activate', e => {
 });
 // ตัวแอป (หน้าเว็บ js css): ใช้ของใหม่จากเน็ตก่อน ถ้าไม่มีเน็ตหรือช้าเกิน 3 วิ ใช้ของในเครื่อง
 // ไอคอนและรูป: ใช้ของในเครื่องก่อน  ส่วน Google API ไม่ผ่านแคช
-const SHELL = /\/(index\.html|app\.js|app\.css|config\.js|manifest\.webmanifest)?$/;
+const SHELL = /\/(index\.html|app\.js|i18n\.js|app\.css|config\.js|manifest\.webmanifest)?$/;
 self.addEventListener('fetch', e => {
   const req = e.request; const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;

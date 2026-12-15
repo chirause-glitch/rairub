@@ -67,9 +67,11 @@ const nf = new Intl.NumberFormat('th-TH',{maximumFractionDigits:2});
 const baht = n => (n < 0 ? '−฿' : '฿') + nf.format(Math.abs(n));
 const $ = id => document.getElementById(id);
 const initial = n => (s(n).replace(/^[เแโใไ]/,'').trim() || '?').slice(0,1);
-const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-const monthLabel = ym => { const [y,m] = ym.split('-'); return TH_MONTHS[+m-1]+' '+(+y+543); };
-const dayLabel = d => { const [y,m,dd] = d.split('-'); const w = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][new Date(+y,+m-1,+dd).getDay()]; return w+' '+(+dd)+' '+TH_MONTHS[+m-1]+' '+(+y+543); };
+const I18 = window.I18N || { LANG: 'th', T: x => x, rev: () => '', months: ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'], weekdays: ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'], yearOffset: 543, locale: 'th-TH', speech: 'th-TH', LANGS: { th: 'ไทย' }, setLang(){} };
+const TH_MONTHS = I18.months, WD = I18.weekdays, YO = I18.yearOffset;
+const dm = (d, m) => I18.LANG === 'zh' ? m + '月' + d + '日' : d + ' ' + TH_MONTHS[m - 1]; // วัน + เดือน ตามภาษา (m = 1-12)
+const monthLabel = ym => { const [y,m] = ym.split('-'); return TH_MONTHS[+m-1]+' '+(+y+YO); };
+const dayLabel = d => { const [y,m,dd] = d.split('-'); const w = WD[new Date(+y,+m-1,+dd).getDay()]; return w+' '+dm(+dd, +m)+' '+(+y+YO); };
 function parseAmount(str){
   const t = s(str).replace(/,/g,'').replace(/\s/g,'');
   if (!/^\d+(\.\d+)?([+\-]\d+(\.\d+)?)*$/.test(t)) return NaN;
@@ -430,7 +432,7 @@ function renderEntry(){
   $('amtCat').innerHTML = isTrf ? esc(S.wallet + ' → ' + S.toWallet) : S.cat ? '<i>' + catIcon(S.cat, S.type) + '</i>' + esc(S.cat) : 'เลือกหมวดด้านบน';
   $('pad').dataset.type = S.type;
   const d = $('date').value || today(), tm = $('time').value;
-  $('dateLbl').textContent = (d === today() ? 'วันนี้' : (+d.slice(8)) + ' ' + TH_MONTHS[+d.slice(5,7)-1]) + (tm ? ' ' + tm : '');
+  $('dateLbl').textContent = (d === today() ? 'วันนี้' : dm(+d.slice(8), +d.slice(5,7))) + (tm ? ' ' + tm : '');
   updateAmt();
   const td = today(), mo = td.slice(0,7); let dExp = 0, mExp = 0, mInc = 0;
   liveTx().forEach(t => { if (t.type === T_EXP) { if (t.date === td) dExp += t.amount; if (t.date.startsWith(mo)) mExp += t.amount; } if (t.type === T_INC && t.date.startsWith(mo)) mInc += t.amount; });
@@ -504,24 +506,24 @@ async function saveEntry_(){
    แบบฟรี (ทำในเครื่อง ไม่ต้องมีเน็ต): แยกจำนวนเงิน หมวด กระเป๋า วันที่ จากคำในประโยค และจำคำที่เคยใช้กับหมวดไว้
    แบบ Gemini (ไม่บังคับ): ใช้ key ของผู้ใช้เอง เก็บในเครื่องเท่านั้น */
 const QK = [
-  [/ข้าว|ก๋วยเตี๋ยว|ส้มตำ|กะเพรา|ผัด|ต้ม|แกง|ขนม|บุฟเฟ่|ชาบู|หมูกระทะ|ปิ้งย่าง|ซูชิ|ราเมง|พิซซ่า|เบอร์เกอร์|kfc|mk|อาหาร|กับข้าว|มื้อ|เช้า|เที่ยง|เย็น|ไก่ทอด|โจ๊ก|ข้าวมันไก่|ก๋วยจั๊บ|สุกี้/i, /อาหาร/],
-  [/กาแฟ|ชานม|ชาไทย|ชาเขียว|น้ำดื่ม|น้ำเปล่า|โกโก้|สตาร์บัค|starbucks|amazon|อเมซอน|นม|น้ำปั่น|เบียร์|โซดา/i, /เครื่องดื่ม|อาหาร/],
-  [/bts|mrt|รถไฟ|grab|แกร็บ|bolt|taxi|แท็กซี่|วิน|มอไซ|รถเมล์|เรือ|ทางด่วน|ที่จอด|น้ำมัน|เติมน้ำมัน|ค่ารถ|เดินทาง|ตั๋ว/i, /เดินทาง|น้ำมัน/],
-  [/ค่าไฟ|ค่าน้ำ|บิล|ค่าเน็ต|อินเทอร์เน็ต|ค่าโทร|ทรู|เอไอเอส|ais|dtac/i, /บิล|ค่าน้ำ|เน็ต/],
-  [/ค่าเช่า|ค่าห้อง|คอนโด|หอ|ที่พัก|โรงแรม/i, /ที่พัก|เช่า/],
-  [/ยา|หมอ|โรงพยาบาล|คลินิก|ทำฟัน|ตรวจ|วิตามิน/i, /สุขภาพ|รักษา/],
-  [/หนัง|ดูหนัง|คอนเสิร์ต|netflix|spotify|youtube|เกม|steam/i, /บันเทิง|เกม/],
-  [/ช้อป|ซื้อของ|เสื้อ|กางเกง|รองเท้า|กระเป๋า|shopee|lazada|ช้อปปี้|ลาซาด้า/i, /ช้อป|เสื้อ/],
-  [/สบู่|ยาสีฟัน|ผงซักฟอก|ทิชชู่|ของใช้|เซเว่น|7-11|โลตัส|บิ๊กซี|แม็คโคร/i, /ของใช้|ช้อป/],
-  [/ทำบุญ|บริจาค|ใส่ซอง|ซองงาน|ให้แม่|ให้พ่อ/i, /ทำบุญ|ครอบครัว|ให้/],
-  [/เรียน|หนังสือ|คอร์ส|ค่าเทอม/i, /การศึกษา|เรียน/],
-  [/เงินเดือน|ค่าจ้าง|salary/i, /เงินเดือน/],
-  [/โบนัส/i, /โบนัส/],
-  [/ขายได้|ขายของ|ฟรีแลนซ์|งานเสริม|รายได้เสริม/i, /เสริม/],
-  [/ปันผล|ดอกเบี้ย/i, /ปันผล|ดอกเบี้ย/],
-  [/คืนเงิน|ได้คืน|เงินคืน/i, /คืน/]
+  [/ข้าว|ก๋วยเตี๋ยว|ส้มตำ|กะเพรา|ผัด|ต้ม|แกง|ขนม|บุฟเฟ่|ชาบู|หมูกระทะ|ปิ้งย่าง|ซูชิ|ราเมง|พิซซ่า|เบอร์เกอร์|kfc|mk|อาหาร|กับข้าว|มื้อ|เช้า|เที่ยง|เย็น|ไก่ทอด|โจ๊ก|ข้าวมันไก่|ก๋วยจั๊บ|สุกี้|food|meal|lunch|dinner|breakfast|rice|noodle|pizza|burger|sushi|ramen|snack|吃|饭|餐|面|早餐|午饭|午餐|晚饭|晚餐|小吃|火锅|外卖/i, /อาหาร|food/i],
+  [/กาแฟ|ชานม|ชาไทย|ชาเขียว|น้ำดื่ม|น้ำเปล่า|โกโก้|สตาร์บัค|starbucks|amazon|อเมซอน|นม|น้ำปั่น|เบียร์|โซดา|coffee|tea|latte|milk|juice|beer|drink|water|soda|咖啡|奶茶|茶|饮料|啤酒|水|果汁/i, /เครื่องดื่ม|อาหาร|drink|food/i],
+  [/bts|mrt|รถไฟ|grab|แกร็บ|bolt|taxi|แท็กซี่|วิน|มอไซ|รถเมล์|เรือ|ทางด่วน|ที่จอด|น้ำมัน|เติมน้ำมัน|ค่ารถ|เดินทาง|ตั๋ว|bus|train|fuel|gas|petrol|parking|toll|ticket|fare|uber|metro|subway|打车|出租车|地铁|公交|火车|油|加油|停车|车费|机票|交通/i, /เดินทาง|น้ำมัน|transport|travel/i],
+  [/ค่าไฟ|ค่าน้ำ|บิล|ค่าเน็ต|อินเทอร์เน็ต|ค่าโทร|ทรู|เอไอเอส|ais|dtac|electric|electricity|water bill|internet|wifi|phone bill|bill|电费|水费|网费|话费|账单/i, /บิล|ค่าน้ำ|เน็ต|bill|utilit/i],
+  [/ค่าเช่า|ค่าห้อง|คอนโด|หอ|ที่พัก|โรงแรม|rent|hotel|condo|apartment|房租|租金|酒店|住宿/i, /ที่พัก|เช่า|hous|rent/i],
+  [/ยา|หมอ|โรงพยาบาล|คลินิก|ทำฟัน|ตรวจ|วิตามิน|doctor|hospital|clinic|medicine|pharmacy|dentist|药|医院|看病|诊所|牙医/i, /สุขภาพ|รักษา|health/i],
+  [/หนัง|ดูหนัง|คอนเสิร์ต|netflix|spotify|youtube|เกม|steam|movie|cinema|game|concert|电影|游戏|演唱会|娱乐/i, /บันเทิง|เกม|entertain|fun/i],
+  [/ช้อป|ซื้อของ|เสื้อ|กางเกง|รองเท้า|กระเป๋า|shopee|lazada|ช้อปปี้|ลาซาด้า|shopping|clothes|shirt|shoes|bag|衣服|鞋|购物|网购|淘宝/i, /ช้อป|เสื้อ|shop/i],
+  [/สบู่|ยาสีฟัน|ผงซักฟอก|ทิชชู่|ของใช้|เซเว่น|7-11|โลตัส|บิ๊กซี|แม็คโคร|soap|tissue|toothpaste|detergent|grocer|supermarket|超市|日用品|纸巾|牙膏/i, /ของใช้|ช้อป|household|shop/i],
+  [/ทำบุญ|บริจาค|ใส่ซอง|ซองงาน|ให้แม่|ให้พ่อ|donat|gift|charity|temple|红包|捐|礼物/i, /ทำบุญ|ครอบครัว|ให้|donat|gift|famil/i],
+  [/เรียน|หนังสือ|คอร์ส|ค่าเทอม|course|tuition|book|school|学费|书|课程/i, /การศึกษา|เรียน|educat|study/i],
+  [/เงินเดือน|ค่าจ้าง|salary|wage|paycheck|工资|薪水/i, /เงินเดือน|salary/i],
+  [/โบนัส|bonus|奖金/i, /โบนัส|bonus/i],
+  [/ขายได้|ขายของ|ฟรีแลนซ์|งานเสริม|รายได้เสริม|freelance|side job|sold|兼职|副业|卖/i, /เสริม|side/i],
+  [/ปันผล|ดอกเบี้ย|dividend|interest|利息|分红/i, /ปันผล|ดอกเบี้ย|interest|dividend/i],
+  [/คืนเงิน|ได้คืน|เงินคืน|refund|cashback|退款|返现/i, /คืน|refund/i]
 ];
-const INC_RE = /เงินเดือน|รายรับ|ได้เงิน|รับเงิน|โบนัส|ขายได้|ปันผล|ดอกเบี้ย|ได้คืน|คืนเงิน|เงินคืน|ค่าจ้าง|รายได้/;
+const INC_RE = /เงินเดือน|รายรับ|ได้เงิน|รับเงิน|โบนัส|ขายได้|ปันผล|ดอกเบี้ย|ได้คืน|คืนเงิน|เงินคืน|ค่าจ้าง|รายได้|salary|income|wage|bonus|dividend|interest|refund|cashback|received|earned|sold|收入|工资|薪水|奖金|利息|分红|退款|收到|赚/i;
 const qLearn = () => { try { return JSON.parse(localStorage.getItem('qlearn:' + curBookId()) || '{}'); } catch { return {}; } };
 function qRemember(note, type, cat){
   const k = s(note).toLowerCase().replace(/\s+/g, ' ').trim(); if (!k || !cat || k.length > 40) return;
@@ -535,23 +537,24 @@ function parseQuick(text){
   const cut = re => { rest = rest.replace(re, ' '); };
   // วันที่
   const dd = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
-  if (/เมื่อวานซืน/.test(t)) { out.date = dd(-2); cut(/เมื่อวานซืน/); } else if (/เมื่อวาน/.test(t)) { out.date = dd(-1); cut(/เมื่อวาน/); }
-  else if (/พรุ่งนี้/.test(t)) { out.date = dd(1); cut(/พรุ่งนี้/); } else if (/วันนี้/.test(t)) cut(/วันนี้/);
+  const D2 = /เมื่อวานซืน|day before yesterday|前天/i, D1 = /เมื่อวาน|yesterday|昨天/i, DP = /พรุ่งนี้|tomorrow|明天/i, D0 = /วันนี้|today|今天/i;
+  if (D2.test(t)) { out.date = dd(-2); cut(D2); } else if (D1.test(t)) { out.date = dd(-1); cut(D1); }
+  else if (DP.test(t)) { out.date = dd(1); cut(DP); } else if (D0.test(t)) cut(D0);
   const tm = rest.match(/(?:^|\s)(\d{1,2})[:.](\d{2})\s*(?:น\.?|นาฬิกา)?(?=\s|$)/);
   if (tm && +tm[1] < 24 && +tm[2] < 60) { out.time = pad(+tm[1]) + ':' + tm[2]; cut(tm[0]); }
   // จำนวนเงิน
-  const am = rest.replace(/(\d),(\d{3})/g, '$1$2').match(/(\d+(?:\.\d+)?)\s*(k|K|พัน|หมื่น|แสน)?\s*(?:บาท|฿|บ\.)?/);
-  if (am) { let v = parseFloat(am[1]); v *= { k: 1e3, K: 1e3, 'พัน': 1e3, 'หมื่น': 1e4, 'แสน': 1e5 }[am[2]] || 1; out.amount = Math.round(v * 100) / 100;
+  const am = rest.replace(/(\d),(\d{3})/g, '$1$2').match(/(\d+(?:\.\d+)?)\s*(k|K|พัน|หมื่น|แสน|千|万)?\s*(?:บาท|฿|บ\.|baht|thb|块|元|铢)?/i);
+  if (am) { let v = parseFloat(am[1]); v *= { k: 1e3, K: 1e3, 'พัน': 1e3, 'หมื่น': 1e4, 'แสน': 1e5, '千': 1e3, '万': 1e4 }[am[2]] || 1; out.amount = Math.round(v * 100) / 100;
     rest = rest.replace(/(\d),(\d{3})/g, '$1$2').replace(am[0], ' '); }
-  rest = rest.replace(/บาท|฿/g, ' ');
+  rest = rest.replace(/บาท|฿|\bbaht\b|\bthb\b|块|元|铢/gi, ' ');
   // กระเป๋า
   const ws = walletList().slice().sort((a, b) => b.name.length - a.name.length);
   const found = [];
-  ws.forEach(w => { const i = rest.toLowerCase().indexOf(w.name.toLowerCase()); if (i >= 0) { found.push([i, w.name]); rest = rest.slice(0, i) + ' ' + rest.slice(i + w.name.length); } });
-  if (!found.length) { const alias = [[/เงินสด|สด/, x => /สด/.test(x.name) || x.type === 'เงินสด'], [/บัตร|เครดิต|รูด/, x => /บัตร|เครดิต/.test(x.name + x.type)], [/ธนาคาร|โอนจ่าย|สแกน|แอป|พร้อมเพย์|scb|kbank|กสิกร|ไทยพาณิชย์|กรุงเทพ|กรุงไทย|กรุงศรี|ออมสิน|ttb/i, x => /ธนาคาร|บัญชี/.test(x.name + x.type)]];
+  ws.forEach(w => { for (const nm of [w.name, I18.T(w.name)]) { const i = rest.toLowerCase().indexOf(nm.toLowerCase()); if (nm && i >= 0) { found.push([i, w.name]); rest = rest.slice(0, i) + ' ' + rest.slice(i + nm.length); break; } } });
+  if (!found.length) { const alias = [[/เงินสด|สด|\bcash\b|现金/i, x => /สด/.test(x.name) || x.type === 'เงินสด'], [/บัตร|เครดิต|รูด|\bcard\b|credit|信用卡|刷卡/i, x => /บัตร|เครดิต/.test(x.name + x.type)], [/ธนาคาร|โอนจ่าย|สแกน|แอป|พร้อมเพย์|scb|kbank|กสิกร|ไทยพาณิชย์|กรุงเทพ|กรุงไทย|กรุงศรี|ออมสิน|ttb|\bbank\b|qr|银行|转账|扫码/i, x => /ธนาคาร|บัญชี/.test(x.name + x.type)]];
     for (const [re, fn] of alias) { const m = rest.match(re); const w = m && ws.find(fn); if (w) { found.push([m.index, w.name]); cut(re); break; } } }
   found.sort((a, b) => a[0] - b[0]);
-  if (/โอน/.test(low) && found.length >= 2) { out.type = T_TRF; out.wallet = found[0][1]; out.toWallet = found[1][1]; cut(/โอน|ไป|เข้า|จาก/g); }
+  if (/โอน|transfer|move|转/i.test(low) && found.length >= 2) { out.type = T_TRF; out.wallet = found[0][1]; out.toWallet = found[1][1]; cut(/โอน|ไป|เข้า|จาก|transfer|move|\bto\b|\bfrom\b|转账|转到|转|到|从/gi); }
   else if (found.length) out.wallet = found[0][1];
   rest = rest.replace(/\s+/g, ' ').replace(/^(จ่าย|ซื้อ|ค่า)\s/, m => m).trim();
   out.note = rest;
@@ -561,11 +564,12 @@ function parseQuick(text){
     const hit = L[key] || Object.entries(L).filter(([k]) => k.length >= 2 && key.includes(k)).sort((a, b) => b[0].length - a[0].length).map(x => x[1])[0];
     if (hit) { const [ty, c] = hit.split('|'); if (catOf(c, ty)) { out.type = ty; out.cat = c; } }
     if (!out.cat) { const cs = [...S.cats.values()].filter(c => !c.hidden).sort((a, b) => b.name.length - a.name.length);
-      const c = cs.find(c => c.name.length >= 2 && low.includes(c.name.toLowerCase())); if (c) { out.type = c.type; out.cat = c.name; } }
+      const c = cs.find(c => [c.name, I18.T(c.name)].some(n => n.length >= 2 && low.includes(n.toLowerCase()))); if (c) { out.type = c.type; out.cat = c.name; } }
     if (!out.cat) for (const [re, cre] of QK) { if (!re.test(low)) continue;
-      const ty = INC_RE.test(low) ? T_INC : T_EXP; const c = catList(ty).find(c => cre.test(c.name)); if (c) { out.type = ty; out.cat = c.name; break; } }
+      const ty = INC_RE.test(low) ? T_INC : T_EXP; let c = null; for (const alt of cre.source.split('|')) { const ar = new RegExp(alt, 'i'); c = catList(ty).find(c => ar.test(c.name) || ar.test(I18.T(c.name))); if (c) break; } // ตามลำดับคำที่ให้ไว้ เช่น กาแฟ ไปหมวดเครื่องดื่มก่อนอาหาร
+      if (c) { out.type = ty; out.cat = c.name; break; } }
     if (!out.type) out.type = INC_RE.test(low) ? T_INC : T_EXP;
-    if (!out.cat) { const o = catList(out.type).find(c => /อื่น/.test(c.name)); if (o) out.cat = o.name; }
+    if (!out.cat) { const o = catList(out.type).find(c => /อื่น|other|其他/i.test(c.name)); if (o) out.cat = o.name; }
   }
   return out;
 }
@@ -591,33 +595,57 @@ async function runQuick(){
   if (!q) q = parseQuick(text);
   applyQuick(q, src); $('quick').value = '';
 }
-// ไมค์: ถ้ามี Gemini กดค้างเพื่ออัดเสียงส่งให้ AI  ไม่มีก็ใช้ระบบรู้จำเสียงของเครื่อง หรือไมค์บนคีย์บอร์ด
-let micRec = null;
-function micStart(){
-  if (geminiOn() && navigator.mediaDevices && window.MediaRecorder) {
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(st => {
-      const rec = new MediaRecorder(st), chunks = []; micRec = rec; $('btnMic').classList.add('rec'); $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังฟัง… ปล่อยนิ้วเมื่อพูดจบ';
-      rec.ondataavailable = e => chunks.push(e.data);
-      rec.onstop = async () => { st.getTracks().forEach(t => t.stop()); $('btnMic').classList.remove('rec'); micRec = null;
-        const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }); if (blob.size < 2000) { $('quickHint').textContent = 'สั้นไป กดค้างไว้แล้วพูด'; return; }
-        $('quickHint').textContent = 'กำลังให้ Gemini ฟัง…';
-        try { const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
-          applyQuick(await geminiParse({ audio: { mime: blob.type.split(';')[0], data: b64 } }), 'ai'); }
-        catch (e) { console.error(e); $('quickHint').textContent = 'Gemini ฟังไม่สำเร็จ ลองพิมพ์แทน'; } };
-      rec.start();
-    }).catch(() => toast('ไม่ได้อนุญาตไมค์', true));
-    return;
-  }
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { $('quick').focus(); toast('กดไมค์บนคีย์บอร์ดเพื่อพูดแทนการพิมพ์ได้เลย'); return; }
-  const r = new SR(); r.lang = 'th-TH'; r.interimResults = false; r.maxAlternatives = 1;
-  $('btnMic').classList.add('rec'); $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังฟัง… พูดได้เลย';
-  r.onresult = e => { $('quick').value = e.results[0][0].transcript; runQuick(); };
-  r.onerror = () => { $('quickHint').textContent = 'ฟังไม่ได้ ลองกดไมค์บนคีย์บอร์ดแทน'; };
-  r.onend = () => $('btnMic').classList.remove('rec');
-  try { r.start(); } catch { $('btnMic').classList.remove('rec'); }
+// ไมค์ในแอป: แตะ 1 ครั้งเริ่มฟัง แตะอีกครั้งหยุด (กดค้างบน iPhone ใช้ไม่ได้ดี เพราะหน้าขออนุญาตไมค์มาขัด)
+// มี Gemini: อัดเสียงส่งให้ AI  ไม่มี: ใช้ระบบรู้จำเสียงของเบราว์เซอร์ ถ้าเครื่องไม่รองรับ แนะนำไมค์บนคีย์บอร์ด
+let micRec = null, micSR = null, micBusy = false, micT = 0;
+const micHint = (t, warn) => { const h = $('quickHint'); h.hidden = false; h.textContent = t; h.className = 'quickhint' + (warn ? ' warn' : ''); };
+const micOn = on => { $('btnMic').classList.toggle('rec', on); $('btnMic').setAttribute('aria-label', on ? 'หยุดฟัง' : 'พูด'); };
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function micToggle(){
+  if (micRec) { if (micRec.state === 'recording') micRec.stop(); return; }
+  if (micSR) { try { micSR.stop(); } catch {} return; }
+  if (micBusy) return;
+  if (geminiOn()) micGemini(); else micBrowser();
 }
-function micStop(){ if (micRec && micRec.state === 'recording') micRec.stop(); }
+function micGemini(){
+  if (!navigator.onLine) { micHint('ไม่มีเน็ต ใช้ไมค์บนคีย์บอร์ดแทน แล้วกด “กรอก”', true); $('quick').focus(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { micHint('เครื่องนี้อัดเสียงในแอปไม่ได้ ใช้ไมค์บนคีย์บอร์ดแทน', true); $('quick').focus(); return; }
+  micBusy = true; micHint('กำลังขอใช้ไมค์…');
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(st => {
+    micBusy = false;
+    const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m));
+    const rec = mime ? new MediaRecorder(st, { mimeType: mime }) : new MediaRecorder(st), chunks = []; micRec = rec; micOn(true);
+    micHint('กำลังฟัง… พูดจบแล้วแตะไมค์อีกครั้ง');
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => { clearTimeout(micT); st.getTracks().forEach(t => t.stop()); micOn(false); micRec = null;
+      const type = (rec.mimeType || mime || 'audio/webm').split(';')[0], blob = new Blob(chunks, { type });
+      if (blob.size < 1500) { micHint('ยังไม่ได้ยินเสียง แตะไมค์แล้วพูด จากนั้นแตะอีกครั้งเพื่อหยุด', true); return; }
+      micHint('กำลังให้ Gemini ฟัง…');
+      try {
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+        let q; try { q = await geminiParse({ audio: { mime: type, data } }); }
+        catch (e) { if (type === 'audio/mp4') q = await geminiParse({ audio: { mime: 'video/mp4', data } }); else throw e; } // iPhone อัดเป็น mp4
+        applyQuick(q, 'ai');
+      } catch (e) { console.error(e); micHint('Gemini ฟังไม่สำเร็จ (' + String(e.message || e).slice(0, 60) + ') ลองพิมพ์แทน', true); }
+    };
+    rec.start(250); micT = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 20000);
+  }).catch(e => { micBusy = false; micOn(false);
+    micHint(e && e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตไมค์ ไปที่ ตั้งค่า > Safari (หรือเบราว์เซอร์ที่ใช้) > ไมโครโฟน แล้วเลือก อนุญาต หรือใช้ไมค์บนคีย์บอร์ดแทน' : 'เปิดไมค์ไม่ได้ ใช้ไมค์บนคีย์บอร์ดแทน', true); });
+}
+function micBrowser(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const kb = 'แตะช่องพิมพ์ แล้วกดไมค์บนคีย์บอร์ดเพื่อพูด จากนั้นกด “กรอก” หรือเชื่อม Gemini ในเมนู ⋯ เพื่อพูดในแอป';
+  if (!SR) { micHint((isStandalone() ? 'แอปที่เพิ่มไว้หน้าโฮมฟังเสียงเองไม่ได้ ' : 'เบราว์เซอร์นี้ฟังเสียงเองไม่ได้ ') + kb, true); $('quick').focus(); return; }
+  const r = new SR(); micSR = r; r.lang = I18.speech; r.interimResults = false; r.maxAlternatives = 1; let got = false;
+  micOn(true); micHint('กำลังฟัง… พูดได้เลย');
+  r.onresult = e => { got = true; $('quick').value = e.results[0][0].transcript; runQuick(); };
+  r.onerror = e => { got = true; const c = e && e.error;
+    micHint(c === 'not-allowed' ? 'ยังไม่ได้อนุญาตไมค์ เปิดได้ในตั้งค่าของเครื่อง หรือ' + kb
+      : c === 'service-not-allowed' ? 'เครื่องนี้ไม่ให้แอปฟังเสียงเอง ' + kb
+      : c === 'no-speech' ? 'ไม่ได้ยินเสียง แตะไมค์แล้วลองพูดใหม่' : c === 'network' ? 'การฟังเสียงต้องใช้เน็ต ' + kb : 'ฟังไม่ได้ ' + kb, true); };
+  r.onend = () => { micOn(false); micSR = null; if (!got) micHint('ไม่ได้ยินเสียง แตะไมค์แล้วลองพูดใหม่', true); };
+  try { r.start(); } catch { micOn(false); micSR = null; micHint('ฟังไม่ได้ ' + kb, true); }
+}
 
 /* ---------- Gemini (ไม่บังคับ ใช้ key ของแต่ละคน) ---------- */
 const gemCfg = () => { try { return JSON.parse(localStorage.getItem('gemini') || 'null'); } catch { return null; } };
@@ -651,7 +679,7 @@ ${audio ? 'ฟังเสียงที่แนบมา แล้ว' : 'อ
 function geminiDialog(){
   const c = gemCfg() || {};
   dialog(`<h3>ผู้ช่วย AI (Gemini)</h3>
-    <p class="small">ไม่บังคับ ถ้าใส่ key จะให้ Gemini ช่วยอ่านประโยคและฟังเสียง (กดค้างที่ไมค์) แม่นกว่าแบบในเครื่อง ใช้ key ของคุณเอง Google มีโควตาฟรีให้ใช้ ถ้าไม่ใส่ แอปยังกรอกจากประโยคได้แบบในเครื่อง ไม่ต้องมีเน็ต</p>
+    <p class="small">ไม่บังคับ ถ้าใส่ key จะให้ Gemini ช่วยอ่านประโยคและฟังเสียง (แตะไมค์ในแอป พูด แล้วแตะอีกครั้ง) แม่นกว่าแบบในเครื่อง ใช้ key ของคุณเอง Google มีโควตาฟรีให้ใช้ ถ้าไม่ใส่ แอปยังกรอกจากประโยคได้แบบในเครื่อง ไม่ต้องมีเน็ต</p>
     <a class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;color:inherit" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">เชื่อมต่อ Gemini: ไปสร้าง API key</a>
     <label><span>API key</span><input name="key" autocomplete="off" value="${esc(c.key || '')}" placeholder="วาง key ที่ได้จาก AI Studio"></label>
     <label><span>รุ่นโมเดล (ไม่ต้องแก้ก็ได้)</span><input name="model" autocomplete="off" value="${esc(c.model || 'gemini-flash-latest')}"></label>
@@ -686,9 +714,9 @@ function dateTimeDialog(d0, t0, done){
     w.onclick = e => { const x = e.target.closest('.wi'); if (x) { val[w.dataset.w] = +x.dataset.v; setW(w.dataset.w, +x.dataset.v, true); } }; });
   requestAnimationFrame(() => { setW('h', hh); setW('m', mm); });
   const draw = () => {
-    $('dtMon').textContent = TH_MONTHS[m - 1] + ' ' + (y + 543);
+    $('dtMon').textContent = TH_MONTHS[m - 1] + ' ' + (y + YO);
     const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
-    let h = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'].map(x => `<span class="wd">${x}</span>`).join('');
+    let h = WD.map(x => `<span class="wd">${x}</span>`).join('');
     for (let i = 0; i < first; i++) h += '<span></span>';
     for (let dd = 1; dd <= days; dd++) { const ds = y + '-' + pad(m) + '-' + pad(dd);
       h += `<button type="button" data-dd="${ds}" class="${ds === sel ? 'on' : ''}${ds === today() ? ' today' : ''}">${dd}</button>`; }
@@ -815,8 +843,8 @@ function renderHistory(){
   $('historyList').innerHTML = [...days].map(([d, ts]) => {
     const exp = ts.filter(t => t.type === T_EXP).reduce((a,t) => a + t.amount, 0);
     const inc = ts.filter(t => t.type === T_INC).reduce((a,t) => a + t.amount, 0);
-    const [y,m,dd] = d.split('-').map(Number), wd = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][new Date(y,m-1,dd).getDay()];
-    return `<div class="day"><div class="dayhead"><b>${dd} ${esc(TH_MONTHS[m-1])}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(txTime(t))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
+    const [y,m,dd] = d.split('-').map(Number), wd = WD[new Date(y,m-1,dd).getDay()];
+    return `<div class="day"><div class="dayhead"><b>${esc(dm(dd, m))}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(txTime(t))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
   }).join('');
 }
 
@@ -1900,8 +1928,8 @@ function xlsx(sheets){
 
 function periodOf(kind, f){
   if (kind === 'month') { const m = f.month.value || S.month; const [y, mm] = m.split('-').map(Number); return { from: m + '-01', to: m + '-' + pad(daysIn(y, mm - 1)), label: monthLabel(m), key: m }; }
-  if (kind === 'quarter') { const y = +f.year.value, q = +f.quarter.value; const m1 = (q - 1) * 3 + 1; return { from: y + '-' + pad(m1) + '-01', to: y + '-' + pad(m1 + 2) + '-' + pad(daysIn(y, m1 + 1)), label: 'ไตรมาส ' + q + '/' + (y + 543), key: y + '-Q' + q }; }
-  if (kind === 'year') { const y = +f.year.value; return { from: y + '-01-01', to: y + '-12-31', label: 'ปี ' + (y + 543), key: String(y) }; }
+  if (kind === 'quarter') { const y = +f.year.value, q = +f.quarter.value; const m1 = (q - 1) * 3 + 1; return { from: y + '-' + pad(m1) + '-01', to: y + '-' + pad(m1 + 2) + '-' + pad(daysIn(y, m1 + 1)), label: 'ไตรมาส ' + q + '/' + (y + YO), key: y + '-Q' + q }; }
+  if (kind === 'year') { const y = +f.year.value; return { from: y + '-01-01', to: y + '-12-31', label: 'ปี ' + (y + YO), key: String(y) }; }
   const a = f.from.value || today(), b = f.to.value || today(); const [from, to] = a <= b ? [a, b] : [b, a];
   return { from, to, label: dayLabel(from) + ' – ' + dayLabel(to), key: from + '_' + to };
 }
@@ -1966,7 +1994,7 @@ function exportDialog(){
   dialog(`<h3>ส่งออกไฟล์</h3>
     <label><span>ช่วงเวลา</span><select name="kind"><option value="month">รายเดือน</option><option value="quarter">รายไตรมาส</option><option value="year">รายปี</option><option value="custom">เลือกช่วงเอง</option></select></label>
     <label data-k="month"><span>เดือน</span><input type="month" name="month" value="${esc(S.month)}"></label>
-    <div class="g2" data-k="yq"><label><span>ปี</span><select name="year">${years.map(v => `<option value="${v}"${v === y ? ' selected' : ''}>${v + 543}</option>`).join('')}</select></label>
+    <div class="g2" data-k="yq"><label><span>ปี</span><select name="year">${years.map(v => `<option value="${v}"${v === y ? ' selected' : ''}>${v + YO}</option>`).join('')}</select></label>
     <label data-k="q"><span>ไตรมาส</span><select name="quarter">${[1,2,3,4].map(v => `<option value="${v}"${v === q ? ' selected' : ''}>Q${v}</option>`).join('')}</select></label></div>
     <div class="g2" data-k="custom"><label><span>ตั้งแต่</span><input type="date" name="from" value="${esc(S.month)}-01"></label><label><span>ถึง</span><input type="date" name="to" value="${esc(today())}"></label></div>
     <label><span>เนื้อหา</span><select name="what"><option value="sum">สรุป + รายการ</option><option value="raw">ข้อมูลดิบ (รายการอย่างเดียว)</option></select></label>
@@ -2034,8 +2062,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.9.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.10.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.10.0', '15 ธ.ค. 2569', ['ไมค์ในแอป: แตะครั้งเดียวเริ่มฟัง แตะอีกครั้งหยุด (เดิมต้องกดค้าง ซึ่งใช้บน iPhone ไม่ได้)', 'ถ้าไมค์ใช้ไม่ได้ จะบอกสาเหตุและวิธีแก้ เช่น ยังไม่อนุญาตไมค์ หรือให้ใช้ไมค์บนคีย์บอร์ด', 'แอปมี 3 ภาษา ไทย อังกฤษ จีน เลือกตามภาษาของเครื่อง เปลี่ยนได้ในเมนูตั้งค่า', 'บันทึกด่วนเข้าใจคำไทย อังกฤษ จีน ปนกันได้']],
   ['0.9.0', '15 ธ.ค. 2569', ['หน้าแรกเลื่อนดูทีละกระเป๋า (ปัดซ้ายขวา หรือลูกศรบนคอม) พร้อมจุดบอกตำแหน่ง', 'ลบกระเป๋าได้ และปิด/ออกจากบัญชีร่วมได้', 'หลายบัญชี: สร้างบัญชีใหม่แยกข้อมูลกันหมด สลับได้ที่มุมขวาบนหน้าแรก', 'สร้างบัญชีร่วมง่ายขึ้น: ตั้งชื่อเอง แล้วเลือก หนี้ หรือ เก็บเงินรวม', 'ปุ่มกลับใหญ่ขึ้น หน้าต่างเลื่อนได้บนมือถือ', 'บันทึกด่วน: พิมพ์หรือพูดเป็นประโยค เช่น “ข้าวมันไก่ 50 เงินสด” แอปกรอกให้ (ใช้ได้ไม่ต้องมีเน็ต) หรือใช้ Gemini ด้วย key ของตัวเอง', 'เลือกวันและเวลาของรายการได้', 'ฟันเฟืองบนการ์ดกระเป๋า: เปลี่ยนสี ข้อความ และตัวเลขที่จะโชว์', 'ส่งฟีดแบ็กในแอปได้เลย พิมพ์แล้วกดส่ง']],
   ['0.8.1', '15 ธ.ค. 2569', ['แอปอัปเดตเป็นเวอร์ชันใหม่ให้เองเมื่อเปิดแอป ไม่ต้องปิดเปิดหลายรอบ']],
   ['0.8.0', '15 ธ.ค. 2569', ['หน้าแรกใหม่: ดูยอดเดือนนี้และรายการล่าสุด กดปุ่ม + มุมขวาล่างเพื่อบันทึก', 'บัญชีร่วมแบบ “ต้องแนบสลิปเท่านั้น” ยอดเปลี่ยนได้เฉพาะรายการที่มีสลิปและอีกฝ่ายยืนยัน', 'ใส่ SlipOK ของตัวเองเพื่อตรวจสลิปกับธนาคารได้ (ไม่บังคับ)']],
@@ -2141,7 +2170,7 @@ async function switchBook(id){
 async function menuDialog(){
   const bkLast = s(await kv.get('lastBackup')), bkAuto = (await kv.get('autoBackup')) !== false;
   const url = S.sheetId ? 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(S.sheetId) + '/edit' : '';
-  const last = S.lastSync ? new Date(S.lastSync).toLocaleString('th-TH') : 'ยังไม่เคย';
+  const last = S.lastSync ? new Date(S.lastSync).toLocaleString(I18.locale) : 'ยังไม่เคย';
   dialog(`<h3>ตั้งค่า</h3>
     <p>${S.mode === 'demo' ? 'ยังไม่ได้เข้าสู่ระบบ ข้อมูลอยู่ในเครื่องนี้เท่านั้น เข้าสู่ระบบด้วย Google เพื่อเก็บลง Google Sheet ของคุณและใช้ได้หลายเครื่อง รายการที่บันทึกไว้จะย้ายไปด้วย' : 'บัญชี: ' + esc(S.email || '-') + '<br>ซิงค์ล่าสุด: ' + esc(last) + '<br>รอซิงค์: ' + S.queue.length + ' รายการ'}</p>
     <div class="menu" style="display:grid;gap:8px">
@@ -2151,6 +2180,7 @@ async function menuDialog(){
       <button class="mi" value="backup">สำรองข้อมูลตอนนี้</button>
       <button class="mi" value="restore">กู้คืนข้อมูลสำรอง</button>
       <label class="mi chk"><input type="checkbox" id="autoBk" ${bkAuto ? 'checked' : ''}> สำรองอัตโนมัติวันละครั้ง (เก็บ ${BK_KEEP} ชุดล่าสุด)</label>` : ''}
+      <label class="mi lang"><span>ภาษา</span><select id="langSel">${Object.entries(I18.LANGS).map(([k, v]) => `<option value="${k}"${k === I18.LANG ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <button class="mi" value="gemini">ผู้ช่วย AI (Gemini) ${geminiOn() ? '· เปิดใช้อยู่' : '· ไม่บังคับ'}</button>
       ${S.mode === 'google' ? `<button class="mi" value="slipok">ตรวจสลิปกับธนาคาร (SlipOK) ${slipokReady() ? '· เปิดใช้อยู่' : '· ไม่บังคับ'}</button>` : ''}
       ${'Notification' in window && Notification.permission !== 'granted' && S.mode === 'google' ? '<button class="mi" value="notif">เปิดแจ้งเตือนบนเครื่อง (บัญชีร่วม)</button>' : ''}
@@ -2171,6 +2201,7 @@ async function menuDialog(){
     if (v === 'signout') signOut();
   });
   const ab = $('autoBk'); if (ab) ab.onchange = () => { kv.set('autoBackup', ab.checked); toast(ab.checked ? 'เปิดสำรองอัตโนมัติแล้ว' : 'ปิดสำรองอัตโนมัติแล้ว'); };
+  const ls = $('langSel'); if (ls) ls.onchange = () => I18.setLang(ls.value);
 }
 function signOut(){
   const n = S.queue.length;
@@ -2195,9 +2226,7 @@ function bind(){
   $('keys').onclick = e => { const b = e.target.closest('[data-k]'); if (b) pressKey(b.dataset.k); };
   $('amount').addEventListener('input', updateAmt);
   $('quickForm').onsubmit = e => { e.preventDefault(); runQuick(); };
-  { const mb = $('btnMic'); let held = false;
-    mb.addEventListener('pointerdown', e => { e.preventDefault(); held = true; micStart(); });
-    ['pointerup','pointerleave','pointercancel'].forEach(ev => mb.addEventListener(ev, () => { if (held) { held = false; micStop(); } })); }
+  $('btnMic').onclick = micToggle;
   $('dateBtn').onclick = () => dateTimeDialog($('date').value || today(), $('time').value || nowStamp().slice(11, 16), (d, t) => { $('date').value = d; $('time').value = t; renderEntry(); });
   $('fromGrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.wallet = b.dataset.w; renderEntry(); };
   $('netChart').addEventListener('pointermove', netPick); $('netChart').addEventListener('click', netPick);
