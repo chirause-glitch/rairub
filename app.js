@@ -593,46 +593,72 @@ function applyQuick(q, src){
 async function runQuick(){
   const text = $('quick').value.trim(); if (!text) return;
   let q = null, src = 'local';
-  if (geminiOn() && navigator.onLine) { $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังถาม Gemini…'; try { q = await geminiParse({ text }); src = 'ai'; } catch (e) { console.error(e); toast('Gemini ใช้ไม่ได้ตอนนี้ ใช้แบบในเครื่องแทน', true); } }
+  if (geminiOn() && navigator.onLine) { $('quickHint').hidden = false; $('quickHint').textContent = 'กำลังถาม Gemini…'; try { q = await geminiParse({ text }); src = 'ai'; } catch (e) { console.error(e); toast(I18.T('Gemini ใช้ไม่ได้ตอนนี้ ใช้แบบในเครื่องแทน') + ' (' + errText(e) + ')', true); } }
   if (!q) q = parseQuick(text);
   applyQuick(q, src); $('quick').value = '';
 }
 // ไมค์ในแอป: แตะ 1 ครั้งเริ่มฟัง แตะอีกครั้งหยุด (กดค้างบน iPhone ใช้ไม่ได้ดี เพราะหน้าขออนุญาตไมค์มาขัด)
 // มี Gemini: อัดเสียงส่งให้ AI  ไม่มี: ใช้ระบบรู้จำเสียงของเบราว์เซอร์ ถ้าเครื่องไม่รองรับ แนะนำไมค์บนคีย์บอร์ด
-let micRec = null, micSR = null, micBusy = false, micT = 0;
+let micSR = null;
 const micHint = (t, warn) => { const h = $('quickHint'); h.hidden = false; h.textContent = t; h.className = 'quickhint' + (warn ? ' warn' : ''); };
 const micOn = on => { $('btnMic').classList.toggle('rec', on); $('btnMic').setAttribute('aria-label', on ? 'หยุดฟัง' : 'พูด'); };
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function micToggle(){
-  if (micRec) { if (micRec.state === 'recording') micRec.stop(); return; }
+  if (vRec) { if (vRec.state === 'recording') vRec.stop(); return; }
   if (micSR) { try { micSR.stop(); } catch {} return; }
-  if (micBusy) return;
+  if (vBusy) return;
   if (geminiOn()) micGemini(); else micBrowser();
 }
-function micGemini(){
-  if (!navigator.onLine) { micHint('ไม่มีเน็ต ใช้ไมค์บนคีย์บอร์ดแทน แล้วกด “กรอก”', true); $('quick').focus(); return; }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { micHint('เครื่องนี้อัดเสียงในแอปไม่ได้ ใช้ไมค์บนคีย์บอร์ดแทน', true); $('quick').focus(); return; }
-  micBusy = true; micHint('กำลังขอใช้ไมค์…');
+// อัดเสียงในแอป แล้วแปลงเป็น WAV 16kHz mono ก่อนส่ง (Gemini รับ WAV/MP3/AAC/OGG/FLAC ไม่รับ webm/mp4 ที่ iPhone/Chrome อัดมา)
+let vRec = null, vBusy = false, vT = 0;
+async function toWav(blob){
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) throw new Error('no AudioContext');
+  const ab = await blob.arrayBuffer(), ctx = new AC();
+  try {
+    const buf = await new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); });
+    const n = buf.numberOfChannels, src = buf.getChannelData(0).slice(0);
+    for (let c = 1; c < n; c++) { const d = buf.getChannelData(c); for (let k = 0; k < src.length; k++) src[k] += d[k]; }
+    if (n > 1) for (let k = 0; k < src.length; k++) src[k] /= n;
+    const rate = 16000, ratio = buf.sampleRate / rate, len = Math.floor(src.length / ratio), out = new DataView(new ArrayBuffer(44 + len * 2));
+    const w = (o, str) => { for (let k = 0; k < str.length; k++) out.setUint8(o + k, str.charCodeAt(k)); };
+    w(0, 'RIFF'); out.setUint32(4, 36 + len * 2, true); w(8, 'WAVE'); w(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+    out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, 'data'); out.setUint32(40, len * 2, true);
+    for (let k = 0; k < len; k++) { const v = Math.max(-1, Math.min(1, src[Math.floor(k * ratio)] || 0)); out.setInt16(44 + k * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+    return new Blob([out.buffer], { type: 'audio/wav' });
+  } finally { try { ctx.close(); } catch {} }
+}
+const blobB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); });
+const errText = e => String((e && e.message) || e || '').slice(0, 220);
+// ui = { hint(t, warn), on(bool), noMic() }  done(audio) ส่งเสียงไปทำงานต่อ
+function voiceToggle(ui, done){
+  if (vRec) { if (vRec.state === 'recording') vRec.stop(); return; }
+  if (vBusy) return;
+  if (!navigator.onLine) { ui.hint('ไม่มีเน็ต ใช้ไมค์บนคีย์บอร์ดแทน', true); ui.noMic(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { ui.hint('เครื่องนี้อัดเสียงในแอปไม่ได้ ใช้ไมค์บนคีย์บอร์ดแทน', true); ui.noMic(); return; }
+  vBusy = true; ui.hint('กำลังขอใช้ไมค์…');
   navigator.mediaDevices.getUserMedia({ audio: true }).then(st => {
-    micBusy = false;
-    const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m));
-    const rec = mime ? new MediaRecorder(st, { mimeType: mime }) : new MediaRecorder(st), chunks = []; micRec = rec; micOn(true);
-    micHint('กำลังฟัง… พูดจบแล้วแตะไมค์อีกครั้ง');
+    vBusy = false;
+    const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m));
+    let rec; try { rec = mime ? new MediaRecorder(st, { mimeType: mime }) : new MediaRecorder(st); } catch { rec = new MediaRecorder(st); }
+    const chunks = []; vRec = rec; ui.on(true);
+    ui.hint('กำลังฟัง… พูดจบแล้วแตะไมค์อีกครั้ง');
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = async () => { clearTimeout(micT); st.getTracks().forEach(t => t.stop()); micOn(false); micRec = null;
-      const type = (rec.mimeType || mime || 'audio/webm').split(';')[0], blob = new Blob(chunks, { type });
-      if (blob.size < 1500) { micHint('ยังไม่ได้ยินเสียง แตะไมค์แล้วพูด จากนั้นแตะอีกครั้งเพื่อหยุด', true); return; }
-      micHint('กำลังให้ Gemini ฟัง…');
-      try {
-        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
-        let q; try { q = await geminiParse({ audio: { mime: type, data } }); }
-        catch (e) { if (type === 'audio/mp4') q = await geminiParse({ audio: { mime: 'video/mp4', data } }); else throw e; } // iPhone อัดเป็น mp4
-        applyQuick(q, 'ai');
-      } catch (e) { console.error(e); micHint('Gemini ฟังไม่สำเร็จ (' + String(e.message || e).slice(0, 60) + ') ลองพิมพ์แทน', true); }
+    rec.onstop = async () => { clearTimeout(vT); st.getTracks().forEach(t => t.stop()); ui.on(false); vRec = null;
+      const type = (rec.mimeType || mime || 'audio/mp4').split(';')[0], blob = new Blob(chunks, { type });
+      if (blob.size < 1000) { ui.hint('ยังไม่ได้ยินเสียง แตะไมค์แล้วพูด จากนั้นแตะอีกครั้งเพื่อหยุด', true); return; }
+      ui.hint('กำลังให้ Gemini ฟัง…');
+      let audio;
+      try { audio = { mime: 'audio/wav', data: await blobB64(await toWav(blob)) }; }
+      catch (e) { console.warn('wav', e); audio = { mime: type === 'audio/mp4' ? 'audio/aac' : type, data: await blobB64(blob) }; }
+      try { await done(audio); }
+      catch (e) { console.error(e); ui.hint(I18.T('Gemini ฟังไม่สำเร็จ') + ': ' + errText(e), true); }
     };
-    rec.start(250); micT = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 20000);
-  }).catch(e => { micBusy = false; micOn(false);
-    micHint(e && e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตไมค์ ไปที่ ตั้งค่า > Safari (หรือเบราว์เซอร์ที่ใช้) > ไมโครโฟน แล้วเลือก อนุญาต หรือใช้ไมค์บนคีย์บอร์ดแทน' : 'เปิดไมค์ไม่ได้ ใช้ไมค์บนคีย์บอร์ดแทน', true); });
+    rec.start(250); vT = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 30000);
+  }).catch(e => { vBusy = false; ui.on(false);
+    ui.hint(e && e.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตไมค์ ไปที่ ตั้งค่า > Safari (หรือเบราว์เซอร์ที่ใช้) > ไมโครโฟน แล้วเลือก อนุญาต หรือใช้ไมค์บนคีย์บอร์ดแทน' : I18.T('เปิดไมค์ไม่ได้') + ': ' + errText(e && (e.name + ' ' + e.message)), true); });
+}
+function micGemini(){
+  voiceToggle({ hint: micHint, on: micOn, noMic: () => $('quick').focus() }, async audio => applyQuick(await geminiParse({ audio }), 'ai'));
 }
 function micBrowser(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -652,13 +678,13 @@ function micBrowser(){
 /* ---------- Gemini (ไม่บังคับ ใช้ key ของแต่ละคน) ---------- */
 const gemCfg = () => { try { return JSON.parse(localStorage.getItem('gemini') || 'null'); } catch { return null; } };
 const geminiOn = () => { const c = gemCfg(); return !!(c && c.key && c.on !== false); };
-async function geminiCall(cfg, parts){
+async function geminiCall(cfg, parts, temp = 0){
   const model = cfg.model || 'gemini-flash-latest';
   const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
-    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } }) });
+    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: temp } }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + r.status);
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + ((j.error && j.error.message) || ''));
   const txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join('');
   return JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());
 }
@@ -688,9 +714,9 @@ function geminiDialog(){
     <label class="chk"><input type="checkbox" name="on"${c.on !== false ? ' checked' : ''}> ใช้ Gemini ตอนบันทึกด่วน</label>
     <p class="small muted" id="gemStat">key เก็บในเครื่องนี้เท่านั้น ไม่ขึ้น Google Sheet ข้อความ/เสียงที่ใช้บันทึกด่วนจะถูกส่งไปให้ Google ประมวลผล</p>
     <div class="dact">${c.key ? '<button class="btn danger" value="clear" formnovalidate>เลิกใช้</button>' : ''}<button class="btn" type="button" id="gemTest">ทดสอบ</button><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
-    if (v === 'clear') { localStorage.removeItem('gemini'); toast('เลิกใช้ Gemini แล้ว'); return; }
-    if (v !== 'ok') return; const key = f.key.value.trim(); if (!key) { localStorage.removeItem('gemini'); return; }
-    localStorage.setItem('gemini', JSON.stringify({ key, model: f.model.value.trim() || 'gemini-flash-latest', on: f.on.checked })); toast('บันทึกแล้ว');
+    if (v === 'clear') { localStorage.removeItem('gemini'); toast('เลิกใช้ Gemini แล้ว'); renderAsk(); return; }
+    if (v !== 'ok') return; const key = f.key.value.trim(); if (!key) { localStorage.removeItem('gemini'); renderAsk(); return; }
+    localStorage.setItem('gemini', JSON.stringify({ key, model: f.model.value.trim() || 'gemini-flash-latest', on: f.on.checked })); toast('บันทึกแล้ว'); renderAsk();
   });
   const f = $('dlgForm');
   $('gemTest').onclick = async () => { const st = $('gemStat'); st.textContent = 'กำลังทดสอบ…';
@@ -881,7 +907,65 @@ function renderHome(){
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
   $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
   const recent = liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
+  renderAsk();
   $('homeList').innerHTML = recent.length ? itemsHtml(recent) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + มุมขวาล่างเพื่อเริ่มบันทึก</div>';
+}
+/* ---------- ถามผู้ช่วย Gemini ที่หน้าแรก ---------- */
+// ส่งไปเฉพาะตัวเลขสรุป (รายเดือน รายหมวด กระเป๋า งบ) ไม่ส่งรายการทีละรายการ
+const ASK_CHIPS = ['สรุปรายรับรายจ่ายเดือนนี้', 'ช่วงนี้ใช้เงินเป็นยังไง', 'ลดค่าใช้จ่ายตรงไหนได้บ้าง', 'เดือนนี้ใช้เกินงบไหม', 'เทียบกับเดือนที่แล้ว'];
+const ASK_LANG = { th: 'ภาษาไทย', en: 'English', zh: '简体中文' };
+function finSummary(){
+  const td = today(), ym = td.slice(0, 7), tx = liveTx(), r2 = v => Math.round(v * 100) / 100;
+  const months = []; { const d = new Date(td + 'T00:00:00'); d.setDate(1); for (let k = 0; k < 6; k++) { months.unshift(d.toISOString().slice(0, 7) === ym ? ym : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); d.setMonth(d.getMonth() - 1); } }
+  const m = new Map(months.map(x => [x, { month: x, income: 0, expense: 0, count: 0, expenseByCategory: {}, incomeByCategory: {} }]));
+  tx.forEach(t => { const o = m.get(t.date.slice(0, 7)); if (!o) return;
+    if (t.type === T_EXP) { o.expense += t.amount; o.count++; o.expenseByCategory[t.cat || '-'] = (o.expenseByCategory[t.cat || '-'] || 0) + t.amount; }
+    if (t.type === T_INC) { o.income += t.amount; o.count++; o.incomeByCategory[t.cat || '-'] = (o.incomeByCategory[t.cat || '-'] || 0) + t.amount; } });
+  const mm = [...m.values()].map((o, i, a) => { const keep = i >= a.length - 2; o.income = r2(o.income); o.expense = r2(o.expense);
+    if (!keep) { delete o.expenseByCategory; delete o.incomeByCategory; } else { for (const k of ['expenseByCategory', 'incomeByCategory']) o[k] = Object.fromEntries(Object.entries(o[k]).sort((x, y) => y[1] - x[1]).slice(0, 15).map(([a, b]) => [a, r2(b)])); }
+    return o; });
+  const b = balances(), d = new Date(td + 'T00:00:00'), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const thisM = m.get(ym) || {}, budgets = catList(T_EXP).filter(c => c.budget).map(c => ({ category: c.name, budget: c.budget, spent: r2((thisM.expenseByCategory || {})[c.name] || 0) }));
+  const days = {}; tx.forEach(t => { if (t.type === T_EXP && t.date > new Date(d.getTime() - 14 * 864e5).toISOString().slice(0, 10)) days[t.date] = r2((days[t.date] || 0) + t.amount); });
+  return { today: td, dayOfMonth: d.getDate(), daysInMonth: dim, currency: 'THB', months: mm, expenseLast14Days: days,
+    wallets: walletList().map(w => ({ name: w.name, balance: r2(b.get(w.name) || 0) })), budgetsThisMonth: budgets,
+    upcoming: waitingTx().slice(0, 10).map(t => ({ date: t.date, type: t.type, category: t.cat, amount: t.amount })) };
+}
+async function geminiAsk({ text, audio }){
+  const lang = ASK_LANG[I18.LANG] || 'English';
+  const prompt = `You are a friendly personal-finance assistant inside an income/expense app. Answer in ${lang}.
+Use ONLY the data below (the user's own summary; category and wallet names are in Thai, translate them into ${lang} when answering). Amounts are Thai baht, write them like ฿1,234.
+Be short and practical: at most ~120 words, use short bullet lines starting with "• " when listing, and use **bold** for key numbers. If the data is not enough, say so briefly. Don't invent numbers.
+${audio ? 'The question is in the attached audio (it may be Thai, English or Chinese).' : 'Question: ' + text}
+Reply as JSON: {"question":"the question as you understood it, in ${lang}","answer":"your answer"}
+DATA: ${JSON.stringify(finSummary())}`;
+  const parts = [{ text: prompt }]; if (audio) parts.push({ inlineData: { mimeType: audio.mime, data: audio.data } });
+  const j = await geminiCall(gemCfg(), parts, 0.4);
+  return { q: s(j.question) || text || '', a: s(j.answer) };
+}
+const mdLite = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+let askBusy = false;
+async function runAsk(input){
+  if (askBusy) return; const box = $('askOut');
+  if (!navigator.onLine) { box.hidden = false; box.innerHTML = '<p class="warn">ถามผู้ช่วยต้องใช้เน็ต</p>'; return; }
+  askBusy = true; box.hidden = false; box.innerHTML = `${input.text ? `<p class="askq">${esc(input.text)}</p>` : ''}<p class="muted askwait">กำลังคิด…</p>`;
+  try { const { q, a } = await geminiAsk(input); box.innerHTML = `<p class="askq">${esc(q)}</p><div class="aska">${mdLite(a)}</div>`; }
+  catch (e) { console.error(e); box.innerHTML = `<p class="warn"><span>ถาม Gemini ไม่สำเร็จ</span>: ${esc(errText(e))}</p>`; }
+  finally { askBusy = false; }
+}
+function renderAsk(){
+  const on = !!(gemCfg() || {}).key, el = $('askBox'); if (!el) return;
+  if (el.dataset.on === String(on) && el.innerHTML) return; el.dataset.on = String(on);
+  el.innerHTML = on ? `<div class="sechead"><h2 class="sub">ถามผู้ช่วย AI</h2></div>
+    <div class="askchips">${ASK_CHIPS.map(c => `<button type="button" class="chip" data-ask="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <form class="quick" id="askForm" autocomplete="off"><input id="askIn" enterkeyhint="send" placeholder="พิมพ์หรือพูดถามเรื่องเงินของคุณ" aria-label="ถามผู้ช่วย AI"><button type="button" id="askMic" class="mic" aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="go" aria-label="ถาม">ถาม</button></form>
+    <div id="askOut" class="askout" hidden></div>`
+    : `<button type="button" class="askconnect" data-askconnect="1"><span>ถามผู้ช่วย AI เรื่องเงินของคุณ</span><small>เชื่อม Gemini ด้วย key ฟรีของคุณเอง</small><i>›</i></button>`;
+  if (!on) return;
+  $('askForm').onsubmit = e => { e.preventDefault(); const t = $('askIn').value.trim(); if (!t) { $('askIn').focus(); return; } $('askIn').value = ''; $('askIn').blur(); runAsk({ text: t }); };
+  const ui = { hint: (t, warn) => { const o = $('askOut'); o.hidden = false; o.innerHTML = `<p class="${warn ? 'warn' : 'muted'}">${esc(t)}</p>`; },
+    on: v => { $('askMic').classList.toggle('rec', v); $('askMic').setAttribute('aria-label', v ? 'หยุดฟัง' : 'พูด'); }, noMic: () => $('askIn').focus() };
+  $('askMic').onclick = () => voiceToggle(ui, async audio => { askBusy = false; await runAsk({ audio }); });
 }
 /* ---------- ปรับแต่งการ์ดกระเป๋า (เก็บในเครื่อง) ---------- */
 const CARD_FIGS = { mi: 'เดือนนี้รับ', mx: 'เดือนนี้จ่าย', dx: 'วันนี้จ่าย', net: 'เดือนนี้คงเหลือ', op: 'ยอดยกมา' };
@@ -2064,8 +2148,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.10.3', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.11.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.11.0', '15 ธ.ค. 2569', ['ถามผู้ช่วย AI (Gemini) ที่หน้าแรก: กดคำถามแนะนำแล้วตอบเลย หรือพิมพ์/พูดถามเอง', 'แก้ Gemini ฟังเสียงไม่ได้บน iPhone (แปลงเสียงเป็น WAV ก่อนส่ง) และแสดงสาเหตุเมื่อใช้ไม่ได้']],
   ['0.10.3', '15 ธ.ค. 2569', ['หลายบัญชี Google: ตอนเข้าสู่ระบบแตะเลือกบัญชีที่เคยใช้ในเครื่องนี้ หรือใช้บัญชีอื่น และเอาบัญชีออกจากรายการได้']],
   ['0.10.2', '15 ธ.ค. 2569', ['ส่งฟีดแบ็กในแอปได้แล้ว: เมนูตั้งค่า → ส่งฟีดแบ็ก / แจ้งปัญหา', 'แอปจำอีเมล Google ที่เคยใช้ ล็อกอินครั้งต่อไปไม่ต้องพิมพ์อีเมลใหม่']],
   ['0.10.1', '15 ธ.ค. 2569', ['หน้าแนะนำแอป นโยบายความเป็นส่วนตัว และข้อกำหนดการใช้งาน 3 ภาษา ดูได้จากเมนูตั้งค่า']],
@@ -2293,6 +2378,8 @@ function bind(){
   $('btnBack').onclick = () => { if (S.editing) resetForm(); closeEntry(); };
   document.addEventListener('click', e => {
     const it = e.target.closest('[data-tx]'); if (it) return startEdit(it.dataset.tx);
+    const ak = e.target.closest('[data-ask]'); if (ak) { runAsk({ text: ak.dataset.ask }); return; }
+    if (e.target.closest('[data-askconnect]')) { geminiDialog(); return; }
     const go = e.target.closest('[data-go]'); if (go) { showView(go.dataset.go); window.scrollTo(0,0); return; }
     const so = e.target.closest('[data-shopen]'); if (so) return openShared(so.dataset.shopen);
     const mb = e.target.closest('[data-month]'); if (mb) { const [y,m] = S.month.split('-').map(Number); const d = new Date(y, m-1 + (+mb.dataset.month), 1); S.month = d.getFullYear()+'-'+pad(d.getMonth()+1); renderHistory(); renderSummary(); return; }
