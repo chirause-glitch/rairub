@@ -1708,8 +1708,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.8.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.8.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.8.1', '15 ธ.ค. 2569', ['แอปอัปเดตเป็นเวอร์ชันใหม่ให้เองเมื่อเปิดแอป ไม่ต้องปิดเปิดหลายรอบ']],
   ['0.8.0', '15 ธ.ค. 2569', ['หน้าแรกใหม่: ดูยอดเดือนนี้และรายการล่าสุด กดปุ่ม + มุมขวาล่างเพื่อบันทึก', 'บัญชีร่วมแบบ “ต้องแนบสลิปเท่านั้น” ยอดเปลี่ยนได้เฉพาะรายการที่มีสลิปและอีกฝ่ายยืนยัน', 'ใส่ SlipOK ของตัวเองเพื่อตรวจสลิปกับธนาคารได้ (ไม่บังคับ)']],
   ['0.7.0', '15 ธ.ค. 2569', ['สำรองข้อมูลลง Google Drive อัตโนมัติวันละครั้ง และกดสำรองเองได้ เก็บ 30 ชุดล่าสุด', 'กู้คืนข้อมูลสำรอง เลือกได้ว่าจะกู้ข้อมูลส่วนตัวหรือบัญชีร่วมใบไหน', 'บัญชีร่วมมีแท็บ “บันทึก” จดว่าใครทำอะไรเมื่อไรอัตโนมัติ', 'ปุ่มส่งฟีดแบ็ก และเลขเวอร์ชัน']],
   ['0.6.0', '15 ธ.ค. 2569', ['ชวนเข้าบัญชีร่วมด้วยลิงก์ QR code หรืออีเมล', 'จุดแดงแจ้งเตือนในแอปเมื่อมีรายการหรือแชทใหม่', 'ไอคอน 3D สวยขึ้น แยกกลุ่ม และแก้/ลบหมวดได้']],
@@ -1885,7 +1886,17 @@ async function start(){
   }
   if (S.mode) enterApp(); else await enterLocal(); // เปิดมาเจอหน้าบันทึกเลย ล็อกอินทีหลังได้
   checkNewVersion();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const hadSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      // เช็กเวอร์ชันใหม่ทุกครั้งที่กลับมาเปิดแอป
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+    // มีเวอร์ชันใหม่: โหลดใหม่ให้เอง ถ้ากำลังพิมพ์อยู่จะรอจนกลับหน้าอื่นก่อน
+    let reloading = false;
+    const tryReload = () => { if (reloading) return; if (S.view === 'entry' || $('dlg').open) { setTimeout(tryReload, 3000); return; } reloading = true; location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) tryReload(); });
+  }
 }
 start();
 })();
