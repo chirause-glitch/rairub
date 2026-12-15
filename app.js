@@ -607,7 +607,7 @@ function micToggle(){
   if (vRec) { if (vRec.state === 'recording') vRec.stop(); return; }
   if (micSR) { try { micSR.stop(); } catch {} return; }
   if (vBusy) return;
-  if (geminiOn()) micGemini(); else micBrowser();
+  if (SRC() || !geminiOn()) micBrowser(); else micGemini();
 }
 // อัดเสียงในแอป แล้วแปลงเป็น WAV 16kHz mono ก่อนส่ง (Gemini รับ WAV/MP3/AAC/OGG/FLAC ไม่รับ webm/mp4 ที่ iPhone/Chrome อัดมา)
 let vRec = null, vBusy = false, vT = 0;
@@ -660,19 +660,27 @@ function voiceToggle(ui, done){
 function micGemini(){
   voiceToggle({ hint: micHint, on: micOn, noMic: () => $('quick').focus() }, async audio => applyQuick(await geminiParse({ audio }, t => micHint(t)), 'ai'));
 }
-function micBrowser(){
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// พูดแล้วแปลงเป็นข้อความในเครื่อง (ระบบรู้จำเสียงของเบราว์เซอร์) แล้วค่อยส่งข้อความไปวิเคราะห์
+// ถ้าเครื่องเคยปฏิเสธ (เช่นแอปบนหน้าโฮมของ iPhone) จำไว้ แล้วใช้การอัดเสียงส่ง Gemini แทน
+const SRC = () => localStorage.getItem('srOff') ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+function srListen(ui, onText){
+  const SR = SRC(); if (!SR) return false;
   const kb = 'แตะช่องพิมพ์ แล้วกดไมค์บนคีย์บอร์ดเพื่อพูด จากนั้นกด “กรอก” หรือเชื่อม Gemini ในเมนู ⋯ เพื่อพูดในแอป';
-  if (!SR) { micHint((isStandalone() ? 'แอปที่เพิ่มไว้หน้าโฮมฟังเสียงเองไม่ได้ ' : 'เบราว์เซอร์นี้ฟังเสียงเองไม่ได้ ') + kb, true); $('quick').focus(); return; }
-  const r = new SR(); micSR = r; r.lang = I18.speech; r.interimResults = false; r.maxAlternatives = 1; let got = false;
-  micOn(true); micHint('กำลังฟัง… พูดได้เลย');
-  r.onresult = e => { got = true; $('quick').value = e.results[0][0].transcript; runQuick(); };
-  r.onerror = e => { got = true; const c = e && e.error;
-    micHint(c === 'not-allowed' ? 'ยังไม่ได้อนุญาตไมค์ เปิดได้ในตั้งค่าของเครื่อง หรือ' + kb
+  const r = new SR(); micSR = r; r.lang = I18.speech; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1; let got = false, txt = '';
+  ui.on(true); ui.hint('กำลังฟัง… พูดได้เลย');
+  r.onresult = e => { txt = [...e.results].map(x => x[0].transcript).join(''); ui.text(txt); if ([...e.results].every(x => x.isFinal)) got = true; };
+  r.onerror = e => { const c = e && e.error; if (c === 'aborted') return; got = true; txt = '';
+    if ((c === 'service-not-allowed' || c === 'not-allowed' && isStandalone()) && geminiOn()) { localStorage.setItem('srOff', '1'); ui.hint('เครื่องนี้แปลงเสียงเป็นข้อความเองไม่ได้ แตะไมค์อีกครั้งเพื่อให้ Gemini ฟังแทน', true); return; }
+    ui.hint(c === 'not-allowed' ? 'ยังไม่ได้อนุญาตไมค์ เปิดได้ในตั้งค่าของเครื่อง หรือ' + kb
       : c === 'service-not-allowed' ? 'เครื่องนี้ไม่ให้แอปฟังเสียงเอง ' + kb
       : c === 'no-speech' ? 'ไม่ได้ยินเสียง แตะไมค์แล้วลองพูดใหม่' : c === 'network' ? 'การฟังเสียงต้องใช้เน็ต ' + kb : 'ฟังไม่ได้ ' + kb, true); };
-  r.onend = () => { micOn(false); micSR = null; if (!got) micHint('ไม่ได้ยินเสียง แตะไมค์แล้วลองพูดใหม่', true); };
-  try { r.start(); } catch { micOn(false); micSR = null; micHint('ฟังไม่ได้ ' + kb, true); }
+  r.onend = () => { ui.on(false); micSR = null; const t = txt.trim(); if (t) onText(t); else if (!got) ui.hint('ไม่ได้ยินเสียง แตะไมค์แล้วลองพูดใหม่', true); };
+  try { r.start(); } catch { ui.on(false); micSR = null; return false; }
+  return true;
+}
+function micBrowser(){
+  const ok = srListen({ hint: micHint, on: micOn, text: t => { $('quick').value = t; } }, () => runQuick());
+  if (!ok) { micHint((isStandalone() ? 'แอปที่เพิ่มไว้หน้าโฮมฟังเสียงเองไม่ได้ ' : 'เบราว์เซอร์นี้ฟังเสียงเองไม่ได้ ') + 'แตะช่องพิมพ์ แล้วกดไมค์บนคีย์บอร์ดเพื่อพูด จากนั้นกด “กรอก” หรือเชื่อม Gemini ในเมนู ⋯ เพื่อพูดในแอป', true); $('quick').focus(); }
 }
 
 /* ---------- Gemini (ไม่บังคับ ใช้ key ของแต่ละคน) ---------- */
@@ -991,7 +999,11 @@ function renderAsk(){
   $('askForm').onsubmit = e => { e.preventDefault(); const t = $('askIn').value.trim(); if (!t) { $('askIn').focus(); return; } $('askIn').value = ''; $('askIn').blur(); runAsk({ text: t }); };
   const ui = { hint: (t, warn) => { const o = $('askOut'); o.hidden = false; o.innerHTML = `<p class="${warn ? 'warn' : 'muted'}">${esc(t)}</p>`; },
     on: v => { $('askMic').classList.toggle('rec', v); $('askMic').setAttribute('aria-label', v ? 'หยุดฟัง' : 'พูด'); }, noMic: () => $('askIn').focus() };
-  $('askMic').onclick = () => voiceToggle(ui, async audio => { askBusy = false; await runAsk({ audio }); });
+  $('askMic').onclick = () => {
+    if (micSR) { try { micSR.stop(); } catch {} return; }
+    if (!vRec && SRC() && srListen({ ...ui, text: t => { $('askIn').value = t; } }, t => { $('askIn').value = ''; runAsk({ text: t }); })) return;
+    voiceToggle(ui, async audio => { askBusy = false; await runAsk({ audio }); });
+  };
 }
 /* ---------- ปรับแต่งการ์ดกระเป๋า (เก็บในเครื่อง) ---------- */
 const CARD_FIGS = { mi: 'เดือนนี้รับ', mx: 'เดือนนี้จ่าย', dx: 'วันนี้จ่าย', net: 'เดือนนี้คงเหลือ', op: 'ยอดยกมา' };
@@ -2174,8 +2186,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.11.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.12.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.12.0', '15 ธ.ค. 2569', ['พูดใส่ไมค์แล้วแปลงเป็นข้อความในเครื่องก่อน เห็นข้อความที่พูด แล้วจึงส่งข้อความให้ Gemini วิเคราะห์ (ถ้าเครื่องแปลงเองไม่ได้ จะส่งเสียงไปแทน)']],
   ['0.11.1', '15 ธ.ค. 2569', ['Gemini คนใช้เยอะ (503): ลองใหม่ให้เอง แล้วสลับไปใช้รุ่นอื่นอัตโนมัติ']],
   ['0.11.0', '15 ธ.ค. 2569', ['ถามผู้ช่วย AI (Gemini) ที่หน้าแรก: กดคำถามแนะนำแล้วตอบเลย หรือพิมพ์/พูดถามเอง', 'แก้ Gemini ฟังเสียงไม่ได้บน iPhone (แปลงเสียงเป็น WAV ก่อนส่ง) และแสดงสาเหตุเมื่อใช้ไม่ได้']],
   ['0.10.3', '15 ธ.ค. 2569', ['หลายบัญชี Google: ตอนเข้าสู่ระบบแตะเลือกบัญชีที่เคยใช้ในเครื่องนี้ หรือใช้บัญชีอื่น และเอาบัญชีออกจากรายการได้']],
