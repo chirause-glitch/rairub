@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>รายรับรายจ่าย</title>
 <meta name="theme-color" content="#0b1433">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -55,6 +56,7 @@
     <!-- บันทึก -->
     <section id="v-entry" class="view">
       <form class="quick" id="quickForm" autocomplete="off"><textarea id="quick" rows="1" enterkeyhint="go" placeholder="พิมพ์ พูด หรือสแกน เช่น ข้าว 50" aria-label="บันทึกด่วน"></textarea><button type="button" id="btnMic" class="mic" aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" id="btnScan" class="mic" aria-label="สแกนสลิปหรือใบเสร็จ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button></form>
+      <input type="file" id="scanFile" accept="image/*" hidden>
       <p class="quickhint" id="quickHint" hidden></p>
       <div class="seg" id="typeSeg" role="tablist">
         <button data-type="รายจ่าย" class="on">รายจ่าย</button>
