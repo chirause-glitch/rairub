@@ -346,3 +346,28 @@ dialog label.chk{font-size:14px;background:var(--bg);border-radius:12px;padding:
 .ver button{border:0;background:none;color:inherit;font-size:13px;padding:8px 0;text-decoration:underline}
 .beta{background:#ffe8a3;color:#5c4400;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700;margin-left:4px}
 .chlog h4{margin:14px 0 4px}.chlog ul{margin:0;padding-left:20px;line-height:1.55}.chlog small{color:var(--mut);font-weight:400}
+/* หน้าแรก + ปุ่มบวกลอย */
+.homehero strong.neg{color:#ff9d8f}
+.homehero .hk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.homehero .hk small{display:block;font-size:12px;opacity:.75;margin:0}
+.homehero .hk b{font-size:16px;overflow-wrap:anywhere}
+.hwal{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;padding:10px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.08);color:inherit;font-size:14px;text-align:left}
+.hwal span{flex:1;display:inline;opacity:.85;font-size:14px}.hwal b{font-size:16px}.hwal i{font-style:normal;opacity:.6}
+.hshared{display:flex;gap:8px;overflow-x:auto;margin:0 0 4px;padding-bottom:4px}
+.hsh{position:relative;flex:none;min-width:130px;text-align:left;border:0;border-radius:14px;background:var(--card);padding:10px 12px;color:inherit}
+.hsh small{display:block;color:var(--mut);font-size:12px}.hsh b{font-size:16px}
+.hsh.dot::after{content:"";position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--r)}
+.sechead{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.sechead .sub{margin:8px 0}
+.linkbtn{border:0;background:none;color:var(--mut);font-size:14px;text-decoration:underline;min-height:44px;padding:0 4px}
+.fab{position:fixed;right:max(18px,calc(50vw - 262px));bottom:calc(76px + env(safe-area-inset-bottom));z-index:11;width:60px;height:60px;border-radius:50%;border:0;background:var(--r);color:#fff;box-shadow:0 6px 18px rgba(11,20,51,.3);display:grid;place-items:center}
+.fab svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.fab[hidden]{display:none}
+.top .back{font-size:28px;line-height:1;color:inherit}
+body.entrymode main{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+body.entrymode .pad{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+/* กระเป๋าแบบต้องแนบสลิป */
+label.chk span small{display:block;color:var(--mut);font-size:12px;margin-top:2px;line-height:1.4}
+.solock{display:inline-block;background:rgba(247,228,99,.18);color:var(--y);border-radius:6px;padding:0 6px;font-size:12px;margin-left:4px}
+.shtx small.chk{display:block;font-size:12px;margin-top:2px}
+.shtx small.chk.ok{color:var(--g)}.shtx small.chk.bad{color:var(--r)}

@@ -115,7 +115,7 @@ const kv = { get: k => idb.get('kv',k), set: (k,v) => idb.put('kv',v,k) };
 
 /* ---------- สถานะในหน่วยความจำ ---------- */
 const S = { mode:null, email:'', sheetId:'', tx:new Map(), cats:new Map(), wallets:new Map(), rec:new Map(), shared:new Map(), sh:new Map(), goals:new Map(), shOpen:'', shTab:'tx', queue:[],
-  histCal:false, histDay:'', type:T_EXP, cat:'', wallet:'', toWallet:'', editing:null, view:'entry', month:today().slice(0,7),
+  histCal:false, histDay:'', type:T_EXP, cat:'', wallet:'', toWallet:'', editing:null, view:'home', backTo:'home', month:today().slice(0,7),
   syncing:false, syncErr:'', needLogin:false, lastSync:0 };
 
 async function loadLocal(){
@@ -455,9 +455,22 @@ function startEdit(id){
   if (t.type === T_ADJ) { askDeleteAdj(t); return; }
   S.editing = id; S.type = t.type; S.cat = t.cat; S.wallet = t.wallet; S.toWallet = t.toWallet;
   $('amount').value = String(t.amount); $('note').value = t.note; $('date').value = t.date;
-  showView('entry'); renderEntry(); window.scrollTo(0,0);
+  openEntry(); renderEntry();
 }
+// เปิดหน้าบันทึก (จากปุ่ม + หรือแตะรายการเพื่อแก้) แล้วกลับไปหน้าเดิมเมื่อบันทึกเสร็จ
+function openEntry(){
+  if (S.view !== 'entry') S.backTo = S.view === 'shared' ? 'wallets' : S.view;
+  S.entryGen = (S.entryGen || 0) + 1;
+  showView('entry'); window.scrollTo(0,0);
+}
+function closeEntry(){ showView(S.backTo || 'home'); window.scrollTo(0,0); }
+let savingEntry = false;
 async function saveEntry(){
+  if (savingEntry) return; savingEntry = true;
+  try { await saveEntry_(); } finally { savingEntry = false; }
+}
+async function saveEntry_(){
+  const gen = S.entryGen;
   const amount = parseAmount($('amount').value.replace(/[+\-]$/, ''));
   if (!(amount > 0)) { toast('ใส่จำนวนเงินก่อน'); $('amount').focus(); return; }
   if (S.type !== T_TRF && !S.cat) { toast('เลือกหมวดก่อน'); return; }
@@ -468,7 +481,7 @@ async function saveEntry(){
     wallet: S.wallet, toWallet: S.type === T_TRF ? S.toWallet : '', note: $('note').value.trim(), updatedAt: nowStamp() });
   const was = !!S.editing && S.tx.get(S.editing).status !== ST_WAIT;
   await saveObj('tx', base);
-  resetForm(); renderAll();
+  resetForm(); renderAll(); if (S.view === 'entry' && S.entryGen === gen) closeEntry();
   const bw = base.type === T_EXP ? budgetWarn(base.cat, base.date.slice(0,7)) : '';
   toast((was ? 'แก้ไขแล้ว' : 'บันทึกแล้ว ' + baht(amount)) + (bw ? ' · ' + bw : ''), !!bw);
 }
@@ -551,7 +564,7 @@ function goalDialog(id){
 async function deleteTx(id){
   const t = S.tx.get(id); if (!t) return;
   await saveObj('tx', { ...t, deleted: true, updatedAt: nowStamp() });
-  resetForm(); renderAll(); toast('ลบแล้ว');
+  resetForm(); renderAll(); if (S.view === 'entry') closeEntry(); toast('ลบแล้ว');
 }
 function askDeleteAdj(t){
   dialog(`<h3>ลบรายการปรับยอด?</h3><p>${esc(t.wallet)} ${esc(baht(t.amount))} วันที่ ${esc(dayLabel(t.date))}</p>
@@ -591,6 +604,22 @@ function renderHistory(){
     const [y,m,dd] = d.split('-').map(Number), wd = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][new Date(y,m-1,dd).getDay()];
     return `<div class="day"><div class="dayhead"><b>${dd} ${esc(TH_MONTHS[m-1])}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(s(t.createdAt).slice(11,16))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
   }).join('');
+}
+
+/* ---------- UI: หน้าแรก ---------- */
+function renderHome(){
+  const mo = today().slice(0, 7), mName = TH_MONTHS[+mo.slice(5) - 1];
+  let mi = 0, mx = 0, dx = 0;
+  liveTx().forEach(t => { if (!t.date.startsWith(mo)) return; if (t.type === T_INC) mi += t.amount; if (t.type === T_EXP) { mx += t.amount; if (t.date === today()) dx += t.amount; } });
+  const b = balances(), total = walletList().reduce((a, w) => a + (b.get(w.name) || 0), 0);
+  $('homeHero').innerHTML = `<span>คงเหลือเดือน${esc(mName)} (รับ − จ่าย)</span><strong class="${mi - mx < 0 ? 'neg' : ''}">${esc((mi - mx < 0 ? '−' : '') + '฿' + nf.format(Math.abs(mi - mx)))}</strong>
+    <div class="hk"><div><small>รายรับ</small><b>${esc(baht(mi))}</b></div><div><small>รายจ่าย</small><b>${esc(baht(mx))}</b></div><div><small>วันนี้จ่าย</small><b>${esc(baht(dx))}</b></div></div>
+    <button type="button" class="hwal" data-go="wallets"><span>เงินทุกกระเป๋า</span><b>${esc(baht(total))}</b><i>›</i></button>`;
+  const sh = [...S.shared.values()].filter(x => !x.hidden);
+  $('homeShared').innerHTML = sh.length ? `<div class="hshared">${sh.map(x => { const w = shGet(x.id), c = shCalc(w), u = unread(w) + newTx(w).length;
+    return `<button type="button" class="hsh${u ? ' dot' : ''}" data-shopen="${esc(x.id)}"><small>${esc(x.name)}</small><b>${esc(baht(c.bal))}</b></button>`; }).join('')}</div>` : '';
+  const recent = liveTx().filter(t => t.status !== ST_WAIT).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
+  $('homeList').innerHTML = recent.length ? itemsHtml(recent) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + มุมขวาล่างเพื่อเริ่มบันทึก</div>';
 }
 
 /* ---------- UI: กระเป๋า ---------- */
@@ -829,9 +858,9 @@ const SHT = {
   mem: { title: 'สมาชิก', last: 'D', head: ['อีเมล','ชื่อเรียก','บทบาท','เพิ่มเมื่อ'],
     toRow: o => [o.id, o.name||'', o.role||'', o.at||''],
     fromRow: r => ({ id: s(r[0]).trim().toLowerCase(), name: s(r[1]), role: s(r[2]), at: s(r[3]) }) },
-  tx: { title: 'รายการ', last: 'N', head: ['id','วันที่','ประเภท','จำนวนเงิน','โน้ต','ผู้บันทึก','สถานะ','ผู้ยืนยัน','ยืนยันเมื่อ','สลิป','บันทึกเมื่อ','แก้ไขเมื่อ','ลบแล้ว','รหัสสลิป'],
-    toRow: o => [o.id,o.date,o.type,o.amount,o.note||'',o.by,o.status,o.cBy||'',o.cAt||'',o.slip||'',o.createdAt||'',o.updatedAt||'',o.deleted?1:0,o.slipRef||''],
-    fromRow: r => ({ id:s(r[0]), date:toDate(r[1]), type:s(r[2]), amount:num(r[3]), note:s(r[4]), by:s(r[5]).trim().toLowerCase(), status:s(r[6])||SS_OK, cBy:s(r[7]), cAt:s(r[8]), slip:s(r[9]), createdAt:s(r[10]), updatedAt:s(r[11]), deleted:num(r[12])===1, slipRef:s(r[13]) }) },
+  tx: { title: 'รายการ', last: 'P', head: ['id','วันที่','ประเภท','จำนวนเงิน','โน้ต','ผู้บันทึก','สถานะ','ผู้ยืนยัน','ยืนยันเมื่อ','สลิป','บันทึกเมื่อ','แก้ไขเมื่อ','ลบแล้ว','รหัสสลิป','QR สลิป','ผลตรวจสลิป'],
+    toRow: o => [o.id,o.date,o.type,o.amount,o.note||'',o.by,o.status,o.cBy||'',o.cAt||'',o.slip||'',o.createdAt||'',o.updatedAt||'',o.deleted?1:0,o.slipRef||'',o.qr||'',o.check||''],
+    fromRow: r => ({ id:s(r[0]), date:toDate(r[1]), type:s(r[2]), amount:num(r[3]), note:s(r[4]), by:s(r[5]).trim().toLowerCase(), status:s(r[6])||SS_OK, cBy:s(r[7]), cAt:s(r[8]), slip:s(r[9]), createdAt:s(r[10]), updatedAt:s(r[11]), deleted:num(r[12])===1, slipRef:s(r[13]), qr:s(r[14]), check:s(r[15]) }) },
   chat: { title: 'แชท', last: 'E', head: ['id','เวลา','ผู้ส่ง','ข้อความ','อ้างอิงรายการ'],
     toRow: o => [o.id, o.at, o.by, o.text, o.ref||''],
     fromRow: r => ({ id:s(r[0]), at:s(r[1]), by:s(r[2]).trim().toLowerCase(), text:s(r[3]), ref:s(r[4]) }) },
@@ -849,7 +878,7 @@ const me = () => s(S.email).toLowerCase();
 function logText(w, kind, o, old){
   const amt = t => t.type + ' ฿' + nf.format(t.amount);
   if (kind === 'tx') {
-    if (!old) return 'บันทึก ' + amt(o) + (o.slip ? ' พร้อมสลิป' : '') + (o.note ? ' (' + o.note + ')' : '');
+    if (!old) return 'บันทึก ' + amt(o) + (o.slip ? ' พร้อมสลิป' : '') + (o.note ? ' (' + o.note + ')' : '') + (o.check ? ' · ' + o.check : '') + (o.status === SS_OK && o.cBy === 'SlipOK' ? ' นับยอดอัตโนมัติ' : '');
     if (o.deleted && !old.deleted) return 'ลบ ' + amt(old);
     if (o.status !== old.status && o.status === SS_OK) return 'ยืนยัน ' + amt(o) + ' ของ ' + memName(w, o.by);
     if (o.status !== old.status && o.status === SS_NO) return 'ปฏิเสธ ' + amt(o) + ' ของ ' + memName(w, o.by);
@@ -1035,7 +1064,7 @@ function renderShared(){
   const members = [...w.mem.values()];
   const roleTxt = debt ? (iConfirm ? 'คุณเป็นเจ้าหนี้ รายการที่ลูกหนี้แจ้งต้องให้คุณยืนยัน' : 'คุณเป็นลูกหนี้ รายการที่แจ้งต้องรอ ' + memName(w, c.confirmer) + ' ยืนยัน')
     : (iConfirm ? 'คุณเป็นผู้ดูแลเงิน รายการที่สมาชิกแจ้งต้องให้คุณยืนยัน' : 'ผู้ดูแลเงิน: ' + memName(w, c.confirmer) + ' รายการที่คุณแจ้งต้องรอยืนยัน');
-  $('shHero').innerHTML = `<span>${debt ? 'ยอดหนี้คงค้าง' : 'ยอดกองกลาง'}</span><strong>${esc(baht(c.bal))}</strong><small>${esc(roleTxt)}</small>${w.err ? `<small class="warnline">${esc(w.err)}</small>` : ''}`;
+  $('shHero').innerHTML = `<span>${debt ? 'ยอดหนี้คงค้าง' : 'ยอดกองกลาง'}${slipOnly(w) ? ' <b class="solock">🔒 ต้องแนบสลิป</b>' : ''}</span><strong>${esc(baht(c.bal))}</strong><small>${esc(slipOnly(w) ? 'ทุกรายการต้องแนบสลิปและให้อีกฝ่ายยืนยันยอดจึงเปลี่ยน' : roleTxt)}</small>${w.err ? `<small class="warnline">${esc(w.err)}</small>` : ''}`;
   document.querySelectorAll('#shSeg button').forEach(b => b.classList.toggle('on', b.dataset.st === S.shTab));
   ['tx','chat','mem','log'].forEach(k => $('sh-' + k).hidden = k !== S.shTab);
   const u = unread(w); $('shChatBadge').textContent = u ? ' (' + u + ')' : '';
@@ -1043,8 +1072,9 @@ function renderShared(){
   const txs = [...w.tx.values()].filter(t => !t.deleted).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
   const pend = pendingShIds(sid);
   const row = t => { const v = (sign.get(t.type) || 0) * t.amount; const mine = t.by === me();
-    const btns = t.status === SS_WAIT ? (iConfirm ? `<button type="button" class="btn primary" data-shok="${esc(t.id)}">ยืนยัน</button><button type="button" class="btn" data-shno="${esc(t.id)}">ปฏิเสธ</button>` : '') + (mine || iConfirm ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '') : (iConfirm ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '');
-    return `<div class="wait shtx ${t.status === SS_NO ? 'off' : ''}"><span class="mid"><b>${esc(t.type)}${t.status === SS_WAIT ? ' <span class="pend">รอยืนยัน</span>' : t.status === SS_NO ? ' <span class="pend">ปฏิเสธ</span>' : ''}${pend.has(t.id) ? ' <span class="pend">รอซิงค์</span>' : ''}</b><small>${esc(dayLabel(t.date))} · ${esc(memName(w, t.by))}${t.note ? ' · ' + esc(t.note) : ''}</small>${t.slip ? `<a class="slip" href="${esc(t.slip)}" target="_blank" rel="noopener">ดูสลิป</a>${slipBadge(t)}` : ''}</span><span class="amt ${v > 0 ? (debt ? 'exp' : 'inc') : (debt ? 'inc' : 'exp')}">${esc((v >= 0 ? '+' : '−') + '฿' + nf.format(Math.abs(t.amount)))}</span>${btns ? `<span class="wbtn">${btns}</span>` : ''}</div>`; };
+    const dec = t.status === SS_WAIT && canDecide(w, c, t), so = slipOnly(w);
+    const btns = t.status === SS_WAIT ? (dec ? `<button type="button" class="btn primary" data-shok="${esc(t.id)}">ยืนยัน</button><button type="button" class="btn" data-shno="${esc(t.id)}">ปฏิเสธ</button>${t.qr && slipokReady() && !/^SlipOK ผ่าน/.test(t.check) ? `<button type="button" class="btn" data-shso="${esc(t.id)}">ตรวจด้วย SlipOK</button>` : ''}` : '') + (mine || (iConfirm && !so) ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '') : (iConfirm && !so ? `<button type="button" class="btn" data-shdel="${esc(t.id)}">ลบ</button>` : '');
+    return `<div class="wait shtx ${t.status === SS_NO ? 'off' : ''}"><span class="mid"><b>${esc(t.type)}${t.status === SS_WAIT ? ' <span class="pend">รอยืนยัน</span>' : t.status === SS_NO ? ' <span class="pend">ปฏิเสธ</span>' : ''}${pend.has(t.id) ? ' <span class="pend">รอซิงค์</span>' : ''}</b><small>${esc(dayLabel(t.date))} · ${esc(memName(w, t.by))}${t.note ? ' · ' + esc(t.note) : ''}</small>${t.slip ? `<a class="slip" href="${esc(t.slip)}" target="_blank" rel="noopener">ดูสลิป</a>${slipBadge(t)}` : ''}${t.check ? `<small class="chk ${/ผ่าน/.test(t.check) && !/ไม่ผ่าน/.test(t.check) ? 'ok' : 'bad'}">${esc(t.check)}</small>` : ''}</span><span class="amt ${v > 0 ? (debt ? 'exp' : 'inc') : (debt ? 'inc' : 'exp')}">${esc((v >= 0 ? '+' : '−') + '฿' + nf.format(Math.abs(t.amount)))}</span>${btns ? `<span class="wbtn">${btns}</span>` : ''}</div>`; };
   const waiting = txs.filter(t => t.status === SS_WAIT);
   $('shTxList').innerHTML = (waiting.length ? '<h2 class="sub">รอยืนยัน</h2>' + waiting.map(row).join('') + '<h2 class="sub">ทั้งหมด</h2>' : '')
     + (txs.filter(t => t.status !== SS_WAIT).map(row).join('') || '<div class="empty">ยังไม่มีรายการ</div>');
@@ -1079,6 +1109,7 @@ function newSharedDialog(){
     <label><span data-k="openlbl">ยอดหนี้ตั้งต้น</span><input name="opening" inputmode="decimal" placeholder="0"></label>
     <label><span data-k="emlbl">อีเมล Google ของอีกฝ่าย</span><textarea name="emails" rows="2" placeholder="ไม่ใส่ก็ได้ ส่งลิงก์/QR ชวนทีหลังได้"></textarea></label>
     <label><span>ชื่อเรียกของคุณในกระเป๋านี้</span><input name="myname" maxlength="30" placeholder="ไม่ใส่ก็ได้"></label>
+    <label class="chk"><input type="checkbox" name="slipOnly"> <span>ต้องแนบสลิปเท่านั้น<small>ยอดตั้งต้นใส่ได้ครั้งเดียวตอนนี้ หลังจากนั้นทุกรายการต้องแนบสลิปที่มี QR ไม่ซ้ำ และให้อีกฝ่ายกดยืนยัน (หรือ SlipOK ตรวจผ่าน) ยอดจึงเปลี่ยน รายการที่ยืนยันแล้วลบไม่ได้</small></span></label>
     <p data-k="hint"></p>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">สร้างและเชิญ</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
@@ -1088,7 +1119,7 @@ function newSharedDialog(){
     const opening = f.opening.value.trim() ? parseAmount(f.opening.value) : 0;
     if (!isFinite(opening)) { toast('ยอดตั้งต้นไม่ถูกต้อง'); return; }
     toast('กำลังสร้างกระเป๋า…');
-    try { const sid = await createShared({ kind, name: f.name.value.trim(), iAmCreditor: f.role.value === 'c', opening, emails, myName: f.myname.value.trim() }); toast(emails.length ? 'สร้างแล้ว ส่งคำเชิญทางอีเมลแล้ว' : 'สร้างแล้ว'); openShared(sid); if (!emails.length) inviteDialog(sid); }
+    try { const sid = await createShared({ kind, name: f.name.value.trim(), iAmCreditor: f.role.value === 'c', opening, emails, myName: f.myname.value.trim(), slipOnly: f.slipOnly.checked }); toast(emails.length ? 'สร้างแล้ว ส่งคำเชิญทางอีเมลแล้ว' : 'สร้างแล้ว'); openShared(sid); if (!emails.length) inviteDialog(sid); }
     catch (e) { console.error(e); toast(e instanceof AuthError ? 'ต้องยืนยันบัญชี Google อีกครั้ง' : 'สร้างไม่สำเร็จ ลองใหม่'); }
   });
   const f = $('dlgForm');
@@ -1099,7 +1130,7 @@ function newSharedDialog(){
     f.querySelector('[data-k=hint]').textContent = debt ? 'ลูกหนี้แจ้งจ่ายคืนพร้อมแนบสลิป แล้วเจ้าหนี้กดยืนยัน ทั้งสองฝ่ายเห็นยอดตรงกัน' : 'คุณเป็นผู้ดูแลเงิน สมาชิกแจ้งฝากเงินพร้อมสลิป แล้วคุณกดยืนยัน ควรใช้บัญชีธนาคารแยกสำหรับกองกลาง'; };
   f.kind.onchange = sync; sync();
 }
-async function createShared({ kind, name, iAmCreditor, opening, emails, myName }){
+async function createShared({ kind, name, iAmCreditor, opening, emails, myName, slipOnly }){
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Bangkok';
   const titles = [SH_INFO, SHT.mem.title, SHT.tx.title, SHT.chat.title, SHT.log.title];
   const sh = await api(SHEETS_API, { method:'POST', body: JSON.stringify({ properties: { title: 'กระเป๋าส่วนกลาง - ' + name, locale: 'en_US', timeZone: tz },
@@ -1111,13 +1142,13 @@ async function createShared({ kind, name, iAmCreditor, opening, emails, myName }
   const at = nowStamp();
   const mem = [{ id: my, name: myName, role: debt ? (iAmCreditor ? 'เจ้าหนี้' : 'ลูกหนี้') : 'ผู้ดูแลเงิน', at },
     ...emails.map(e => ({ id: e, name: '', role: debt ? (iAmCreditor ? 'ลูกหนี้' : 'เจ้าหนี้') : 'สมาชิก', at }))];
-  const info = [['ชนิด', kind], ['ชื่อ', name], ['ผู้ยืนยัน', confirmer], ['เจ้าของ', my], ['ยอดตั้งต้น', opening], ['สร้างเมื่อ', at], ['แอป', location.origin + location.pathname]];
+  const info = [['ชนิด', kind], ['ชื่อ', name], ['ผู้ยืนยัน', confirmer], ['เจ้าของ', my], ['ยอดตั้งต้น', opening], ['สร้างเมื่อ', at], ['แอป', location.origin + location.pathname], ['แนบสลิปเท่านั้น', slipOnly ? 1 : 0]];
   await api(SHEETS_API + '/' + sid + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [
     { range: "'" + SH_INFO + "'!A1", values: info },
     { range: "'" + SHT.mem.title + "'!A1", values: [SHT.mem.head, ...mem.map(SHT.mem.toRow)] },
     { range: "'" + SHT.tx.title + "'!A1", values: [SHT.tx.head] },
     { range: "'" + SHT.chat.title + "'!A1", values: [SHT.chat.head] },
-    { range: "'" + SHT.log.title + "'!A1", values: [SHT.log.head, SHT.log.toRow({ id: uid(), at, by: my, text: 'สร้างกระเป๋า "' + name + '"' + (emails.length ? ' และชวน ' + emails.join(', ') : '') })] } ] }) });
+    { range: "'" + SHT.log.title + "'!A1", values: [SHT.log.head, SHT.log.toRow({ id: uid(), at, by: my, text: 'สร้างกระเป๋า "' + name + '" ยอดตั้งต้น ฿' + nf.format(opening || 0) + (slipOnly ? ' (ต้องแนบสลิปเท่านั้น)' : '') + (emails.length ? ' และชวน ' + emails.join(', ') : '') })] } ] }) });
   localStorage.setItem('shlog:' + sid, '1');
   for (const e of emails) await shareFile(sid, e, 'writer', true, name);
   await saveObj('shared', { id: sid, name, kind, at, hidden: false });
@@ -1265,6 +1296,49 @@ async function doRestore(data, pick){
   for (const sid of pick.sh) { await shChat(sid, 'กู้คืนรายการและแชทจากข้อมูลสำรองวันที่ ' + data.at); await shLog(sid, 'กู้คืนรายการและแชทจากข้อมูลสำรองวันที่ ' + data.at); }
   await sync(); renderAll(); toast('กู้คืนแล้ว');
 }
+/* ---------- SlipOK (ไม่บังคับ แต่ละคนใช้บัญชีของตัวเอง) ---------- */
+// key เก็บในเครื่องนี้เท่านั้น ไม่ขึ้นชีต ไม่อยู่ในโค้ด
+const slipokCfg = () => { try { return JSON.parse(localStorage.getItem('slipok') || 'null'); } catch { return null; } };
+const slipokReady = () => { const c = slipokCfg(); return !!(c && c.branch && c.key); };
+async function slipokCheck(qr, amount){
+  const c = slipokCfg(); if (!c) return { ok: false, text: '' };
+  let res, j = {};
+  try {
+    res = await fetch('https://api.slipok.com/api/line/apikey/' + encodeURIComponent(c.branch), { method: 'POST',
+      headers: { 'x-authorization': c.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ data: qr, amount, log: false }) });
+    j = await res.json().catch(() => ({}));
+  } catch (e) { console.error(e); return { ok: false, text: 'SlipOK เชื่อมต่อไม่ได้ รออีกฝ่ายยืนยัน' }; }
+  const d = j.data || {};
+  if (res.ok && (j.success || d.success)) {
+    const who = x => s(x && (x.displayName || x.name));
+    return { ok: true, text: 'SlipOK ผ่าน ฿' + nf.format(num(d.amount) || amount) + (who(d.sender) ? ' · ' + who(d.sender) + ' → ' + who(d.receiver) : '') + (d.transRef ? ' · ' + d.transRef : '') };
+  }
+  const msg = { 1002: 'key ไม่ถูกต้อง', 1003: 'แพ็กเกจหมดอายุ', 1004: 'โควตาเดือนนี้หมด', 1006: 'รูปไม่ถูกต้อง', 1007: 'ไม่พบ QR', 1008: 'QR ไม่ใช่สลิปโอนเงิน', 1009: 'ธนาคารขัดข้องชั่วคราว', 1010: 'ธนาคารยังไม่อัปเดต ลองใหม่ภายหลัง', 1011: 'ไม่พบรายการโอนนี้ในธนาคาร', 1012: 'สลิปซ้ำ', 1013: 'ยอดเงินไม่ตรงกับสลิป' }[j.code] || s(j.message) || 'HTTP ' + res.status;
+  return { ok: false, text: 'SlipOK ไม่ผ่าน: ' + msg };
+}
+async function shSlipokVerify(sid, id){
+  const w = shGet(sid), t = w.tx.get(id); if (!t || !t.qr) return;
+  toast('กำลังตรวจสลิปกับ SlipOK…');
+  const r = await slipokCheck(t.qr, t.amount);
+  await saveSh(sid, 'tx', { ...t, check: r.text, updatedAt: nowStamp() });
+  if (r.ok && canDecide(w, shCalc(w), t)) await shDecide(sid, id, true); else { renderShared(); toast(r.text, !r.ok); }
+}
+function slipokDialog(){
+  const c = slipokCfg() || {};
+  dialog(`<h3>ตรวจสลิปกับธนาคารด้วย SlipOK</h3>
+    <p class="small">ไม่บังคับ ใช้บัญชี SlipOK ของคุณเอง (แพ็กฟรีตรวจได้เดือนละ 100 สลิป) ถ้าไม่ใส่ แอปยังตรวจ QR ซ้ำ และให้อีกฝ่ายกดยืนยันเหมือนเดิม</p>
+    <a class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;color:inherit" href="https://slipok.com/" target="_blank" rel="noopener">สมัคร SlipOK (เปิดเว็บ slipok.com)</a>
+    <label><span>Branch ID</span><input name="branch" inputmode="numeric" autocomplete="off" value="${esc(c.branch || '')}"></label>
+    <label><span>API key</span><input name="key" autocomplete="off" value="${esc(c.key || '')}"></label>
+    <p class="small muted">key เก็บในเครื่องนี้เท่านั้น ไม่ขึ้น Google Sheet ใช้หลายเครื่องต้องใส่ทุกเครื่อง</p>
+    <div class="dact">${c.key ? '<button class="btn danger" value="clear" formnovalidate>เลิกใช้</button>' : ''}<button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
+    if (v === 'clear') { localStorage.removeItem('slipok'); toast('เลิกใช้ SlipOK แล้ว'); return; }
+    if (v !== 'ok') return;
+    const branch = f.branch.value.trim(), key = f.key.value.trim();
+    if (!branch || !key) { toast('ใส่ Branch ID และ API key ให้ครบ'); return; }
+    localStorage.setItem('slipok', JSON.stringify({ branch, key })); toast('บันทึกแล้ว สลิปที่แนบจะตรวจกับ SlipOK');
+  });
+}
 /* ---------- ตรวจสลิปซ้ำจาก QR (ฟรี ทำในเครื่อง) ---------- */
 // QR บนสลิปโอนเงินของธนาคารไทยเป็น TLV: แท็ก 00 มีเลขอ้างอิงรายการ (แท็กย่อย 02) และ 51 = TH
 let jsqrP = null;
@@ -1310,34 +1384,40 @@ async function uploadSlip(sid, file){
 }
 function shTxDialog(sid){
   const w = shGet(sid), c = shCalc(w), iConfirm = c.confirmer === me();
-  const types = SH_TYPES[c.kind].map(x => x[0]).filter(t => t !== 'ปรับยอด' || iConfirm);
+  const so = slipOnly(w);
+  const types = SH_TYPES[c.kind].map(x => x[0]).filter(t => t !== 'ปรับยอด' || (iConfirm && !so));
   const def = c.kind === SK_DEBT ? (iConfirm ? 'ยืม' : 'จ่ายคืน') : (iConfirm ? 'จ่ายออก' : 'ฝากเข้า');
   dialog(`<h3>บันทึกในกระเป๋านี้</h3>
     <div class="g2"><label><span>ประเภท</span><select name="type">${types.map(t => `<option${t === def ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     <label><span>จำนวนเงิน</span><input name="amount" inputmode="decimal" required></label></div>
     <div class="g2"><label><span>วันที่</span><input type="date" name="date" value="${today()}"></label>
     <label><span>โน้ต</span><input name="note" maxlength="80"></label></div>
-    <label><span>แนบสลิป (รูป)</span><input type="file" name="slip" accept="image/*"></label>
+    <label><span>แนบสลิป (รูป)${so ? ' <b class="exp">จำเป็น</b>' : ''}</span><input type="file" name="slip" accept="image/*"${so ? ' required' : ''}></label>
     <p class="slipstat" id="slipStat" hidden></p>
-    <p>${iConfirm ? 'คุณเป็นผู้ยืนยัน รายการของคุณนับทันที' : 'รายการจะขึ้นสถานะ “รอยืนยัน” จนกว่า ' + esc(memName(w, c.confirmer)) + ' จะกดยืนยัน'}</p>
+    <p>${so ? 'ต้องแนบสลิปที่มี QR ของธนาคาร รายการจะรอให้อีกฝ่ายยืนยัน' + (slipokReady() ? ' หรือนับทันทีถ้า SlipOK ตรวจผ่าน' : '') : iConfirm ? 'คุณเป็นผู้ยืนยัน รายการของคุณนับทันที' : 'รายการจะขึ้นสถานะ “รอยืนยัน” จนกว่า ' + esc(memName(w, c.confirmer)) + ' จะกดยืนยัน'}</p>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
     const raw = f.amount.value.trim(); const neg = /^[-−]/.test(raw); let amount = parseAmount(raw.replace(/^[-−]/, ''));
     if (!(amount > 0)) { toast('จำนวนเงินไม่ถูกต้อง'); return; }
     const type = f.type.value; if (type === 'ปรับยอด' && neg) amount = -amount;
     const file = f.slip.files && f.slip.files[0];
-    let slip = '', slipRef = '';
+    let slip = '', slipRef = '', qr = '', check = '';
+    if (so && !file) { toast('กระเป๋านี้ต้องแนบสลิป', true); return; }
     if (file) {
-      slipRef = slipKey(await (qrP || readQR(file)));
+      qr = s(await (qrP || readQR(file))); slipRef = slipKey(qr);
+      if (so && !slipRef.startsWith('ref:')) { toast('อ่าน QR สลิปธนาคารไม่ได้ ใช้รูปสลิปเต็มที่ไม่ครอป', true); return; }
       const dup = findSlip(slipRef);
       if (dup) { toast('สลิปนี้เคยใช้แล้ว บันทึกซ้ำไม่ได้', true); return; }
       if (!navigator.onLine || !auth.token()) { toast('แนบสลิปต้องมีเน็ตและเข้าสู่ระบบอยู่'); return; }
       toast('กำลังอัปโหลดสลิป…');
       try { slip = await uploadSlip(sid, file); } catch (e) { console.error(e); toast('อัปโหลดสลิปไม่สำเร็จ'); return; }
     }
-    const t = { id: uid(), date: f.date.value || today(), type, amount, note: f.note.value.trim(), by: me(), status: iConfirm ? SS_OK : SS_WAIT, cBy: iConfirm ? me() : '', cAt: iConfirm ? nowStamp() : '', slip, slipRef, createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false };
+    let okNow = iConfirm && !so;
+    if (qr && slipokReady()) { toast('กำลังตรวจสลิปกับ SlipOK…'); const r = await slipokCheck(qr, amount); check = r.text; if (r.ok && so) okNow = true; }
+    const t = { id: uid(), date: f.date.value || today(), type, amount, note: f.note.value.trim(), by: me(), status: okNow ? SS_OK : SS_WAIT, cBy: okNow ? (so ? 'SlipOK' : me()) : '', cAt: okNow ? nowStamp() : '', slip, slipRef, qr, check, createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false };
     await saveSh(sid, 'tx', t);
-    if (!iConfirm) await shChat(sid, `แจ้ง${type} ฿${nf.format(amount)}${slip ? ' (แนบสลิป)' : ''} รอยืนยัน`, t.id);
+    if (!okNow) await shChat(sid, `แจ้ง${type} ฿${nf.format(amount)}${slip ? ' (แนบสลิป)' : ''}${check ? ' · ' + check : ''} รอยืนยัน`, t.id);
+    else if (so) await shChat(sid, `${type} ฿${nf.format(amount)} · ${check} นับยอดแล้ว`, t.id);
     renderShared(); renderSharedList(); toast('บันทึกแล้ว');
   });
   let qrP = null; const f0 = $('dlgForm');
@@ -1353,14 +1433,24 @@ function shTxDialog(sid){
     else { st.classList.add('good'); st.textContent = key.startsWith('ref:') ? 'อ่าน QR ได้ ไม่ซ้ำกับสลิปที่เคยส่ง' : 'อ่าน QR ได้ แต่ไม่ใช่รูปแบบสลิปธนาคาร ตรวจได้แค่ว่าไม่ซ้ำ'; }
   };
 }
+// กระเป๋าแบบต้องแนบสลิปเท่านั้น: ยอดเปลี่ยนได้ด้วยรายการที่มีสลิปและอีกฝ่ายยืนยันแล้วเท่านั้น
+const slipOnly = w => num(w.info['แนบสลิปเท่านั้น']) === 1;
+// ใครกดยืนยัน/ปฏิเสธรายการนี้ได้
+function canDecide(w, c, t){
+  if (t.by === me() && slipOnly(w)) return false;           // ห้ามยืนยันรายการของตัวเอง
+  if (c.confirmer === me()) return true;
+  return slipOnly(w) && t.by === c.confirmer;               // รายการของผู้ยืนยัน ให้อีกฝ่ายยืนยัน
+}
 async function shDecide(sid, id, ok){
   const w = shGet(sid), t = w.tx.get(id); if (!t) return;
+  if (!canDecide(w, shCalc(w), t)) { toast('คุณยืนยันรายการนี้ไม่ได้', true); return; }
   await saveSh(sid, 'tx', { ...t, status: ok ? SS_OK : SS_NO, cBy: me(), cAt: nowStamp(), updatedAt: nowStamp() });
   await shChat(sid, `${ok ? 'ยืนยัน' : 'ปฏิเสธ'}${t.type} ฿${nf.format(Math.abs(t.amount))} วันที่ ${dayLabel(t.date)}`, id);
   renderShared(); renderSharedList(); toast(ok ? 'ยืนยันแล้ว' : 'ปฏิเสธแล้ว');
 }
 function shDelete(sid, id){
-  const t = shGet(sid).tx.get(id); if (!t) return;
+  const w = shGet(sid), t = w.tx.get(id); if (!t) return;
+  if (slipOnly(w) && t.status === SS_OK) { toast('กระเป๋านี้ลบรายการที่ยืนยันแล้วไม่ได้', true); return; }
   dialog(`<h3>ลบรายการนี้?</h3><p>${esc(t.type)} ${esc(baht(t.amount))} · ${esc(dayLabel(t.date))}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, async v => {
     if (v !== 'yes') return; await saveSh(sid, 'tx', { ...t, deleted: true, updatedAt: nowStamp() }); renderShared(); renderSharedList(); toast('ลบแล้ว'); });
 }
@@ -1595,12 +1685,14 @@ function renderBanners(){
   if (S.queue.length && Date.now() - oldest > 86400000) out.push(`<div class="ban warn">มีรายการรอซิงค์ค้างเกิน 1 วัน อย่าล้างข้อมูลเบราว์เซอร์หรือลบแอปจนกว่าจะซิงค์</div>`);
   $('banners').innerHTML = out.join('');
 }
-function renderAll(){ renderEntry(); renderHistory(); renderWallets(); renderSharedList(); renderSummary(); renderRec(); if (S.view === 'shared') renderShared(); renderBadge(); renderBanners(); }
+function renderAll(){ renderHome(); renderEntry(); renderHistory(); renderWallets(); renderSharedList(); renderSummary(); renderRec(); if (S.view === 'shared') renderShared(); renderBadge(); renderBanners(); }
 
-const TITLES = { entry: 'บันทึก', history: 'ประวัติ', wallets: 'กระเป๋า', summary: 'สรุป', rec: 'รายการประจำ' };
+const TITLES = { home: 'หน้าแรก', entry: 'บันทึกรายการ', history: 'ประวัติ', wallets: 'กระเป๋า', summary: 'สรุป', rec: 'รายการประจำ' };
 function showView(v){
   S.view = v;
-  ['entry','history','wallets','summary','rec','shared'].forEach(k => $('v-'+k).hidden = k !== v);
+  ['home','entry','history','wallets','summary','rec','shared'].forEach(k => $('v-'+k).hidden = k !== v);
+  $('fab').hidden = v !== 'home' && v !== 'history'; $('btnBack').hidden = v !== 'entry'; $('tabs').hidden = v === 'entry';
+  document.body.classList.toggle('entrymode', v === 'entry');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'shared' ? 'wallets' : v)));
   $('viewTitle').textContent = TITLES[v] || '';
   setChatPoll();
@@ -1616,8 +1708,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.7.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.8.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.8.0', '15 ธ.ค. 2569', ['หน้าแรกใหม่: ดูยอดเดือนนี้และรายการล่าสุด กดปุ่ม + มุมขวาล่างเพื่อบันทึก', 'บัญชีร่วมแบบ “ต้องแนบสลิปเท่านั้น” ยอดเปลี่ยนได้เฉพาะรายการที่มีสลิปและอีกฝ่ายยืนยัน', 'ใส่ SlipOK ของตัวเองเพื่อตรวจสลิปกับธนาคารได้ (ไม่บังคับ)']],
   ['0.7.0', '15 ธ.ค. 2569', ['สำรองข้อมูลลง Google Drive อัตโนมัติวันละครั้ง และกดสำรองเองได้ เก็บ 30 ชุดล่าสุด', 'กู้คืนข้อมูลสำรอง เลือกได้ว่าจะกู้ข้อมูลส่วนตัวหรือบัญชีร่วมใบไหน', 'บัญชีร่วมมีแท็บ “บันทึก” จดว่าใครทำอะไรเมื่อไรอัตโนมัติ', 'ปุ่มส่งฟีดแบ็ก และเลขเวอร์ชัน']],
   ['0.6.0', '15 ธ.ค. 2569', ['ชวนเข้าบัญชีร่วมด้วยลิงก์ QR code หรืออีเมล', 'จุดแดงแจ้งเตือนในแอปเมื่อมีรายการหรือแชทใหม่', 'ไอคอน 3D สวยขึ้น แยกกลุ่ม และแก้/ลบหมวดได้']],
   ['0.5.0', '15 ธ.ค. 2569', ['หน้าตาใหม่ เปิดแอปมาบันทึกได้เลย', 'แป้นตัวเลขในแอป ไทม์ไลน์รายวัน กราฟสรุป', 'ตรวจสลิปซ้ำจาก QR']],
@@ -1653,6 +1746,7 @@ async function menuDialog(){
       <button class="mi" value="backup">สำรองข้อมูลตอนนี้</button>
       <button class="mi" value="restore">กู้คืนข้อมูลสำรอง</button>
       <label class="mi chk"><input type="checkbox" id="autoBk" ${bkAuto ? 'checked' : ''}> สำรองอัตโนมัติวันละครั้ง (เก็บ ${BK_KEEP} ชุดล่าสุด)</label>` : ''}
+      ${S.mode === 'google' ? `<button class="mi" value="slipok">ตรวจสลิปกับธนาคาร (SlipOK) ${slipokReady() ? '· เปิดใช้อยู่' : '· ไม่บังคับ'}</button>` : ''}
       ${'Notification' in window && Notification.permission !== 'granted' && S.mode === 'google' ? '<button class="mi" value="notif">เปิดแจ้งเตือนบนเครื่อง (บัญชีร่วม)</button>' : ''}
       ${feedbackUrl() ? `<a href="${esc(feedbackUrl())}" target="_blank" rel="noopener">ส่งฟีดแบ็ก / แจ้งปัญหา</a>` : ''}
       <button class="mi" value="signout">${S.mode === 'demo' ? 'ล้างข้อมูลในเครื่องนี้' : 'ออกจากระบบ'}</button>
@@ -1660,6 +1754,7 @@ async function menuDialog(){
     <div class="ver"><span>เวอร์ชัน ${APP_VERSION}<span class="beta">${APP_STAGE}</span></span><button type="submit" value="news">มีอะไรใหม่</button></div>
     <div class="dact"><button class="btn" value="close">ปิด</button></div>`, v => {
     if (v === 'news') changelogDialog();
+    if (v === 'slipok') slipokDialog();
     if (v === 'sync') scheduleSync(0);
     if (v === 'backup') backupNow();
     if (v === 'restore') restoreDialog();
@@ -1710,8 +1805,12 @@ function bind(){
   $('btnCancelEdit').onclick = () => { resetForm(); renderEntry(); };
   $('btnDelete').onclick = () => { const id = S.editing; if (!id) return; const t = S.tx.get(id);
     dialog(`<h3>ลบรายการนี้?</h3><p>${esc(t.cat || t.type)} ${esc(baht(t.amount))} · ${esc(dayLabel(t.date))}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v => { if (v === 'yes') deleteTx(id); }); };
+  $('fab').onclick = () => { resetForm(); openEntry(); renderEntry(); };
+  $('btnBack').onclick = () => { if (S.editing) resetForm(); closeEntry(); };
   document.addEventListener('click', e => {
     const it = e.target.closest('[data-tx]'); if (it) return startEdit(it.dataset.tx);
+    const go = e.target.closest('[data-go]'); if (go) { showView(go.dataset.go); window.scrollTo(0,0); return; }
+    const so = e.target.closest('[data-shopen]'); if (so) return openShared(so.dataset.shopen);
     const mb = e.target.closest('[data-month]'); if (mb) { const [y,m] = S.month.split('-').map(Number); const d = new Date(y, m-1 + (+mb.dataset.month), 1); S.month = d.getFullYear()+'-'+pad(d.getMonth()+1); renderHistory(); renderSummary(); return; }
     const dy = e.target.closest('[data-day]'); if (dy) { S.histDay = S.histDay === dy.dataset.day ? '' : dy.dataset.day; return renderHistory(); }
     const gl = e.target.closest('[data-goal]'); if (gl) return goalDialog(gl.dataset.goal);
@@ -1723,6 +1822,7 @@ function bind(){
     const sok = e.target.closest('[data-shok]'); if (sok) return shDecide(S.shOpen, sok.dataset.shok, true);
     const sno = e.target.closest('[data-shno]'); if (sno) return shDecide(S.shOpen, sno.dataset.shno, false);
     const sdl = e.target.closest('[data-shdel]'); if (sdl) return shDelete(S.shOpen, sdl.dataset.shdel);
+    const sso = e.target.closest('[data-shso]'); if (sso) return shSlipokVerify(S.shOpen, sso.dataset.shso);
     const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'signin') startGoogle(); if (a === 'relogin') auth.login(); if (a === 'retry') scheduleSync(0); if (a === 'gorec') { showView('rec'); renderBanners(); window.scrollTo(0,0); } }
   });
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; showView(b.dataset.view); renderBanners(); window.scrollTo(0,0); };
@@ -1762,7 +1862,7 @@ function netPick(e){
 }
 function enterApp(){
   $('login').hidden = true; $('app').hidden = false;
-  resetForm(); showView('entry'); renderAll(); if (S.mode === 'demo') runRecurring(); scheduleSync(0);
+  resetForm(); showView('home'); renderAll(); if (S.mode === 'demo') runRecurring(); scheduleSync(0);
   if (pendingJoin() && S.mode !== 'google') handleJoin();
 }
 
