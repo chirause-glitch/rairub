@@ -1654,7 +1654,7 @@ async function handleJoin(){
     <p>ถ้าไม่เห็นไฟล์ แปลว่าเจ้าของยังไม่ได้เชิญอีเมล ${esc(S.email)} ให้กด “ขอสิทธิ์” แล้วรอเจ้าของกดอนุญาต จากนั้นเปิดลิงก์เชิญอีกครั้ง</p>
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn" value="req">ขอสิทธิ์</button><button class="btn primary" value="pick">เลือกไฟล์</button></div>`, v => {
     if (v === 'pick') joinShared(sid);
-    else if (v === 'req') window.open('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sid) + '/edit', '_blank', 'noopener');
+    else if (v === 'req') window.open(sheetUrl(sid), '_blank', 'noopener');
     else setPendingJoin('');
   });
 }
@@ -1696,7 +1696,7 @@ function renderShared(){
   $('btnShAddMem').hidden = c.owner !== me() || closedSh(w);
   $('btnShAdd').hidden = closedSh(w);
   $('btnShManage').classList.toggle('dot', !!reqClose(w) && reqClose(w) !== me() && !closedSh(w));
-  $('shSheetLink').href = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sid) + '/edit';
+  $('shSheetLink').href = sheetUrl(sid);
   // บันทึกกิจกรรม ใหม่สุดอยู่บน
   const logs = [...w.log.values()].sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
   let lastDay = '';
@@ -2324,8 +2324,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.15.2', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.15.3', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.15.3', '16 ธ.ค. 2569', ['เปิด Google Sheet ด้วยบัญชีเดียวกับที่ใช้ในแอป ไม่ขึ้นหน้าขอสิทธิ์เข้าถึง']],
   ['0.15.2', '15 ธ.ค. 2569', ['ช่องเลือกรูปสลิปถูกสร้างตอนกดปุ่มกล้องเท่านั้น']],
   ['0.15.1', '15 ธ.ค. 2569', ['ปุ่มกล้องถ่ายหรือเลือกรูปสลิป แล้วอ่านตัวหนังสือในเครื่อง (ไทย+อังกฤษ) ใช้ได้ทุกเครื่อง ไม่ใช้ AI ไม่อัปโหลดรูป', 'ตัวอ่านสลิปโหลดครั้งแรกประมาณ 8 MB แล้วใช้ตอนไม่มีเน็ตได้', 'ตั้งค่า: เลือกธีม ตามเครื่อง สว่าง หรือมืด']],
   ['0.15.0', '15 ธ.ค. 2569', ['ปุ่มกล้องแทนปุ่ม “กรอก”: สแกนสลิปหรือใบเสร็จด้วยการสแกนข้อความของเครื่อง (ไม่ใช้ AI) แล้วแยกเป็นรายการให้', 'ใบเสร็จ: เลือกบันทึกแยกทีละรายการ หรือรวมเป็นรายการเดียว', 'พิมพ์แล้วกด Enter เพื่อกรอก']],
@@ -2447,6 +2448,8 @@ async function switchBook(id){
     r.onerror = () => res(); });
   localStorage.setItem('book', id); localStorage.removeItem('homeWal'); location.reload();
 }
+// ลิงก์เปิดชีต: ระบุบัญชี Google ที่ใช้ในแอป (authuser) ถ้าเบราว์เซอร์ล็อกอินไว้หลายบัญชี Google จะเปิดด้วยบัญชีที่ถูก ไม่ขึ้นหน้าขอสิทธิ์
+const sheetUrl = id => 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/edit' + (S.email ? '?authuser=' + encodeURIComponent(S.email) : '');
 // หน้าตั้งค่า (แท็บล่างสุด) รวมทุกอย่างที่เคยอยู่ในเมนู ⋯ จัดเป็นกลุ่ม
 const SET_IC = { theme: '🌓', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
 const setRow = (k, label, val) => `<button type="button" class="srow" data-set="${k}"><span class="sic">${SET_IC[k] || ''}</span><span class="slab">${label}</span>${val ? `<span class="sval">${val}</span>` : ''}<span class="schev">›</span></button>`;
@@ -2455,7 +2458,7 @@ async function renderSettings(){
   const el = $('setBody'); if (!el) return;
   const g = S.mode === 'google';
   const bkLast = s(await kv.get('lastBackup')), bkAuto = (await kv.get('autoBackup')) !== false;
-  const url = S.sheetId ? 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(S.sheetId) + '/edit' : '';
+  const url = S.sheetId ? sheetUrl(S.sheetId) : '';
   const last = S.lastSync ? new Date(S.lastSync).toLocaleString(I18.locale, { dateStyle: 'short', timeStyle: 'short' }) : '';
   const bk = curBook(), bookName = bk ? bk.name : '';
   el.innerHTML = `
