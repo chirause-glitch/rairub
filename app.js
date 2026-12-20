@@ -1101,17 +1101,19 @@ function renderHome(){
       car.innerHTML = ws.map(w => { const v = b.get(w.name) || 0, p = per.get(w.name), cf = cardCfg(w.id);
         const val = { mi: p.mi, mx: p.mx, dx: p.dx, net: p.mi - p.mx, op: w.opening || 0 };
         const figs = cf.show.filter(k => CARD_FIGS[k]).slice(0, 3);
-        return `<div class="hero homehero hslide card-${esc(cf.theme)}" data-wid="${esc(w.id)}"><button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        return `<div class="hero homehero hslide card-${esc(cf.theme)}" data-wid="${esc(w.id)}">${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
           <span>${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}">${cf.hide ? '฿ ••••' : esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
           ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CARD_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(baht(val[k]))}</b></div>`).join('')}</div>` : ''}</div>`; }).join('');
       requestAnimationFrame(() => { car.scrollLeft = idx * car.clientWidth; });
     }
+    document.body.dataset.tint = cardCfg(ws[idx].id).theme || 'navy';
     $('homeDots').innerHTML = ws.length > 1 ? ws.map((w, i) => `<button type="button" class="${i === idx ? 'on' : ''}" data-hw="${i}" aria-label="${esc(w.name)}"></button>`).join('') : '';
     $('carPrev').hidden = idx === 0; $('carNext').hidden = idx >= ws.length - 1;
   }
   const sh = [...S.shared.values()].filter(x => !x.hidden);
   $('homeShared').innerHTML = sh.length ? `<div class="hshared">${sh.map(x => { const w = shGet(x.id), c = shCalc(w), u = unread(w) + newTx(w).length;
-    return `<button type="button" class="hsh${u ? ' dot' : ''}" data-shopen="${esc(x.id)}"><small>${esc(x.name)}</small><b>${esc(baht(c.bal))}</b></button>`; }).join('')}</div>` : '';
+    const debt = c.kind === SK_DEBT;
+    return `<button type="button" class="hsh ${debt ? 'hsh-debt' : 'hsh-pool'}${u ? ' dot' : ''}" data-shopen="${esc(x.id)}"><img src="icons/fe/${debt ? 'handshake' : 'people-hugging'}.webp" alt="" width="40" height="40"><span><small>${esc(x.name)}</small><b>${esc(baht(c.bal))}</b><em>${debt ? 'บัญชีหนี้' : 'กองกลาง'}</em></span></button>`; }).join('')}</div>` : '';
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
   $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
   const recent = liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
@@ -1169,7 +1171,7 @@ async function runAsk(input){
 function renderAsk(){
   const on = !!(gemCfg() || {}).key, el = $('askBox'); if (!el) return;
   if (el.dataset.on === String(on) && el.innerHTML) return; el.dataset.on = String(on);
-  el.innerHTML = on ? `<div class="sechead"><h2 class="sub">ถามผู้ช่วย AI</h2></div>
+  el.innerHTML = on ? `<div class="askhead"><img src="icons/fe/sparkles.webp" alt="" width="32" height="32"><div><h2>ถามผู้ช่วย AI</h2><small>ดูจากตัวเลขสรุปของคุณ ตอบเป็นภาษาของแอป</small></div></div>
     <div class="askchips">${ASK_CHIPS.map(c => `<button type="button" class="chip" data-ask="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <form class="quick" id="askForm" autocomplete="off"><input id="askIn" enterkeyhint="send" placeholder="พิมพ์หรือพูดถามเรื่องเงินของคุณ" aria-label="ถามผู้ช่วย AI"><button type="button" id="askMic" class="mic" aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="go" aria-label="ถาม">ถาม</button></form>
     <div id="askOut" class="askout" hidden></div>`
@@ -1190,11 +1192,15 @@ function renderAsk(){
 const CARD_FIGS = { mi: 'เดือนนี้รับ', mx: 'เดือนนี้จ่าย', dx: 'วันนี้จ่าย', net: 'เดือนนี้คงเหลือ', op: 'ยอดยกมา' };
 const CARD_THEMES = [['navy','กรมท่า'],['ocean','ทะเล'],['forest','ป่า'],['sunset','ส้ม'],['berry','เบอร์รี่'],['graphite','กราไฟต์'],['gold','ทอง']];
 const cardKey = id => 'card:' + curBookId() + ':' + id;
+const CARD_PETS = ['cat-face','dog-face','rabbit-face','bear','panda','fox','tiger-face','koala','hamster','pig-face','mouse-face','monkey-face','frog','penguin','hatching-chick','owl','lion','unicorn','cow-face','turtle','dolphin'];
+const petDefault = id => CARD_PETS[[...String(id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8];
+const cardPet = (id, c) => c.pet === 'none' ? '' : (CARD_PETS.includes(c.pet) ? c.pet : petDefault(id));
 function cardCfg(id){ let c = null; try { c = JSON.parse(localStorage.getItem(cardKey(id)) || 'null'); } catch {} return Object.assign({ theme: 'navy', show: ['mi','mx','dx'], hide: false, label: '' }, c || {}); }
 function cardDialog(id){
   const w = S.wallets.get(id); if (!w) return; const c = cardCfg(id);
   dialog(`<h3>ปรับแต่งการ์ด “${esc(w.name)}”</h3>
     <div><span class="lbl2">สี</span><div class="themes">${CARD_THEMES.map(([k, n]) => `<label class="th card-${k}"><input type="radio" name="theme" value="${k}"${c.theme === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
+    <div><span class="lbl2">ตัวน้องบนการ์ด</span><div class="pets"><label class="pet"><input type="radio" name="pet" value="none"${cardPet(id, c) ? '' : ' checked'}><span class="pnone">ไม่มี</span></label>${CARD_PETS.map(k => `<label class="pet"><input type="radio" name="pet" value="${k}"${cardPet(id, c) === k ? ' checked' : ''}><img src="icons/fe/${k}.webp" alt="${k}" width="44" height="44"></label>`).join('')}</div></div>
     <label><span>ข้อความบนการ์ด (เว้นว่าง = ชื่อกระเป๋า)</span><input name="label" maxlength="30" value="${esc(c.label)}"></label>
     <div><span class="lbl2">ตัวเลขที่จะโชว์ (เลือกได้สูงสุด 3)</span>${Object.entries(CARD_FIGS).map(([k, n]) => `<label class="chk"><input type="checkbox" name="show" value="${k}"${c.show.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" name="hide"${c.hide ? ' checked' : ''}> ซ่อนตัวเลข (เวลาเปิดแอปต่อหน้าคนอื่น)</label>
@@ -1202,7 +1208,7 @@ function cardDialog(id){
     if (v === 'reset') { localStorage.removeItem(cardKey(id)); renderHome(); return; }
     if (v !== 'ok') return;
     const show = [...f.querySelectorAll('[name=show]:checked')].map(x => x.value).slice(0, 3);
-    localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || 'navy', show, hide: f.hide.checked, label: f.label.value.trim() }));
+    localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || 'navy', show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '' }));
     renderHome(); toast('บันทึกแล้ว');
   });
   const f = $('dlgForm'); f.addEventListener('change', e => { if (e.target.name !== 'show') return; const on = f.querySelectorAll('[name=show]:checked'); if (on.length > 3) { e.target.checked = false; toast('เลือกได้สูงสุด 3 ตัว'); } });
@@ -2324,8 +2330,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.15.3', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.16.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.16.0', '16 ธ.ค. 2569', ['หน้าตาใหม่: หัวด้านบนกลมกลืนตามสีบัตร การ์ดบัญชีร่วมมีไอคอนและสี กล่องผู้ช่วย AI มีสีสันขึ้น', 'ตัวน้องการ์ตูนบนบัตร เลือกตัวได้ที่ฟันเฟืองบนบัตร', 'แก้กรอบบัญชีที่เลือกในหน้าบัญชีของคุณให้พอดี']],
   ['0.15.3', '16 ธ.ค. 2569', ['เปิด Google Sheet ด้วยบัญชีเดียวกับที่ใช้ในแอป ไม่ขึ้นหน้าขอสิทธิ์เข้าถึง']],
   ['0.15.2', '15 ธ.ค. 2569', ['ช่องเลือกรูปสลิปถูกสร้างตอนกดปุ่มกล้องเท่านั้น']],
   ['0.15.1', '15 ธ.ค. 2569', ['ปุ่มกล้องถ่ายหรือเลือกรูปสลิป แล้วอ่านตัวหนังสือในเครื่อง (ไทย+อังกฤษ) ใช้ได้ทุกเครื่อง ไม่ใช้ AI ไม่อัปโหลดรูป', 'ตัวอ่านสลิปโหลดครั้งแรกประมาณ 8 MB แล้วใช้ตอนไม่มีเน็ตได้', 'ตั้งค่า: เลือกธีม ตามเครื่อง สว่าง หรือมืด']],
