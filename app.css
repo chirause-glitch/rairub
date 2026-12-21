@@ -424,13 +424,14 @@ html.modal,html.modal body{overflow:hidden;overscroll-behavior:none}
 .hslide{position:relative}
 .cgear{position:absolute;z-index:3;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:inherit;display:grid;place-items:center;cursor:pointer}
 .cgear svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
-.card-navy{background:#0b1433}
-.card-ocean{background:linear-gradient(135deg,#0b4f6c,#1f8a9e)}
-.card-forest{background:linear-gradient(135deg,#123d2a,#2c7a4b)}
-.card-sunset{background:linear-gradient(135deg,#7a2a1c,#d8632f)}
-.card-berry{background:linear-gradient(135deg,#4a1450,#a3306f)}
-.card-graphite{background:linear-gradient(135deg,#1d1f24,#4a4f5a)}
-.card-gold{background:linear-gradient(135deg,#5a4307,#b8901c)}
+.card-navy{--g:linear-gradient(135deg,#0b1433 0%,#17286a 55%,#2a3f95 100%)}
+.card-ocean{--g:linear-gradient(135deg,#08384f 0%,#0b5f78 50%,#1f8a9e 100%)}
+.card-forest{--g:linear-gradient(135deg,#0e2e20 0%,#1b5a3a 52%,#2c7a4b 100%)}
+.card-sunset{--g:linear-gradient(135deg,#5c1c23 0%,#9a3420 50%,#d0592b 100%)}
+.card-berry{--g:linear-gradient(135deg,#341040 0%,#6e1e62 50%,#a3306f 100%)}
+.card-graphite{--g:linear-gradient(135deg,#131418 0%,#2c2f37 52%,#4a4f5a 100%)}
+.card-gold{--g:linear-gradient(135deg,#3f2e04 0%,#7a5a0c 50%,#b08818 100%)}
+[class*=card-]{background:var(--g)}
 .homehero.card-gold strong,.homehero.card-sunset strong{color:#fff}
 .themes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .th{position:relative;border-radius:12px;min-height:52px;display:grid;place-items:end start;padding:6px 8px;color:#fff;font-size:12px;cursor:pointer}
@@ -591,3 +592,27 @@ body[data-tint=gold]{--t1:#5a4307;--t2:#b8901c}
 .homehero:has(.cpet)>strong{display:block;padding-right:60px}
 .askbox:has(.askconnect){padding:0;background:none}
 .card-navy{box-shadow:inset 0 0 0 1px light-dark(transparent,#2a3a78)}
+/* 0.16.1: บัตรหน้าแรกไล่สี มีลวดลาย และประกายวิบวับ */
+.homehero{isolation:isolate;overflow:hidden}
+.homehero[class*=card-]{background:
+  radial-gradient(120% 85% at 88% -10%,#ffffff2e,transparent 55%),
+  radial-gradient(circle at 108% 128%,transparent 0 34%,#ffffff17 34.4% 35.4%,transparent 35.8% 45%,#ffffff12 45.4% 46.4%,transparent 46.8% 56%,#ffffff0d 56.4% 57.4%,transparent 57.8%),
+  repeating-linear-gradient(118deg,#ffffff0b 0 1px,transparent 1px 9px),
+  var(--g)}
+.homehero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(circle at 12% 18%,#fff 0 1px,transparent 1.8px),
+  radial-gradient(circle at 34% 72%,#fff 0 1.3px,#ffffff59 2.3px,transparent 4px),
+  radial-gradient(circle at 52% 30%,#fff 0 .9px,transparent 1.6px),
+  radial-gradient(circle at 68% 82%,#fff 0 1px,transparent 1.8px),
+  radial-gradient(circle at 78% 58%,#fff6c8 0 1.6px,#fff6c866 2.6px,transparent 4.5px),
+  radial-gradient(circle at 90% 88%,#fff 0 1.1px,transparent 1.9px),
+  radial-gradient(circle at 22% 92%,#fff 0 .8px,transparent 1.5px),
+  radial-gradient(circle at 60% 10%,#fff 0 1.2px,#ffffff4d 2.2px,transparent 3.6px);
+  animation:twinkle 2.6s ease-in-out infinite alternate}
+.homehero::after{content:"";position:absolute;top:-40%;bottom:-40%;left:-50%;width:35%;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent,#ffffff33 50%,transparent);transform:skewX(-20deg);animation:sheen 6s ease-in-out infinite}
+@keyframes twinkle{from{opacity:.3}to{opacity:1}}
+@keyframes sheen{0%,60%{transform:translateX(0) skewX(-20deg)}100%{transform:translateX(560%) skewX(-20deg)}}
+.homehero>strong,.homehero .hk b{text-shadow:0 1px 3px #0005}
+.homehero .hwal{background:rgba(255,255,255,.1);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.th{background-image:radial-gradient(120% 85% at 88% -10%,#ffffff33,transparent 60%),var(--g)}
+@media (prefers-reduced-motion:reduce){.homehero::before{animation:none;opacity:.75}.homehero::after{display:none}}
