@@ -1204,8 +1204,10 @@ function cardDialog(id){
     <label><span>ข้อความบนการ์ด (เว้นว่าง = ชื่อกระเป๋า)</span><input name="label" maxlength="30" value="${esc(c.label)}"></label>
     <div><span class="lbl2">ตัวเลขที่จะโชว์ (เลือกได้สูงสุด 3)</span>${Object.entries(CARD_FIGS).map(([k, n]) => `<label class="chk"><input type="checkbox" name="show" value="${k}"${c.show.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" name="hide"${c.hide ? ' checked' : ''}> ซ่อนตัวเลข (เวลาเปิดแอปต่อหน้าคนอื่น)</label>
+    ${walletList().length > 1 ? '<button class="btn ghost wide" value="order" formnovalidate>⇅ เรียงลำดับบัตร</button>' : ''}
     <div class="dact"><button class="btn" value="reset" formnovalidate>ค่าเริ่มต้น</button><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
     if (v === 'reset') { localStorage.removeItem(cardKey(id)); renderHome(); return; }
+    if (v === 'order') return orderWalletsDialog();
     if (v !== 'ok') return;
     const show = [...f.querySelectorAll('[name=show]:checked')].map(x => x.value).slice(0, 3);
     localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || 'navy', show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '' }));
@@ -1228,7 +1230,22 @@ function renderWallets(){
   $('walletList').innerHTML = ws.map(w => { const v = b.get(w.name)||0;
     return `<div class="wal"><span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button></div>`; }).join('')
     || '<div class="empty">ยังไม่มีกระเป๋า</div>';
+  $('btnOrderWallets').hidden = ws.length < 2;
   renderGoals();
+}
+// เรียงลำดับกระเป๋า: บัตรหน้าแรกและรายการกระเป๋าเรียงตามนี้ (ลำดับเก็บในชีตด้วย)
+function orderWalletsDialog(){
+  dialog(`<h3>เรียงลำดับกระเป๋า</h3><p>บัตรที่หน้าแรกเรียงตามลำดับนี้ อันบนสุดแสดงเป็นบัตรแรก ใช้ลูกศรเพื่อเลื่อนขึ้นลง</p><div class="mcats" id="mwals"></div>
+    <div class="dact"><button class="btn primary" value="no" formnovalidate>เสร็จ</button></div>`, () => {});
+  const draw = () => { const l = walletList(); $('mwals').innerHTML = l.map((w, i) => `<div class="mcat"><span class="mname">${esc(cardCfg(w.id).label || w.name)}${w.type ? `<small class="wsub">${esc(w.type)}</small>` : ''}</span><button type="button" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="ขึ้น">↑</button><button type="button" data-mv="${i}" data-d="1" ${i < l.length - 1 ? '' : 'disabled'} aria-label="ลง">↓</button></div>`).join(''); };
+  draw();
+  $('mwals').onclick = async e => {
+    const mv = e.target.closest('[data-mv]'); if (!mv) return;
+    const l = walletList(), i = +mv.dataset.mv, j = i + (+mv.dataset.d); if (!l[j]) return;
+    const o = l.map((w, k) => k + 1); [o[i], o[j]] = [o[j], o[i]];
+    for (let k = 0; k < l.length; k++) if (l[k].order !== o[k]) await saveObj('wallets', { ...l[k], order: o[k] });
+    draw(); renderAll();
+  };
 }
 // ลบกระเป๋า: ถ้ามีรายการอยู่จะซ่อนไว้ (ประวัติยังอยู่ครบ) ถ้ายังไม่เคยใช้จะลบออกเลย
 function deleteWalletDialog(id){
@@ -2330,8 +2347,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.16.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.16.2', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.16.2', '21 ธ.ค. 2569', ['ลบบัญชีแล้วหายไปจริง: Google Sheet ของบัญชีนั้นถูกย้ายไปถังขยะใน Drive (กู้คืนได้ภายใน 30 วัน) และบัญชีไม่กลับมาในรายชื่ออีก', 'บัญชีที่ชีตอยู่ในถังขยะของ Drive จะหายจากรายชื่อบัญชีในเครื่องอื่นด้วย', 'ชื่อบนบัตรหน้าแรกตัวใหญ่ขึ้น', 'เรียงลำดับบัตรหน้าแรกได้ ที่หน้ากระเป๋าหรือฟันเฟืองบนบัตร']],
   ['0.16.1', '21 ธ.ค. 2569', ['บัตรหน้าแรกไล่สีสวยขึ้น มีลวดลายเส้นวงโค้ง ประกายระยิบ และแสงวาบผ่านบัตร (ปิดการเคลื่อนไหวได้ตามการตั้งค่าเครื่อง)']],
   ['0.16.0', '16 ธ.ค. 2569', ['หน้าตาใหม่: หัวด้านบนกลมกลืนตามสีบัตร การ์ดบัญชีร่วมมีไอคอนและสี กล่องผู้ช่วย AI มีสีสันขึ้น', 'ตัวน้องการ์ตูนบนบัตร เลือกตัวได้ที่ฟันเฟืองบนบัตร', 'แก้กรอบบัญชีที่เลือกในหน้าบัญชีของคุณให้พอดี']],
   ['0.15.3', '16 ธ.ค. 2569', ['เปิด Google Sheet ด้วยบัญชีเดียวกับที่ใช้ในแอป ไม่ขึ้นหน้าขอสิทธิ์เข้าถึง']],
@@ -2408,6 +2426,14 @@ async function bookDialog(){
       const f = await api(DRIVE_API + '?q=' + q + '&fields=files(id,appProperties)&spaces=drive');
       const l = books(); let ch = false;
       (f.files || []).forEach(x => { const a = x.appProperties || {}; if (a.book && !l.some(b => b.id === a.book)) { l.push({ id: a.book, name: a.bookName || 'บัญชี' }); ch = true; } });
+      // บัญชีที่ชีตอยู่ในถังขยะของ Drive (ลบจากเครื่องอื่น หรือลบชีตเองใน Drive): เอาออกจากรายชื่อ ข้อมูลในเครื่องยังเก็บไว้ ถ้ากู้ชีตคืนบัญชีจะกลับมา
+      const live = new Set((f.files || []).map(x => (x.appProperties || {}).book).filter(Boolean)), cur0 = curBookId();
+      try {
+        const qt = encodeURIComponent("appProperties has { key='rairub' and value='book' } and trashed=true");
+        const t = await api(DRIVE_API + '?q=' + qt + '&fields=files(id,appProperties)&spaces=drive');
+        const gone = new Set((t.files || []).map(x => (x.appProperties || {}).book).filter(id => id && id !== 'main' && id !== cur0 && !live.has(id)));
+        if (gone.size) { const n = l.length; for (let i = l.length - 1; i >= 0; i--) if (gone.has(l[i].id)) l.splice(i, 1); if (l.length !== n) ch = true; }
+      } catch (e) { console.error(e); }
       if (ch) saveBooks(l);
     } catch (e) { console.error(e); }
   }
@@ -2432,17 +2458,39 @@ function newBookDialog(){
   });
 }
 function manageBooksDialog(){
-  const l = books(), cur = curBookId();
+  const l = books(), cur = curBookId(), g = S.mode === 'google';
   dialog(`<h3>เปลี่ยนชื่อ / ลบบัญชี</h3>
     ${l.map(b => `<label><span>${b.id === cur ? 'บัญชีที่ใช้อยู่' : 'บัญชี'}</span><div class="linkrow"><input name="n_${esc(b.id)}" value="${esc(b.name)}" maxlength="30">${b.id !== 'main' && b.id !== cur ? `<button class="btn danger" value="del:${esc(b.id)}" formnovalidate>ลบ</button>` : ''}</div></label>`).join('')}
-    <p class="small muted">ลบบัญชีจะลบเฉพาะข้อมูลในเครื่องนี้ ส่วน Google Sheet ของบัญชีนั้นยังอยู่ใน Drive (ลบเองได้) บัญชีหลักและบัญชีที่ใช้อยู่ลบไม่ได้</p>
+    <p class="small muted">${g ? 'ลบบัญชีจะลบข้อมูลในแอป และย้าย Google Sheet ของบัญชีนั้นไปถังขยะใน Google Drive (กู้คืนได้ภายใน 30 วัน)' : 'ลบบัญชีจะลบข้อมูลของบัญชีนั้นในเครื่องนี้'} บัญชีหลักและบัญชีที่ใช้อยู่ลบไม่ได้</p>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึกชื่อ</button></div>`, (v, f) => {
-    if (v && v.startsWith('del:')) { const id = v.slice(4), b = l.find(x => x.id === id);
-      return dialog(`<h3>ลบบัญชี “${esc(b.name)}”?</h3><p>ข้อมูลของบัญชีนี้ในเครื่องนี้จะถูกลบ Google Sheet ยังอยู่ใน Drive</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v2 => {
-        if (v2 !== 'yes') return; saveBooks(books().filter(x => x.id !== id)); try { indexedDB.deleteDatabase(dbName(id)); } catch {} toast('ลบบัญชีแล้ว'); }); }
+    if (v && v.startsWith('del:')) { const id = v.slice(4), b = l.find(x => x.id === id); if (!b) return;
+      return dialog(`<h3>ลบบัญชี “${esc(b.name)}”?</h3><p>รายการ กระเป๋า และหมวดของบัญชีนี้จะถูกลบจากแอป${g ? ' และ Google Sheet ของบัญชีนี้จะถูกย้ายไปถังขยะใน Google Drive (กู้คืนได้ภายใน 30 วัน)' : ''}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v2 => {
+        if (v2 === 'yes') deleteBook(id); }); }
     if (v !== 'ok') return;
     saveBooks(l.map(b => ({ ...b, name: (f['n_' + b.id] && f['n_' + b.id].value.trim()) || b.name }))); renderHome(); toast('บันทึกแล้ว');
   });
+}
+// ลบบัญชี: โหมด Google ย้ายชีตของบัญชีไปถังขยะก่อน (ถ้าไม่ทำ บัญชีจะถูกดึงกลับมาจาก Drive) แล้วจึงลบข้อมูลในเครื่อง
+async function deleteBook(id){
+  if (!id || id === 'main' || id === curBookId()) return;
+  if (S.mode === 'google') {
+    if (!navigator.onLine) { toast('ต้องต่อเน็ตเพื่อลบ Google Sheet ของบัญชีนี้ด้วย ลองใหม่ตอนออนไลน์', true); return; }
+    if (!auth.token()) { toast('ต้องเข้าสู่ระบบ Google ใหม่ก่อน แล้วลองลบอีกครั้ง', true); return; }
+    toast('กำลังลบ…');
+    try { await trashBookSheets(id); }
+    catch (e) { console.error(e); toast('ลบ Google Sheet ไม่สำเร็จ บัญชียังอยู่ ลองใหม่อีกครั้ง', true); return; }
+  }
+  saveBooks(books().filter(x => x.id !== id));
+  try { indexedDB.deleteDatabase(dbName(id)); } catch {}
+  try { localStorage.removeItem('qlearn:' + id); Object.keys(localStorage).filter(k => k.startsWith('card:' + id + ':')).forEach(k => localStorage.removeItem(k)); } catch {}
+  renderHome(); toast('ลบบัญชีแล้ว');
+}
+async function trashBookSheets(id){
+  if (!/^\w+$/.test(id)) return 0;
+  const q = encodeURIComponent("appProperties has { key='book' and value='" + id + "' } and trashed=false");
+  const f = await api(DRIVE_API + '?q=' + q + '&fields=files(id)&spaces=drive');
+  for (const x of f.files || []) await api(DRIVE_API + '/' + encodeURIComponent(x.id) + '?fields=id', { method: 'PATCH', body: JSON.stringify({ trashed: true }) });
+  return (f.files || []).length;
 }
 async function switchBook(id){
   // บัญชีใหม่ใช้ Google เดียวกัน: เตรียมสถานะล็อกอินในฐานข้อมูลของบัญชีนั้นก่อนโหลดใหม่
@@ -2643,6 +2691,7 @@ function bind(){
     $('shChatInput').value = ''; await shChat(S.shOpen, t.slice(0, 500)); renderShared(); };
   $('search').oninput = renderHistory;
   $('btnAddWallet').onclick = addWalletDialog;
+  $('btnOrderWallets').onclick = orderWalletsDialog;
   $('setBody').onclick = e => { const b = e.target.closest('[data-set]'); if (b) settingsAction(b.dataset.set); };
   $('syncBadge').onclick = () => { if (S.mode === 'google') { if (S.needLogin && navigator.onLine) auth.login(); else scheduleSync(0); } else if (CFG.GOOGLE_CLIENT_ID) startGoogle(); else showView('settings'); };
   $('dlg').addEventListener('close', () => { document.documentElement.classList.remove('modal'); const cb = dlgCb; dlgCb = null; const v = $('dlg').returnValue; if (cb) cb(v, $('dlgForm')); });
