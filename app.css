@@ -589,6 +589,7 @@ body[data-tint=gold]{--t1:#5a4307;--t2:#b8901c}
 .pet .pnone{font-size:12px;color:var(--mut)}
 .pet:has(input:checked){box-shadow:inset 0 0 0 2px var(--ink);background:var(--chip)}
 .homehero:has(.cpet)>span{display:block;padding-right:130px}
+.homehero>span{font-size:16px;font-weight:600;opacity:.9;line-height:1.35}
 .homehero:has(.cpet)>strong{display:block;padding-right:60px}
 .askbox:has(.askconnect){padding:0;background:none}
 .card-navy{box-shadow:inset 0 0 0 1px light-dark(transparent,#2a3a78)}
@@ -616,3 +617,5 @@ body[data-tint=gold]{--t1:#5a4307;--t2:#b8901c}
 .homehero .hwal{background:rgba(255,255,255,.1);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .th{background-image:radial-gradient(120% 85% at 88% -10%,#ffffff33,transparent 60%),var(--g)}
 @media (prefers-reduced-motion:reduce){.homehero::before{animation:none;opacity:.75}.homehero::after{display:none}}
+/* 0.16.2: ปุ่มเรียงลำดับบัตร */
+.mcat .mname .wsub{margin-left:auto;font-size:12px;font-weight:400;color:var(--mut)}
