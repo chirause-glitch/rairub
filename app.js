@@ -415,7 +415,7 @@ function renderEntry(){
   $('catBlock').hidden = isTrf; $('trfBlock').hidden = !isTrf; $('walletChips').hidden = isTrf;
   if (!isTrf) {
     const cats = catList(S.type);
-    $('cats').innerHTML = cats.map(c => `<button type="button" class="cat${c.name===S.cat?' on':''}" data-cat="${esc(c.name)}" style="--c:${esc(c.color||'#5a6390')}"><i>${catIcon(c.name, c.type)}</i><span>${esc(c.name)}</span></button>`).join('')
+    $('cats').innerHTML = cats.map(c => `<button type="button" class="cat${c.name===S.cat?' on':''}" data-cat="${esc(c.name)}" style="--c:${esc(c.color||'#5a6390')};--fg:${inkOn(c.color||'#5a6390')}"><i>${catIcon(c.name, c.type)}</i><span>${esc(c.name)}</span></button>`).join('')
       + `<button type="button" class="cat add" data-addcat="1"><i>+</i><span>เพิ่มหมวด</span></button><button type="button" class="cat add" data-mcat="1"><i>✎</i><span>แก้/ลบหมวด</span></button>`;
   }
   const ws = walletList();
@@ -1101,12 +1101,13 @@ function renderHome(){
       car.innerHTML = ws.map(w => { const v = b.get(w.name) || 0, p = per.get(w.name), cf = cardCfg(w.id);
         const val = { mi: p.mi, mx: p.mx, dx: p.dx, net: p.mi - p.mx, op: w.opening || 0 };
         const figs = cf.show.filter(k => CARD_FIGS[k]).slice(0, 3);
-        return `<div class="hero homehero hslide card-${esc(cf.theme)}" data-wid="${esc(w.id)}">${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
           <span>${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}">${cf.hide ? '฿ ••••' : esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
           ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CARD_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(baht(val[k]))}</b></div>`).join('')}</div>` : ''}</div>`; }).join('');
       requestAnimationFrame(() => { car.scrollLeft = idx * car.clientWidth; });
     }
-    document.body.dataset.tint = cardCfg(ws[idx].id).theme || 'navy';
+    { const th = cardCfg(ws[idx].id).theme || 'navy'; document.body.dataset.tint = isHex(th) ? 'custom' : th;
+      if (isHex(th)) { document.body.style.setProperty('--t1', th); document.body.style.setProperty('--t2', th); } else { document.body.style.removeProperty('--t1'); document.body.style.removeProperty('--t2'); } }
     $('homeDots').innerHTML = ws.length > 1 ? ws.map((w, i) => `<button type="button" class="${i === idx ? 'on' : ''}" data-hw="${i}" aria-label="${esc(w.name)}"></button>`).join('') : '';
     $('carPrev').hidden = idx === 0; $('carNext').hidden = idx >= ws.length - 1;
   }
@@ -1199,7 +1200,8 @@ function cardCfg(id){ let c = null; try { c = JSON.parse(localStorage.getItem(ca
 function cardDialog(id){
   const w = S.wallets.get(id); if (!w) return; const c = cardCfg(id);
   dialog(`<h3>ปรับแต่งการ์ด “${esc(w.name)}”</h3>
-    <div><span class="lbl2">สี</span><div class="themes">${CARD_THEMES.map(([k, n]) => `<label class="th card-${k}"><input type="radio" name="theme" value="${k}"${c.theme === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
+    <div><span class="lbl2">สี</span><div class="themes">${CARD_THEMES.map(([k, n]) => `<label class="th card-${k}"><input type="radio" name="theme" value="${k}"${c.theme === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
+      <details class="cpdet"${isHex(c.theme) ? ' open' : ''}><summary>หรือเลือกสีเอง (สีเต็ม ไม่ซีด)</summary>${colorPickerHtml('ccolor', isHex(c.theme) ? c.theme : '')}</details></div>
     <div><span class="lbl2">ตัวน้องบนการ์ด</span><div class="pets"><label class="pet"><input type="radio" name="pet" value="none"${cardPet(id, c) ? '' : ' checked'}><span class="pnone">ไม่มี</span></label>${CARD_PETS.map(k => `<label class="pet"><input type="radio" name="pet" value="${k}"${cardPet(id, c) === k ? ' checked' : ''}><img src="icons/fe/${k}.webp" alt="${k}" width="44" height="44"></label>`).join('')}</div></div>
     <label><span>ข้อความบนการ์ด (เว้นว่าง = ชื่อกระเป๋า)</span><input name="label" maxlength="30" value="${esc(c.label)}"></label>
     <div><span class="lbl2">ตัวเลขที่จะโชว์ (เลือกได้สูงสุด 3)</span>${Object.entries(CARD_FIGS).map(([k, n]) => `<label class="chk"><input type="checkbox" name="show" value="${k}"${c.show.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
@@ -1210,10 +1212,12 @@ function cardDialog(id){
     if (v === 'order') return orderWalletsDialog();
     if (v !== 'ok') return;
     const show = [...f.querySelectorAll('[name=show]:checked')].map(x => x.value).slice(0, 3);
-    localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || 'navy', show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '' }));
+    localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || (isHex(f.ccolor.value) ? f.ccolor.value : 'navy'), show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '' }));
     renderHome(); toast('บันทึกแล้ว');
   });
-  const f = $('dlgForm'); f.addEventListener('change', e => { if (e.target.name !== 'show') return; const on = f.querySelectorAll('[name=show]:checked'); if (on.length > 3) { e.target.checked = false; toast('เลือกได้สูงสุด 3 ตัว'); } });
+  const f = $('dlgForm'); bindColorPicker(f, () => f.querySelectorAll('[name=theme]').forEach(x => { x.checked = false; }));
+  f.addEventListener('change', e => { if (e.target.name === 'theme') f.ccolor.value = ''; });
+  f.addEventListener('change', e => { if (e.target.name !== 'show') return; const on = f.querySelectorAll('[name=show]:checked'); if (on.length > 3) { e.target.checked = false; toast('เลือกได้สูงสุด 3 ตัว'); } });
 }
 // เลื่อนการ์ดกระเป๋า: นิ้วปัด (มือถือ) หรือลูกศร/จุด (คอม)
 function homeGo(i){ const ws = walletList(); if (!ws[i]) return; const car = $('homeCar'); car.scrollTo({ left: i * car.clientWidth, behavior: 'smooth' }); }
@@ -1294,35 +1298,63 @@ function adjustDialog(wid){
     renderAll(); toast('ปรับยอดแล้ว ส่วนต่าง ' + baht(diff));
   });
 }
-// ตัวเลือกไอคอน แยกเป็นกลุ่ม (เก็บค่าไว้ใน input ชื่อ icon ของฟอร์ม)
+/* ---------- ตัวเลือกสี (ตารางแบบ iPhone + สีล่าสุด + เลือกเอง) ---------- */
+const isHex = v => /^#[0-9a-f]{6}$/i.test(String(v || ''));
+function hslHex(h, sat, l){ sat /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = sat * Math.min(l, 1 - l);
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0'); return '#' + f(0) + f(8) + f(4); }
+const CP_GRID = (() => { const out = []; for (let i = 0; i < 12; i++) { const v = Math.round(255 - i * 255 / 11).toString(16).padStart(2, '0'); out.push('#' + v + v + v); }
+  const hues = [200, 220, 248, 275, 330, 8, 22, 36, 46, 58, 70, 100], ls = [16, 23, 31, 40, 50, 60, 70, 79, 87, 94];
+  ls.forEach(l => hues.forEach(h => out.push(hslHex(h, l > 85 ? 80 : 75, l)))); return out; })();
+const lumOf = hex => { const c = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const inkOn = hex => isHex(hex) && lumOf(hex) > .45 ? '#0b1433' : '#ffffff';
+const recentColors = () => { try { return JSON.parse(localStorage.getItem('recentColors') || '[]').filter(isHex).slice(0, 6); } catch { return []; } };
+function colorPickerHtml(name, cur){
+  const rc = recentColors();
+  return `<div class="cpk" data-cpk="${esc(name)}"><input type="hidden" name="${esc(name)}" value="${esc(isHex(cur) ? cur : '')}">
+    <div class="cpgrid">${CP_GRID.map(x => `<button type="button" data-cp="${x}" style="background:${x}" class="${x === String(cur).toLowerCase() ? 'on' : ''}" aria-label="สี ${x}"></button>`).join('')}</div>
+    <div class="cprow"><span class="cpprev" style="background:${isHex(cur) ? cur : 'transparent'}"></span><span class="cprec">${rc.map(x => `<button type="button" data-cp="${x}" style="background:${x}" aria-label="สี ${x}"></button>`).join('')}</span>
+    <label class="cpcustom" title="เลือกสีเอง"><span>+</span><input type="color" value="${isHex(cur) ? cur : '#f2a93b'}" aria-label="เลือกสีเอง"></label></div></div>`;
+}
+function bindColorPicker(f, onPick){
+  f.querySelectorAll('.cpk').forEach(box => {
+    const inp = f.querySelector(`[name="${box.dataset.cpk}"]`);
+    const set = (hex, keep) => { hex = hex.toLowerCase(); inp.value = hex; box.querySelector('.cpprev').style.background = hex;
+      box.querySelectorAll('.cpgrid [data-cp]').forEach(b => b.classList.toggle('on', b.dataset.cp === hex));
+      if (!keep) { const rc = [hex, ...recentColors().filter(x => x !== hex)].slice(0, 6); localStorage.setItem('recentColors', JSON.stringify(rc)); }
+      if (onPick) onPick(hex, box.dataset.cpk); };
+    box.addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (b) set(b.dataset.cp); });
+    box.querySelector('input[type=color]').addEventListener('input', e => set(e.target.value, true));
+    box.querySelector('input[type=color]').addEventListener('change', e => set(e.target.value));
+  });
+}
+const cardBg = th => isHex(th) ? ` card-custom${lumOf(th) > .45 ? ' light' : ''}" style="--g:linear-gradient(135deg,color-mix(in oklab,${th} 78%,#000) 0%,${th} 55%,color-mix(in oklab,${th} 82%,#fff) 100%)` : ` card-${th}`;
+// ตัวเลือกไอคอน: เลื่อนดูทั้งหมดในหน้าเดียว มีหัวกลุ่ม (เก็บค่าไว้ใน input ชื่อ icon ของฟอร์ม)
 function pickerHtml(cur){
   return `<input type="hidden" name="icon" value="${esc(cur||'')}">
     <div class="pk"><div class="pkcur"><i class="ic big" id="pkPrev">${cur ? iconHtml(cur) : '?'}</i><input name="emoji" maxlength="8" placeholder="หรือพิมพ์อีโมจิเอง" aria-label="อีโมจิ"></div>
-    <div class="pktabs">${FE_GROUPS.map((g,i) => `<button type="button" data-pg="${i}" class="${i ? '' : 'on'}">${esc(g.name)}</button>`).join('')}</div>
-    <div class="pkgrid" id="pkGrid"></div></div>`;
+    <div class="pkgrid" id="pkGrid">${FE_GROUPS.map(g => `<div class="pkh">${esc(g.name)}</div>` + g.icons.map(k => `<button type="button" data-ic="fe:${k}" class="${cur === 'fe:' + k ? 'on' : ''}" aria-label="${esc(k.replace(/-/g,' '))}">${iconHtml('fe:' + k)}</button>`).join('')).join('')}</div></div>`;
 }
 function bindPicker(f){
-  const show = gi => { f.querySelectorAll('[data-pg]').forEach(b => b.classList.toggle('on', +b.dataset.pg === gi));
-    $('pkGrid').innerHTML = FE_GROUPS[gi].icons.map(k => `<button type="button" data-ic="fe:${k}" class="${f.icon.value === 'fe:' + k ? 'on' : ''}" aria-label="${esc(k.replace(/-/g,' '))}">${iconHtml('fe:' + k)}</button>`).join(''); };
-  const cur = f.icon.value; const gi = Math.max(0, FE_GROUPS.findIndex(g => cur && g.icons.includes(cur.slice(3)))); show(gi);
-  f.querySelector('.pktabs').onclick = e => { const b = e.target.closest('[data-pg]'); if (b) show(+b.dataset.pg); };
+  const on = $('pkGrid').querySelector('.on'); if (on) requestAnimationFrame(() => { $('pkGrid').scrollTop = on.offsetTop - $('pkGrid').offsetTop - 40; });
   $('pkGrid').onclick = e => { const b = e.target.closest('[data-ic]'); if (!b) return; f.icon.value = b.dataset.ic; f.emoji.value = '';
     $('pkGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); $('pkPrev').innerHTML = iconHtml(b.dataset.ic); };
   f.emoji.oninput = () => { const v = f.emoji.value.trim(); if (v) { f.icon.value = v; $('pkPrev').innerHTML = iconHtml(v); } };
 }
 function addCatDialog(){
+  const defCol = COLORS[S.cats.size % COLORS.length];
   dialog(`<h3>เพิ่มหมวด${esc(S.type)}</h3><label><span>ชื่อหมวด</span><input name="name" required maxlength="30"></label>
     ${pickerHtml('')}
+    <div><span class="lbl">สีพื้นหลังช่องหมวด</span>${colorPickerHtml('color', defCol)}</div>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">เพิ่ม</button></div>`, async (v, f) => {
     if (v !== 'ok') return; const name = f.name.value.trim(); if (!name) return;
     if (catList(S.type).some(c => c.name === name)) { toast('มีหมวดนี้แล้ว'); return; }
     const old = [...S.cats.values()].find(c => c.name === name && c.type === S.type && c.hidden);
     const all = [...S.cats.values()]; const order = Math.max(0, ...all.map(c => c.order)) + 1;
     if (old) await saveObj('cats', { ...old, hidden: false, order, icon: (f.icon.dataset.auto ? '' : f.icon.value.trim()) || old.icon || f.icon.value.trim() }); // เคยลบไว้ เอากลับมา
-    else await saveObj('cats', { id: uid(), name, type: S.type, color: COLORS[all.length % COLORS.length], order, hidden: false, icon: f.icon.value.trim() });
+    else await saveObj('cats', { id: uid(), name, type: S.type, color: f.color.value || COLORS[all.length % COLORS.length], order, hidden: false, icon: f.icon.value.trim() });
     S.cat = name; renderEntry();
   });
-  const f = $('dlgForm'); bindPicker(f);
+  const f = $('dlgForm'); bindPicker(f); bindColorPicker(f);
   f.name.oninput = () => { if (f.icon.value && !f.icon.dataset.auto) return; const g = ICON_GUESS.find(([re]) => re.test(f.name.value)); f.icon.value = g ? g[1] : ''; f.icon.dataset.auto = '1'; $('pkPrev').innerHTML = g ? iconHtml(g[1]) : '?'; };
   $('pkGrid').addEventListener('click', () => { delete f.icon.dataset.auto; });
 }
@@ -1333,7 +1365,7 @@ function editCatDialog(id){
   const used = [...S.tx.values()].filter(t => !t.deleted && t.cat === c.name && t.type === c.type).length;
   dialog(`<h3>แก้หมวด “${esc(c.name)}”</h3>
     ${pickerHtml(catIconKey(c.name, c.type))}
-    <div><span class="lbl">สี</span><div class="colors">${CAT_COLORS.map(x => `<button type="button" data-col="${x}" style="background:${x}" class="${x === c.color ? 'on' : ''}" aria-label="สี ${x}"></button>`).join('')}</div><input type="hidden" name="color" value="${esc(c.color||'')}"></div>
+    <div><span class="lbl">สีพื้นหลังช่องหมวด</span>${colorPickerHtml('color', c.color)}</div>
     <p>${used ? `มี ${used} รายการที่ใช้หมวดนี้ ถ้าลบหมวด รายการเก่ายังอยู่และยังนับในสรุป แต่จะเลือกหมวดนี้ตอนบันทึกใหม่ไม่ได้` : 'ยังไม่มีรายการที่ใช้หมวดนี้'}</p>
     <div class="dact"><button class="btn danger" value="del" formnovalidate>ลบหมวด</button><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
     if (v === 'del') { await saveObj('cats', { ...c, hidden: true }); if (S.cat === c.name) S.cat = ''; renderAll(); toast('ลบหมวด ' + c.name + ' แล้ว'); return; }
@@ -1341,7 +1373,7 @@ function editCatDialog(id){
     await saveObj('cats', { ...c, icon: f.icon.value.trim(), color: f.color.value || c.color }); renderAll(); toast('บันทึกแล้ว');
   });
   const f = $('dlgForm'); bindPicker(f);
-  f.querySelector('.colors').onclick = e => { const b = e.target.closest('[data-col]'); if (!b) return; f.color.value = b.dataset.col; f.querySelectorAll('[data-col]').forEach(x => x.classList.toggle('on', x === b)); };
+  bindColorPicker(f);
 }
 // จัดการหมวดทั้งหมดของประเภทนี้: เรียงลำดับ แก้ ลบ
 function manageCatsDialog(){
@@ -2347,8 +2379,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.16.2', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.17.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.17.0', '22 ธ.ค. 2569', ['เลือกสีได้ทุกสี ทั้งบัตรและช่องหมวด จากตารางสีแบบ iPhone สีที่ใช้ล่าสุด หรือวงล้อสี แสดงสีเต็มไม่ซีด', 'ตัวเลือกไอคอนเลื่อนดูทั้งหมดในหน้าเดียว ไม่ต้องกดแยกกลุ่ม']],
   ['0.16.2', '21 ธ.ค. 2569', ['ลบบัญชีแล้วหายไปจริง: Google Sheet ของบัญชีนั้นถูกย้ายไปถังขยะใน Drive (กู้คืนได้ภายใน 30 วัน) และบัญชีไม่กลับมาในรายชื่ออีก', 'บัญชีที่ชีตอยู่ในถังขยะของ Drive จะหายจากรายชื่อบัญชีในเครื่องอื่นด้วย', 'ชื่อบนบัตรหน้าแรกตัวใหญ่ขึ้น', 'เรียงลำดับบัตรหน้าแรกได้ ที่หน้ากระเป๋าหรือฟันเฟืองบนบัตร']],
   ['0.16.1', '21 ธ.ค. 2569', ['บัตรหน้าแรกไล่สีสวยขึ้น มีลวดลายเส้นวงโค้ง ประกายระยิบ และแสงวาบผ่านบัตร (ปิดการเคลื่อนไหวได้ตามการตั้งค่าเครื่อง)']],
   ['0.16.0', '16 ธ.ค. 2569', ['หน้าตาใหม่: หัวด้านบนกลมกลืนตามสีบัตร การ์ดบัญชีร่วมมีไอคอนและสี กล่องผู้ช่วย AI มีสีสันขึ้น', 'ตัวน้องการ์ตูนบนบัตร เลือกตัวได้ที่ฟันเฟืองบนบัตร', 'แก้กรอบบัญชีที่เลือกในหน้าบัญชีของคุณให้พอดี']],
