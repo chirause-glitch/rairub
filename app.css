@@ -764,3 +764,9 @@ html:not([lang=th]) .cat{font-size:12px}
 .goal.mini .track{height:6px;margin:5px 0 0}
 .goalnew{display:block;width:100%;min-height:44px;border:0;background:transparent;color:var(--mut);font-size:13px;text-align:center}
 @media (max-height:700px){.pad .keys button{min-height:39px}.cat{min-height:46px}.cat i{width:38px;height:38px}.entrymode .pad{gap:6px;padding-top:10px}}
+/* ช่องหมวด: กรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด ตัวหนังสือสีเข้ม / เลือกอยู่ = สีเต็มทั้งช่อง
+   สีลายเส้นเลือกดำหรือขาวเองตามความสว่างของสีหมวด */
+.cat:not(.add){background:color-mix(in oklab,var(--c) 24%,var(--card));color:var(--ink)}
+.cat:not(.add) i,.ic:not(.big){background:color-mix(in oklab,var(--c) 74%,#fff);color:#1d2433;color:oklch(from var(--c) clamp(.24,(.36 - l)*1000,1) .02 260)}
+.ic:not(.big) svg.li{color:inherit}
+.cat.on:not(.add){background:var(--c);color:var(--fg,#fff);outline-width:2.5px}
