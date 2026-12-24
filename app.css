@@ -691,7 +691,7 @@ svg.li{width:62%;height:62%;display:block;fill:none;stroke:currentColor;stroke-w
 [data-theme=sepia] .top{background:#f8e8d1}
 [data-theme=sepia] #v-home::before{background:linear-gradient(#f8e8d1,var(--bg))}
 
-/* 0.18: หน้าบันทึกพอดีจอเดียว หมวดอยู่บน แป้นอยู่ล่าง วันที่และกระเป๋าอยู่ข้างแป้น */
+/* 0.18: หน้าบันทึกพอดีจอเดียว หมวดอยู่บน แป้นอยู่ล่าง วันที่และกระเป๋าเป็นแถวเลื่อนเหนือแป้น */
 #typeSeg,#btnQuickOpen{display:none}
 .entrymode #typeSeg{display:grid;flex:1;max-width:340px;margin:0 auto}
 .entrymode #btnQuickOpen{display:grid}
@@ -716,21 +716,19 @@ svg.li{width:62%;height:62%;display:block;fill:none;stroke:currentColor;stroke-w
 .pad .amount input{font-size:28px;min-height:40px}
 .pad #note{width:100%;font-size:16px;min-height:48px;padding:8px 10px;border-radius:14px;border:0;background:var(--bg);color:inherit}
 .pad .keys{gap:6px}
-.pad .keys button{min-height:clamp(42px,6.3vh,58px);font-size:30px;font-weight:700;background:transparent;padding:0}
+.pad .keys button{min-height:clamp(42px,6.3vh,58px);font-size:30px;line-height:1;font-weight:700;background:transparent;padding:0}
 .pad .keys button:active{background:var(--chip)}
 .pad .keys .op{background:var(--chip);font-size:26px}
 .pad .keys .txt{font-size:16px;font-weight:600;color:var(--mut)}
 .pad .keys .ok{background:var(--pri);font-size:28px}
 .pad[data-type="รายจ่าย"] .keys .ok{background:var(--r)}
 .pad[data-type="รายรับ"] .keys .ok{background:var(--g)}
-.padside{position:relative}
-.padside>div{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px}
-.padside button{flex:none;display:flex;align-items:center;gap:7px;width:100%;height:clamp(42px,6.3vh,58px);min-width:0;padding:4px 8px;border:0;border-radius:14px;background:var(--bg);font-size:14px;font-weight:600;line-height:1.2;text-align:left}
-.padside button.datebtn{background:var(--chip)}
-.padside button.on{background:var(--pri);color:var(--pri-ink)}
-.padside svg.li{flex:none;width:20px;height:20px}
-.padside span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-.wside{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;border-radius:14px}
+.walrow{display:flex;gap:8px;align-items:center}
+.walrow button{flex:none;display:flex;align-items:center;gap:6px;min-height:42px;min-width:0;padding:4px 12px;border:0;border-radius:14px;background:var(--bg);font-size:14px;font-weight:600;white-space:nowrap}
+.walrow button.datebtn{background:var(--chip)}
+.walrow button.on{background:var(--pri);color:var(--pri-ink)}
+.walrow svg.li{flex:none;width:19px;height:19px}
+.wside{position:relative;flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-right:-14px;padding-right:14px;border-radius:14px 0 0 14px}
 .wside::-webkit-scrollbar{display:none}
 .wside[hidden]{display:none}
 body.entrymode main{padding-bottom:0}
@@ -740,8 +738,6 @@ html:not([lang=th]) .cat{font-size:12px}
 .pad .amount{height:52px;align-content:center}
 .pad .amount:has(#amtEq:not(:empty)) input{font-size:20px;min-height:24px;line-height:24px}
 .pad .amount #amtEq{line-height:18px}
-/* เกิน 3 กระเป๋า: ปุ่มเตี้ยลงให้เห็นใบถัดไปโผล่ รู้ว่าเลื่อนได้ */
-.wside.many button{height:clamp(36px,5.1vh,46px)}
 
 /* หน้าแรก (เมนูแบบปุ่มบวกกลาง): การ์ดโปร่งใสใบสุดท้าย ปุ่มประจำ เป้าหมายออมแบบย่อ */
 .hadd{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px dashed color-mix(in oklab,var(--mut) 45%,transparent);border-radius:18px;min-height:150px}
@@ -767,3 +763,4 @@ html:not([lang=th]) .cat{font-size:12px}
 .goal.mini .bl span{font-weight:600;font-size:12px;color:var(--mut)}
 .goal.mini .track{height:6px;margin:5px 0 0}
 .goalnew{display:block;width:100%;min-height:44px;border:0;background:transparent;color:var(--mut);font-size:13px;text-align:center}
+@media (max-height:700px){.pad .keys button{min-height:39px}.cat{min-height:46px}.cat i{width:38px;height:38px}.entrymode .pad{gap:6px;padding-top:10px}}
