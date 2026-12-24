@@ -1,5 +1,5 @@
 // เก็บไฟล์แอปไว้ในเครื่อง ให้เปิดได้แม้ไม่มีเน็ต
-const CACHE = 'rairub-v37';
+const CACHE = 'rairub-v38';
 // ตัวอ่านสลิป (ไฟล์ใหญ่ ~8 MB) แยกแคชไว้ ไม่ลบตอนอัปเดตแอป และไม่โหลดซ้ำทุกครั้ง
 const OCR = 'rairub-ocr-v1';
 const FILES = ['./','index.html','app.css','i18n.js','line-icons.js','app.js','config.js','manifest.webmanifest',

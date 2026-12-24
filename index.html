@@ -8,7 +8,7 @@
 <script>try{var t=localStorage.getItem('theme');if(t==='sepia'){document.documentElement.dataset.theme=t;t='light'}if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- ห้ามใส่ apple-mobile-web-app-status-bar-style เป็น black-translucent: iOS 26+ จะเบลอขอบบนของแอป และจัดหน้าสั้นไปเท่าแถบสถานะ -->
 <meta name="apple-mobile-web-app-title" content="รายรับรายจ่าย">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.png">
@@ -152,7 +152,7 @@
       <div class="kpis" id="kpis"></div>
       <div class="subrow"><h2 class="sub">งบประมาณเดือนนี้</h2><button id="btnBudget" type="button" class="linkbtn">ตั้งงบ</button></div>
       <div id="budgetBars" class="bars"></div>
-      <h2 class="sub">รายจ่ายตามหมวด</h2>
+      <div class="subrow"><h2 class="sub">รายจ่ายตามหมวด</h2><button id="btnGroups" type="button" class="linkbtn">จัดกลุ่ม</button></div>
       <div id="expBars" class="bars"></div>
       <h2 class="sub">รายรับตามหมวด</h2>
       <div id="incBars" class="bars"></div>
