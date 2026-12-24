@@ -281,7 +281,7 @@ async function migrate(id){
   await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { schema: String(SCHEMA) } }) });
   await kv.set('schema', SCHEMA);
 }
-function seedCats(){ let i = 0; return SEED_CATS.map(([type,name]) => ({ id: uid(), name, type, color: COLORS[(i) % COLORS.length], order: ++i, hidden: false })); }
+function seedCats(){ let i = 0; return SEED_CATS.map(([type,name]) => ({ id: uid(), name, type, color: COLORS[(i) % COLORS.length], order: ++i, hidden: false, icon: iconPreset() === 'li' ? guessIcon(name) : '' })); }
 function seedWallets(){ return SEED_WALLETS.map(([name,type],i) => ({ id: uid(), name, type, opening: 0, order: i+1, hidden: false })); }
 
 /* ---------- ซิงค์ ---------- */
@@ -324,7 +324,8 @@ async function carryLocal(id){
   const ck = o => o.type + '|' + o.name, rc = new Map([...S.cats.values()].map(c => [ck(c), c]));
   for (const c of snap.cats) { const ex = rc.get(ck(c));
     if (!ex) await saveObj('cats', c);
-    else if ((!ex.budget && c.budget) || (!ex.icon && c.icon)) await saveObj('cats', { ...ex, budget: ex.budget || c.budget || 0, icon: ex.icon || c.icon || '' }); }
+    else { const ic = c.icon === guessIcon(c.name, 'li') ? '' : c.icon; // ไอคอนจากชุดเริ่มต้นไม่ทับหน้าตาเดิมในชีต
+      if ((!ex.budget && c.budget) || (!ex.icon && ic) || (!ex.group && c.group)) await saveObj('cats', { ...ex, budget: ex.budget || c.budget || 0, icon: ex.icon || ic || '', group: ex.group || c.group || '' }); } }
   const rw = new Map([...S.wallets.values()].map(w => [w.name, w]));
   for (const w of snap.wallets) { const ex = rw.get(w.name);
     if (!ex) await saveObj('wallets', w); else if (!ex.opening && w.opening) await saveObj('wallets', { ...ex, opening: w.opening }); }
@@ -394,6 +395,25 @@ function iconHtml(ic){ const k = s(ic); if (k.startsWith('fe:') && FE_SET.has(k.
   const li = liParse(k); if (li) return `<svg class="li" viewBox="0 0 24 24" aria-hidden="true"${li.col ? ` style="color:${li.col}"` : ''}>${LI_PATHS[li.name]}</svg>`;
   return esc(k); }
 const catOf = (name, type) => [...S.cats.values()].find(c => c.name === name && c.type === type);
+// ชุดไอคอนเริ่มต้น: ปกติ (3D) หรือมินิมอล (ลายเส้น) คู่ของแต่ละรูป
+const FE_LI = Object.fromEntries('steaming-bowl:soup bubble-tea:cup-soda hot-beverage:coffee fuel-pump:fuel taxi:car-taxi-front metro:train-front lotion-bottle:spray-can shopping-bags:shopping-bag light-bulb:lightbulb mobile-phone:smartphone house-with-garden:house pill:pill popcorn:popcorn video-game:gamepad-2 airplane:plane books:book-open people-hugging:users-round folded-hands:hand-heart wrapped-gift:gift party-popper:party-popper t-shirt:shirt lipstick:scissors cat-face:cat dog-face:dog motor-scooter:motorbike automobile:car credit-card:credit-card hospital:shield-check receipt:receipt-text chart-increasing:trending-up coin:coins briefcase:briefcase laptop:laptop money-with-wings:undo-2 money-bag:piggy-bank sparkles:sparkles'.split(' ').map(x => x.split(':')));
+const iconPreset = () => localStorage.getItem('iconPreset') === 'li' ? 'li' : 'fe';
+const guessIcon = (name, set = iconPreset()) => { const g = ICON_GUESS.find(([re]) => re.test(name || '')); return !g ? '' : set === 'li' && FE_LI[g[1].slice(3)] ? 'li:' + FE_LI[g[1].slice(3)] : g[1]; };
+const setIconPreset = v => { localStorage.setItem('iconPreset', v); localStorage.setItem('iconStyle', v); };
+// first = เปิดแอปครั้งแรก (หมวดเพิ่งสร้าง) ไม่ใช่ครั้งแรก = เปลี่ยนไอคอนของทุกหมวดที่แอปรู้จักชื่อ
+function iconPresetDialog(first){
+  const demo = ['อาหาร', 'เครื่องดื่ม', 'เดินทาง', 'ที่พัก', 'สุขภาพ', 'ช้อปปิ้ง'], cur = iconPreset();
+  const opt = (k, n) => `<label class="ips"><input type="radio" name="set" value="${k}"${k === cur ? ' checked' : ''}><b>${n}</b><span class="ipg">${demo.map((d, i) => `<i class="ic" style="${tint(COLORS[i])}">${iconHtml(guessIcon(d, k))}</i>`).join('')}</span></label>`;
+  dialog(`<h3>${first ? 'เลือกแบบไอคอน' : 'ชุดไอคอนหมวด'}</h3><p>${first ? 'เปลี่ยนทีหลังได้ในตั้งค่า ถ้าเคยใช้แอปแล้ว เข้าสู่ระบบแล้วไอคอนเดิมของคุณจะกลับมา' : 'หมวดที่แอปรู้จักชื่อจะเปลี่ยนเป็นชุดที่เลือกทั้งหมด รวมถึงไอคอนที่เคยเลือกเอง'}</p>
+    <div class="ipl">${opt('fe', 'ไอคอนปกติ')}${opt('li', 'มินิมอล')}</div>
+    <div class="dact">${first ? '' : '<button class="btn" value="no" formnovalidate>ยกเลิก</button>'}<button class="btn primary" value="ok">${first ? 'เริ่มใช้เลย' : 'ใช้ชุดนี้'}</button></div>`, async (v, f) => {
+    if (first) localStorage.setItem('iconAsked', '1');
+    if (v !== 'ok') return;
+    const set = f.querySelector('[name=set]:checked').value; setIconPreset(set);
+    for (const c of [...S.cats.values()].filter(c => c.type !== T_GRP)) { const g = guessIcon(c.name, set), icon = !g ? c.icon || '' : set === 'li' ? g : ''; if (icon !== (c.icon || '')) await saveObj('cats', { ...c, icon }); }
+    renderAll(); if (!first) toast('เปลี่ยนชุดไอคอนแล้ว');
+  });
+}
 function catIconKey(name, type){ const c = catOf(name, type); if (c && c.icon) return c.icon; const g = ICON_GUESS.find(([re]) => re.test(name || '')); return g ? g[1] : initial(name); }
 const catIcon = (name, type) => iconHtml(catIconKey(name, type));
 const catColor = (name, type) => { const c = [...S.cats.values()].find(c => c.name === name && c.type === type); return (c && c.color) || '#5a6390'; };
@@ -1205,8 +1225,7 @@ function shTile(x){
   const w = shGet(x.id), c = shCalc(w), u = unread(w) + newTx(w).length, debt = c.kind === SK_DEBT, cf = shCfg(x.id), f = shFigs(w, c), figs = shShow(cf, c.kind);
   const pct = f.all > 0 ? Math.min(100, Math.max(0, f.paid / f.all * 100)) : 0;
   return `<div class="hshw"><button type="button" data-shopen="${esc(x.id)}" class="shc ${debt ? 'shc-debt' : 'shc-pool'}${u ? ' dot' : ''}${cf.theme ? ' shc-own' + cardBg(esc(cf.theme)) : ''}">
-    <span class="shtop"><i class="hic">${iconHtml(shIcon(x.id, debt))}</i><span><small>${esc(cf.label || x.name)}</small><em>${debt ? 'บัญชีหนี้' : 'กองกลาง'}</em></span></span>
-    <span class="sbal"><small>${debt ? 'เหลืออีก' : 'มีอยู่ตอนนี้'}</small><b>${cf.hide ? '฿ ••••' : esc(baht(c.bal))}</b></span>
+    <span class="shtop"><i class="hic">${iconHtml(shIcon(x.id, debt))}</i><span><span class="snm"><small>${esc(cf.label || x.name)}</small><em>${debt ? 'บัญชีหนี้' : 'กองกลาง'}</em></span><span class="sbal"><small>${debt ? 'เหลืออีก' : 'มีอยู่ตอนนี้'}</small><b>${cf.hide ? '฿ ••••' : esc(baht(c.bal))}</b></span></span></span>
     ${debt && f.all > 0 ? `<span class="sprog"><span class="strk"><i style="width:${pct.toFixed(1)}%"></i></span><small>จ่ายแล้ว ${Math.floor(pct)}%</small></span>` : ''}
     ${figs.length ? `<span class="sfig" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<span><small>${SH_FIGS[c.kind][k]}</small><b>${cf.hide && k !== 'last' && k !== 'wait' ? '••••' : esc(shFigText(k, f[k]))}</b></span>`).join('')}</span>` : ''}</button><button type="button" class="cgear" data-shset="${esc(x.id)}" aria-label="ปรับแต่งการ์ด ${esc(x.name)}">${GEAR}</button></div>`;
 }
@@ -1576,7 +1595,7 @@ function addCatDialog(){
     S.cat = name; renderEntry();
   });
   const f = $('dlgForm'); bindGroup(f); bindPicker(f); bindColorPicker(f, hex => $('pkPrev').setAttribute('style', tint(hex)));
-  f.name.oninput = () => { if (f.icon.value && !f.icon.dataset.auto) return; const g = ICON_GUESS.find(([re]) => re.test(f.name.value)); f.icon.value = g ? g[1] : ''; f.icon.dataset.auto = '1'; $('pkPrev').innerHTML = g ? iconHtml(g[1]) : '?'; };
+  f.name.oninput = () => { if (f.icon.value && !f.icon.dataset.auto) return; const g = guessIcon(f.name.value); f.icon.value = g; f.icon.dataset.auto = '1'; $('pkPrev').innerHTML = g ? iconHtml(g) : '?'; };
   $('pkGrid').addEventListener('click', () => { delete f.icon.dataset.auto; });
 }
 // แก้หมวด: เปลี่ยนไอคอน/สี หรือลบ (ซ่อน) รายการเก่าที่ใช้หมวดนี้ยังอยู่ครบ
@@ -2621,7 +2640,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.19.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.19.0', '24 ธ.ค. 2569', ['แถบบนสุดของแอปไม่เบลอตัวหนังสือแล้ว (แอปที่เพิ่มไว้หน้าโฮมของ iPhone ต้องลบไอคอนแล้วเพิ่มใหม่หนึ่งครั้ง)', 'การ์ดบัญชีร่วมที่หน้าแรกแบบใหม่: บัญชีหนี้มีแถบบอกว่าจ่ายไปแล้วเท่าไร กองกลางบอกว่าคุณใส่ไปเท่าไร เปลี่ยนสี ไอคอน และตัวเลขที่โชว์ได้ที่ฟันเฟือง เลื่อนซ้ายขวาได้เมื่อมีหลายบัญชี', 'เลือกสีแบบใหม่: ตารางสีครบทุกเฉด แถบปรับอ่อนเข้ม และปุ่มบวกสำหรับสเปกตรัมกับแถบเลื่อน', 'ช่องหมวดใช้สีตรงตามที่เลือก รวมถึงสีเข้ม', 'แถวสีเส้นของไอคอนมินิมอลเลื่อนซ้ายขวาได้แล้ว','สรุปรวมหมวดย่อยเป็นกลุ่มใหญ่ให้เอง เช่น อาหารและเครื่องดื่ม แตะเพื่อดูยอดย่อย เปลี่ยนชื่อ ไอคอน สี และหมวดในกลุ่มได้']],
+  ['0.19.0', '24 ธ.ค. 2569', ['แถบบนสุดของแอปไม่เบลอตัวหนังสือแล้ว (แอปที่เพิ่มไว้หน้าโฮมของ iPhone ต้องลบไอคอนแล้วเพิ่มใหม่หนึ่งครั้ง)', 'การ์ดบัญชีร่วมที่หน้าแรกแบบใหม่: บัญชีหนี้มีแถบบอกว่าจ่ายไปแล้วเท่าไร กองกลางบอกว่าคุณใส่ไปเท่าไร เปลี่ยนสี ไอคอน และตัวเลขที่โชว์ได้ที่ฟันเฟือง เลื่อนซ้ายขวาได้เมื่อมีหลายบัญชี', 'เลือกสีแบบใหม่: ตารางสีครบทุกเฉด แถบปรับอ่อนเข้ม และปุ่มบวกสำหรับสเปกตรัมกับแถบเลื่อน', 'ช่องหมวดใช้สีตรงตามที่เลือก รวมถึงสีเข้ม', 'แถวสีเส้นของไอคอนมินิมอลเลื่อนซ้ายขวาได้แล้ว','สรุปรวมหมวดย่อยเป็นกลุ่มใหญ่ให้เอง เช่น อาหารและเครื่องดื่ม แตะเพื่อดูยอดย่อย เปลี่ยนชื่อ ไอคอน สี และหมวดในกลุ่มได้','โหมดมืดเปลี่ยนจากสีน้ำเงินเป็นสีดำ','เลือกชุดไอคอนเริ่มต้นได้ 2 แบบ: ไอคอนปกติ หรือมินิมอล เปลี่ยนได้ในตั้งค่า']],
   ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'เป้าหมายออมแสดงที่หน้าแรก ใต้กล่องผู้ช่วย AI', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น กระเป๋าเลื่อนซ้ายขวาได้เหนือแป้น', 'ช่องหมวดกรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด อ่านชื่อหมวดง่ายขึ้น', 'ไอคอนมินิมอลเลือกสีเส้นได้', 'โหมดมืดสว่างขึ้น และสีช่องหมวดสดขึ้นทุกธีม', 'เลือกไอคอนหน้าชื่อบนการ์ดกระเป๋าได้ที่ฟันเฟือง หน้าบันทึกใช้ไอคอนเดียวกัน หรือไม่แสดงไอคอนก็ได้', 'ตารางเลือกสีเป็นสีสดเต็ม 100%']],
   ['0.17.0', '22 ธ.ค. 2569', ['เลือกสีได้ทุกสี ทั้งบัตรและช่องหมวด จากตารางสีแบบ iPhone สีที่ใช้ล่าสุด หรือวงล้อสี แสดงสีเต็มไม่ซีด', 'ตัวเลือกไอคอนเลื่อนดูทั้งหมดในหน้าเดียว ไม่ต้องกดแยกกลุ่ม']],
   ['0.16.2', '21 ธ.ค. 2569', ['ลบบัญชีแล้วหายไปจริง: Google Sheet ของบัญชีนั้นถูกย้ายไปถังขยะใน Drive (กู้คืนได้ภายใน 30 วัน) และบัญชีไม่กลับมาในรายชื่ออีก', 'บัญชีที่ชีตอยู่ในถังขยะของ Drive จะหายจากรายชื่อบัญชีในเครื่องอื่นด้วย', 'ชื่อบนบัตรหน้าแรกตัวใหญ่ขึ้น', 'เรียงลำดับบัตรหน้าแรกได้ ที่หน้ากระเป๋าหรือฟันเฟืองบนบัตร']],
@@ -2782,7 +2801,7 @@ async function switchBook(id){
 // ลิงก์เปิดชีต: ระบุบัญชี Google ที่ใช้ในแอป (authuser) ถ้าเบราว์เซอร์ล็อกอินไว้หลายบัญชี Google จะเปิดด้วยบัญชีที่ถูก ไม่ขึ้นหน้าขอสิทธิ์
 const sheetUrl = id => 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/edit' + (S.email ? '?authuser=' + encodeURIComponent(S.email) : '');
 // หน้าตั้งค่า (แท็บล่างสุด) รวมทุกอย่างที่เคยอยู่ในเมนู ⋯ จัดเป็นกลุ่ม
-const SET_IC = { theme: '🌓', nav: '➕', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
+const SET_IC = { icons: '🎨', theme: '🌓', nav: '➕', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
 const setRow = (k, label, val) => `<button type="button" class="srow" data-set="${k}"><span class="sic">${SET_IC[k] || ''}</span><span class="slab">${label}</span>${val ? `<span class="sval">${val}</span>` : ''}<span class="schev">›</span></button>`;
 const setLink = (k, label, href) => `<a class="srow" href="${esc(href)}" target="_blank" rel="noopener"><span class="sic">${SET_IC[k]}</span><span class="slab">${label}</span><span class="schev">↗</span></a>`;
 async function renderSettings(){
@@ -2811,6 +2830,7 @@ async function renderSettings(){
       <label class="srow"><span class="sic">${SET_IC.auto}</span><span class="slab">สำรองอัตโนมัติวันละครั้ง</span><input type="checkbox" class="sw" id="autoBk" ${bkAuto ? 'checked' : ''}></label>` : ''}</div>
     <h4 class="shead">หน้าตา</h4><div class="sgroup">
       <label class="srow"><span class="sic">${SET_IC.theme}</span><span class="slab">ธีม</span><select id="themeSel">${[['', 'ตามเครื่อง'], ['light', 'สว่าง'], ['sepia', 'ถนอมสายตา'], ['dark', 'มืด']].map(([k, v]) => `<option value="${k}"${k === (localStorage.getItem('theme') || '') ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      ${setRow('icons', 'ชุดไอคอนหมวด', iconPreset() === 'li' ? 'มินิมอล' : 'ไอคอนปกติ')}
       <div class="srow snav"><span class="sic">${SET_IC.nav}</span><span class="slab">ตำแหน่งปุ่มบวก</span></div>
       <div class="navpick" id="navPick" role="group" aria-label="ตำแหน่งปุ่มบวก">${[['float', 'ลอยมุมขวา', 6], ['center', 'ใหญ่ตรงกลาง', 4]].map(([k, n, m]) => `<button type="button" data-nav="${k}" class="${(k === 'center') === navCenter() ? 'on' : ''}" aria-pressed="${(k === 'center') === navCenter()}"><span class="npv ${k}"><b>+</b>${'<i></i>'.repeat(m)}</span>${n}</button>`).join('')}</div></div>
     <h4 class="shead">แอป</h4><div class="sgroup">
@@ -2833,6 +2853,7 @@ function settingsAction(v){
   if (v === 'feedback') feedbackDialog();
   if (v === 'gemini') geminiDialog();
   if (v === 'cats') manageCatsDialog();
+  if (v === 'icons') iconPresetDialog(false);
   if (v === 'budget') budgetDialog();
   if (v === 'export') exportDialog();
   if (v === 'book') bookDialog();
@@ -2989,9 +3010,11 @@ function bind(){
 }
 async function enterLocal(){
   await kv.set('mode','demo'); S.mode = 'demo';
-  if (!S.cats.size) for (const c of seedCats()) await saveObj('cats', c);
+  const fresh = !S.cats.size;
+  if (fresh) for (const c of seedCats()) await saveObj('cats', c);
   if (!S.wallets.size) for (const w of seedWallets()) await saveObj('wallets', w);
   enterApp();
+  if (fresh && !localStorage.getItem('iconAsked') && !pendingJoin() && !$('dlg').open) iconPresetDialog(true);
 }
 function netPick(e){
   const svg = $('netChart').querySelector('svg'); if (!svg) return; const b = svg.getBoundingClientRect();
