@@ -1023,6 +1023,10 @@ function renderGoals(){
     const sub = done ? 'ถึงเป้าแล้ว 🎉' : 'อีก ' + baht(st.left) + (g.due ? (g.due < today() ? ' · เลยกำหนด ' + dayLabel(g.due) : ' · ออมเดือนละ ' + baht(st.perMonth) + ' ถึง ' + dayLabel(g.due)) : '');
     return `<button type="button" class="goal${done ? ' done' : ''}" data-goal="${esc(g.id)}"><div class="bl"><b>${esc(g.name)}</b><span>${esc(baht(st.have))} / ${esc(baht(g.target))}</span></div><div class="track"><div class="fill" style="width:${st.pct.toFixed(1)}%"></div></div><small>${esc(g.wallet)} · ${esc(sub)}</small></button>`; }).join('')
     : '<div class="empty">ยังไม่มีเป้าหมาย เช่น เงินสำรองฉุกเฉิน เที่ยวญี่ปุ่น ผูกกับกระเป๋าออมเพื่อดูความคืบหน้า</div>';
+  // หน้าแรก: แบบย่อใต้กล่อง AI ถ้ายังไม่มีเป้าหมายเหลือแค่ปุ่มข้อความเล็กๆ
+  $('homeGoals').innerHTML = gs.length ? `<div class="sechead"><h2 class="sub">เป้าหมายออม</h2><button type="button" class="linkbtn" data-newgoal="1" aria-label="เพิ่มเป้าหมาย">+ เพิ่ม</button></div><div class="hgl">${gs.map(g => { const st = goalStat(g, bal);
+    return `<button type="button" class="goal mini${st.left <= 0 ? ' done' : ''}" data-goal="${esc(g.id)}"><div class="bl"><b>${esc(g.name)}</b><span>${esc(baht(st.have))} / ${esc(baht(g.target))} · ${Math.floor(st.pct)}%</span></div><div class="track"><div class="fill" style="width:${st.pct.toFixed(1)}%"></div></div></button>`; }).join('')}</div>`
+    : '<button type="button" class="goalnew" data-newgoal="1">+ เพิ่มเป้าหมายออม</button>';
 }
 function goalDialog(id){
   const g = id ? S.goals.get(id) : null; const ws = walletList();
@@ -1089,16 +1093,24 @@ function renderHistory(){
 }
 
 /* ---------- UI: หน้าแรก ---------- */
+// การ์ดใบสุดท้าย (เมนูแบบปุ่มบวกกลาง): สร้างกระเป๋า สลับลำดับ และเข้าหน้ากระเป๋าทั้งหมด
+const HOME_ADD = `<div class="hslide hadd"><button type="button" class="haddmain" data-wact="add"><b>+</b><span>สร้างกระเป๋าใหม่</span></button><div class="haddrow"><button type="button" data-wact="order">⇅ สลับลำดับ</button><button type="button" data-go="wallets">จัดการกระเป๋า</button></div></div>`;
+// ปุ่ม "ประจำ" ใต้การ์ด: จำนวนที่ตั้งไว้ และงวดที่รอยืนยันหรืองวดถัดไป
+function recTile(){
+  const n = [...S.rec.values()].filter(r => !r.off).length, w = waitingTx().length, up = w ? null : upcoming(31)[0];
+  return `<button type="button" class="hsh hsh-rec${w ? ' dot' : ''}" data-go="rec"><img src="icons/fe/calendar.webp" alt="" width="40" height="40"><span><small>รายการประจำ</small><b>${n ? n + ' รายการ' : 'ตั้งรายการ'}</b><em>${w ? 'รอยืนยัน ' + w : up ? 'ถัดไป ' + dm(+up.d.slice(8), +up.d.slice(5, 7)) : 'รายเดือน / ล่วงหน้า'}</em></span></button>`;
+}
 function renderHome(){
   const mo = today().slice(0, 7), ws = walletList(), b = balances();
   $('bookBtn').innerHTML = `<span>${esc(curBook().name)}</span><i>▾</i>`;
   if (!ws.length) { $('homeCar').innerHTML = '<div class="hero"><span>ยังไม่มีกระเป๋า</span><button type="button" class="hwal" data-go="wallets"><span>เพิ่มกระเป๋า</span><i>›</i></button></div>'; $('homeDots').innerHTML = ''; }
   else {
     let idx = ws.findIndex(w => w.id === S.homeWal); if (idx < 0) { idx = 0; S.homeWal = ws[0].id; }
+    const addCard = navCenter(), onAdd = addCard && !!S.homeAdd, pos = onAdd ? ws.length : idx, last = ws.length - (addCard ? 0 : 1);
     const per = new Map(ws.map(w => [w.name, { mi: 0, mx: 0, dx: 0 }]));
     liveTx().forEach(t => { if (!t.date.startsWith(mo)) return; const p = per.get(t.wallet); if (!p) return;
       if (t.type === T_INC) p.mi += t.amount; if (t.type === T_EXP) { p.mx += t.amount; if (t.date === today()) p.dx += t.amount; } });
-    const sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id))).join('|');
+    const sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id))).join('|') + (addCard ? '|+' : '');
     const car = $('homeCar');
     if (car.dataset.sig !== sig) {
       car.dataset.sig = sig;
@@ -1107,16 +1119,16 @@ function renderHome(){
         const figs = cf.show.filter(k => CARD_FIGS[k]).slice(0, 3);
         return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
           <span>${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}">${cf.hide ? '฿ ••••' : esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
-          ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CARD_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(baht(val[k]))}</b></div>`).join('')}</div>` : ''}</div>`; }).join('');
-      requestAnimationFrame(() => { car.scrollLeft = idx * car.clientWidth; });
+          ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CARD_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(baht(val[k]))}</b></div>`).join('')}</div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
+      requestAnimationFrame(() => { car.scrollLeft = pos * car.clientWidth; });
     }
     { const th = cardCfg(ws[idx].id).theme || 'navy'; document.body.dataset.tint = isHex(th) ? 'custom' : th;
       if (isHex(th)) { document.body.style.setProperty('--t1', th); document.body.style.setProperty('--t2', th); } else { document.body.style.removeProperty('--t1'); document.body.style.removeProperty('--t2'); } }
-    $('homeDots').innerHTML = ws.length > 1 ? ws.map((w, i) => `<button type="button" class="${i === idx ? 'on' : ''}" data-hw="${i}" aria-label="${esc(w.name)}"></button>`).join('') : '';
-    $('carPrev').hidden = idx === 0; $('carNext').hidden = idx >= ws.length - 1;
+    $('homeDots').innerHTML = last > 0 ? ws.map((w, i) => `<button type="button" class="${i === pos ? 'on' : ''}" data-hw="${i}" aria-label="${esc(w.name)}"></button>`).join('') + (addCard ? `<button type="button" class="dplus${onAdd ? ' on' : ''}" data-hw="${ws.length}" aria-label="สร้างกระเป๋าใหม่">+</button>` : '') : '';
+    $('carPrev').hidden = pos === 0; $('carNext').hidden = pos >= last;
   }
   const sh = [...S.shared.values()].filter(x => !x.hidden);
-  $('homeShared').innerHTML = sh.length ? `<div class="hshared">${sh.map(x => { const w = shGet(x.id), c = shCalc(w), u = unread(w) + newTx(w).length;
+  $('homeShared').innerHTML = sh.length || navCenter() ? `<div class="hshared">${navCenter() ? recTile() : ''}${sh.map(x => { const w = shGet(x.id), c = shCalc(w), u = unread(w) + newTx(w).length;
     const debt = c.kind === SK_DEBT;
     return `<button type="button" class="hsh ${debt ? 'hsh-debt' : 'hsh-pool'}${u ? ' dot' : ''}" data-shopen="${esc(x.id)}"><img src="icons/fe/${debt ? 'handshake' : 'people-hugging'}.webp" alt="" width="40" height="40"><span><small>${esc(x.name)}</small><b>${esc(baht(c.bal))}</b><em>${debt ? 'บัญชีหนี้' : 'กองกลาง'}</em></span></button>`; }).join('')}</div>` : '';
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
@@ -1224,11 +1236,14 @@ function cardDialog(id){
   f.addEventListener('change', e => { if (e.target.name !== 'show') return; const on = f.querySelectorAll('[name=show]:checked'); if (on.length > 3) { e.target.checked = false; toast('เลือกได้สูงสุด 3 ตัว'); } });
 }
 // เลื่อนการ์ดกระเป๋า: นิ้วปัด (มือถือ) หรือลูกศร/จุด (คอม)
-function homeGo(i){ const ws = walletList(); if (!ws[i]) return; const car = $('homeCar'); car.scrollTo({ left: i * car.clientWidth, behavior: 'smooth' }); }
+const homePos = () => navCenter() && S.homeAdd ? walletList().length : walletList().findIndex(w => w.id === S.homeWal);
+function homeGo(i){ if (i < 0 || i > walletList().length - (navCenter() ? 0 : 1)) return; const car = $('homeCar'); car.scrollTo({ left: i * car.clientWidth, behavior: 'smooth' }); }
 function homeScrolled(){
   const car = $('homeCar'), ws = walletList(); if (!ws.length || !car.clientWidth) return;
-  const i = Math.max(0, Math.min(ws.length - 1, Math.round(car.scrollLeft / car.clientWidth)));
+  const raw = Math.round(car.scrollLeft / car.clientWidth), i = Math.max(0, Math.min(ws.length - 1, raw));
+  const add = navCenter() && raw >= ws.length, was = !!S.homeAdd; S.homeAdd = add;
   if (ws[i].id !== S.homeWal) { S.homeWal = ws[i].id; localStorage.setItem('homeWal', S.homeWal); S.wallet = ws[i].name; renderHome(); }
+  else if (add !== was) renderHome();
 }
 
 /* ---------- UI: กระเป๋า ---------- */
@@ -1283,7 +1298,8 @@ function addWalletDialog(){
     if ([...S.wallets.values()].some(w => w.name === name)) { toast('มีกระเป๋าชื่อนี้แล้ว'); return; }
     const opening = f.opening.value.trim() ? parseAmount(f.opening.value.replace(/^-/,'')) * (f.opening.value.trim().startsWith('-') ? -1 : 1) : 0;
     const order = Math.max(0, ...[...S.wallets.values()].map(w => w.order)) + 1;
-    await saveObj('wallets', { id: uid(), name, type: f.type.value, opening: isFinite(opening) ? opening : 0, order, hidden: false });
+    const id = uid(); if (S.view === 'home') { S.homeWal = id; S.homeAdd = false; localStorage.setItem('homeWal', id); } // สร้างจากหน้าแรก: เลื่อนไปการ์ดใบใหม่
+    await saveObj('wallets', { id, name, type: f.type.value, opening: isFinite(opening) ? opening : 0, order, hidden: false });
     renderAll(); toast('เพิ่มกระเป๋าแล้ว');
   });
 }
@@ -2370,11 +2386,12 @@ function renderAll(){ renderHome(); renderEntry(); renderHistory(); renderWallet
 // ปุ่มไมค์และปุ่มกล้องในแอป: ปิดไว้ก่อนเพราะบางเครื่อง (เช่น Android) ใช้ไม่ได้ เปลี่ยนเป็น true เพื่อเปิดกลับ
 const SHOW_MIC = false, SHOW_SCAN = false;
 // ตำแหน่งปุ่มบวก: 'float' = ลอยมุมขวา เมนู 6 ช่อง, 'center' = ปุ่มใหญ่กลางเมนู เหลือ 4 ช่อง
-// แบบ center: "ประจำ" ย้ายไปเป็นแท็บย่อยในหน้าประวัติ และ "ตั้งค่า" ย้ายไปมุมขวาบน
+// แบบ center: "กระเป๋า" และ "ประจำ" ออกจากเมนู เปิดจากหน้าแรกแทน (การ์ดใบสุดท้าย และปุ่มใต้การ์ด)
+const FROM_HOME = ['wallets', 'rec', 'shared'];
 const navCenter = () => localStorage.getItem('navMode') === 'center';
 function applyNav(){
   const c = navCenter(); document.body.classList.toggle('navcenter', c);
-  $('tabAdd').hidden = !c; ['rec', 'settings'].forEach(v => { document.querySelector(`#tabs [data-view=${v}]`).hidden = c; });
+  $('tabAdd').hidden = !c; ['rec', 'wallets'].forEach(v => { document.querySelector(`#tabs [data-view=${v}]`).hidden = c; });
 }
 // ธีม: ว่าง = ตามเครื่อง, light, dark, sepia = ถนอมสายตา (ใช้ชุดสว่างแล้วทับด้วยสีกระดาษใน app.css)
 function applyTheme(v){
@@ -2386,9 +2403,9 @@ function showView(v){
   S.view = v;
   if (v === 'settings') renderSettings();
   ['home','entry','history','wallets','summary','rec','shared','settings'].forEach(k => $('v-'+k).hidden = k !== v);
-  const c = navCenter(); $('fab').hidden = c || (v !== 'home' && v !== 'history'); $('btnGear').hidden = !c || v === 'entry'; $('btnGear').classList.toggle('on', v === 'settings'); $('btnBack').hidden = v !== 'entry'; $('tabs').hidden = v === 'entry';
+  const c = navCenter(); $('fab').hidden = c || (v !== 'home' && v !== 'history'); $('btnBack').hidden = !(v === 'entry' || (c && FROM_HOME.includes(v))); $('tabs').hidden = v === 'entry';
   document.body.classList.toggle('entrymode', v === 'entry');
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'shared' ? 'wallets' : v === 'rec' && c ? 'history' : v)));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === (c && FROM_HOME.includes(v) ? 'home' : v === 'shared' ? 'wallets' : v)));
   $('viewTitle').textContent = TITLES[v] || '';
   setChatPoll();
 }
@@ -2406,7 +2423,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.18.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น วันที่และกระเป๋าอยู่ข้างแป้น']],
+  ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'เป้าหมายออมแสดงที่หน้าแรก ใต้กล่องผู้ช่วย AI', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น วันที่และกระเป๋าอยู่ข้างแป้น']],
   ['0.17.0', '22 ธ.ค. 2569', ['เลือกสีได้ทุกสี ทั้งบัตรและช่องหมวด จากตารางสีแบบ iPhone สีที่ใช้ล่าสุด หรือวงล้อสี แสดงสีเต็มไม่ซีด', 'ตัวเลือกไอคอนเลื่อนดูทั้งหมดในหน้าเดียว ไม่ต้องกดแยกกลุ่ม']],
   ['0.16.2', '21 ธ.ค. 2569', ['ลบบัญชีแล้วหายไปจริง: Google Sheet ของบัญชีนั้นถูกย้ายไปถังขยะใน Drive (กู้คืนได้ภายใน 30 วัน) และบัญชีไม่กลับมาในรายชื่ออีก', 'บัญชีที่ชีตอยู่ในถังขยะของ Drive จะหายจากรายชื่อบัญชีในเครื่องอื่นด้วย', 'ชื่อบนบัตรหน้าแรกตัวใหญ่ขึ้น', 'เรียงลำดับบัตรหน้าแรกได้ ที่หน้ากระเป๋าหรือฟันเฟืองบนบัตร']],
   ['0.16.1', '21 ธ.ค. 2569', ['บัตรหน้าแรกไล่สีสวยขึ้น มีลวดลายเส้นวงโค้ง ประกายระยิบ และแสงวาบผ่านบัตร (ปิดการเคลื่อนไหวได้ตามการตั้งค่าเครื่อง)']],
@@ -2609,7 +2626,7 @@ async function renderSettings(){
     <p class="sver">เวอร์ชัน ${APP_VERSION} <span class="beta">${APP_STAGE}</span></p>`;
   const ab = $('autoBk'); if (ab) ab.onchange = () => { kv.set('autoBackup', ab.checked); toast(ab.checked ? 'เปิดสำรองอัตโนมัติแล้ว' : 'ปิดสำรองอัตโนมัติแล้ว'); };
   const th = $('themeSel'); if (th) th.onchange = () => { const v = th.value; if (v) localStorage.setItem('theme', v); else localStorage.removeItem('theme'); applyTheme(v); };
-  $('navPick').onclick = e => { const b = e.target.closest('[data-nav]'); if (!b) return; localStorage.setItem('navMode', b.dataset.nav); applyNav(); showView('settings'); };
+  $('navPick').onclick = e => { const b = e.target.closest('[data-nav]'); if (!b) return; localStorage.setItem('navMode', b.dataset.nav); applyNav(); S.homeAdd = false; renderHome(); showView('settings'); };
   const ls = $('langSel'); if (ls) ls.onchange = () => { sessionStorage.setItem('reopen', 'settings'); I18.setLang(ls.value); }; // เปลี่ยนภาษาแล้วกลับมาหน้าตั้งค่าเดิม
 }
 function settingsAction(v){
@@ -2684,7 +2701,7 @@ function bind(){
   $('btnMic').onclick = micToggle; $('btnMic').hidden = !SHOW_MIC;
   $('btnScan').onclick = scanStart; $('btnScan').hidden = !SHOW_SCAN;
   showQuick(); $('btnQuickOpen').onclick = () => { const on = $('quickForm').hidden; localStorage.setItem('quickOpen', on ? '1' : '0'); showQuick(); if (on) { window.scrollTo(0,0); $('quick').focus(); } };
-  applyNav(); $('btnGear').onclick = () => { showView('settings'); renderBanners(); window.scrollTo(0,0); };
+  applyNav();
   // ช่องบันทึกด่วนเป็นหลายบรรทัด (รับข้อความสแกนได้) กด Enter = กรอก, Shift+Enter = ขึ้นบรรทัดใหม่
   const qa = $('quick'), qGrow = () => { qa.style.height = 'auto'; qa.style.height = Math.min(qa.scrollHeight, 160) + 'px'; };
   qa.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); runQuick(); } });
@@ -2710,17 +2727,19 @@ function bind(){
     dialog(`<h3>ลบรายการนี้?</h3><p>${esc(t.cat || t.type)} ${esc(baht(t.amount))} · ${esc(dayLabel(t.date))}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v => { if (v === 'yes') deleteTx(id); }); };
   $('fab').onclick = $('tabAdd').onclick = () => { resetForm(); const hw = S.wallets.get(S.homeWal); if (hw && S.view === 'home') S.wallet = hw.name; openEntry(); renderEntry(); };
   let carT = null; $('homeCar').addEventListener('scroll', () => { clearTimeout(carT); carT = setTimeout(homeScrolled, 120); }, { passive: true });
-  $('carPrev').onclick = () => homeGo(walletList().findIndex(w => w.id === S.homeWal) - 1);
-  $('carNext').onclick = () => homeGo(walletList().findIndex(w => w.id === S.homeWal) + 1);
+  $('carPrev').onclick = () => homeGo(homePos() - 1);
+  $('carNext').onclick = () => homeGo(homePos() + 1);
   $('homeDots').onclick = e => { const d = e.target.closest('[data-hw]'); if (d) homeGo(+d.dataset.hw); };
   $('bookBtn').onclick = bookDialog;
   window.addEventListener('resize', () => { const car = $('homeCar'); car.dataset.sig = ''; if (S.view === 'home') renderHome(); });
-  $('btnBack').onclick = () => { if (S.editing) resetForm(); closeEntry(); };
+  $('btnBack').onclick = () => { if (S.view !== 'entry') { showView('home'); renderHome(); renderBanners(); window.scrollTo(0,0); return; } if (S.editing) resetForm(); closeEntry(); };
   document.addEventListener('click', e => {
     const it = e.target.closest('[data-tx]'); if (it) return startEdit(it.dataset.tx);
     const ak = e.target.closest('[data-ask]'); if (ak) { runAsk({ text: ak.dataset.ask }); return; }
     if (e.target.closest('[data-askconnect]')) { geminiDialog(); return; }
     const go = e.target.closest('[data-go]'); if (go) { showView(go.dataset.go); renderBanners(); window.scrollTo(0,0); return; }
+    const wa = e.target.closest('[data-wact]'); if (wa) return wa.dataset.wact === 'add' ? addWalletDialog() : orderWalletsDialog();
+    if (e.target.closest('[data-newgoal]')) return goalDialog(null);
     const so = e.target.closest('[data-shopen]'); if (so) return openShared(so.dataset.shopen);
     const mb = e.target.closest('[data-month]'); if (mb) { const [y,m] = S.month.split('-').map(Number); const d = new Date(y, m-1 + (+mb.dataset.month), 1); S.month = d.getFullYear()+'-'+pad(d.getMonth()+1); renderHistory(); renderSummary(); return; }
     const dy = e.target.closest('[data-day]'); if (dy) { S.histDay = S.histDay === dy.dataset.day ? '' : dy.dataset.day; return renderHistory(); }

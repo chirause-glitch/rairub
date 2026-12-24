@@ -648,11 +648,11 @@ body[data-tint=gold]{--t1:#5a4307;--t2:#b8901c}
 /* 0.18: แถบเมนูล่าง — บน iPhone (แอปที่หน้าโฮม) ถ้าหน้าสั้นจนเลื่อนไม่ได้ Safari คิดความสูงจอขาดไปเท่าแถบสถานะ เมนูจึงลอยขึ้น
    ทำให้ทุกหน้าที่มีเมนูสูงเต็มจอจริงเสมอ */
 body:not(.entrymode) #app{min-height:100vh;min-height:calc(100lvh + env(safe-area-inset-top))}
-/* ธีมถนอมสายตา: กระดาษเหลืองนวล ตัวหนังสือน้ำตาลเข้ม */
+/* ธีมถนอมสายตา: ครีมอ่อน ตัวหนังสือเทาน้ำตาล */
 :root[data-theme=sepia]{
-  --bg:#f5e9c8;--card:#fdf6e1;--ink:#3f301d;--mut:#6f5a38;--line:#e2d3a8;--chip:#ecdeb5;
-  --inc:#2b6e45;--exp:#ab3a1c;--pri:#5a4324;--pri-ink:#fdf0c4}
-[data-theme=sepia] .askbox,[data-theme=sepia] .askconnect{background:linear-gradient(135deg,#f6e3b4,#efe6c0)}
+  --bg:#fcf0df;--card:#fffaf1;--ink:#3c3a3a;--mut:#6e6151;--line:#eeddc3;--chip:#f6e5cc;
+  --inc:#2b6e45;--exp:#b23c22;--pri:#544536;--pri-ink:#fff3dc}
+[data-theme=sepia] .askbox,[data-theme=sepia] .askconnect{background:linear-gradient(135deg,#fbe5c8,#f7ead0)}
 [data-theme=sepia] .askbox:has(.askconnect){background:none}
 [data-theme=sepia] .askchips .chip,[data-theme=sepia] .askbox .quick input{background:#fdf6e1;border-color:var(--line)}
 [data-theme=sepia] .askbox .quick .go{background:var(--pri);color:var(--pri-ink)}
@@ -666,19 +666,16 @@ svg.li{width:62%;height:62%;display:block;fill:none;stroke:currentColor;stroke-w
 #amtCat i svg.li{width:100%;height:100%}
 .mchk .cic svg.li{width:26px;height:26px}
 .pkgrid svg.li{width:56%;height:56%}
-.pkseg,.hrseg{grid-template-columns:repeat(2,1fr)}
+.pkseg{grid-template-columns:repeat(2,1fr)}
 /* ปุ่มบวกใหญ่กลางเมนู */
-.hrseg{display:none;margin-bottom:12px}
-.navcenter .hrseg{display:grid}
 .navcenter .tabs{grid-template-columns:repeat(5,1fr)}
 .navcenter:not(.entrymode) main{padding-bottom:calc(116px + env(safe-area-inset-bottom))}
 .tabs .tabadd{justify-content:flex-start}
-.tabadd i{display:grid;place-items:center;width:68px;height:68px;margin-top:-24px;border-radius:50%;background:var(--r);color:#fff;border:5px solid var(--card);box-shadow:0 -1px 0 var(--line),0 6px 16px rgba(11,20,51,.28)}
+.tabadd i{display:grid;place-items:center;width:62px;height:62px;margin-top:-20px;border-radius:50%;background:var(--r);color:#fff;box-shadow:0 4px 12px rgba(11,20,51,.22)}
 .tabadd:active i{filter:brightness(.92)}
 .tabs .tabadd svg{width:32px;height:32px;stroke-width:2.6}
 .top .gear{display:grid;place-items:center;margin-right:-6px}
 .gear svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.gear.on{background:color-mix(in oklab,var(--t2) 22%,var(--card))}
 /* ตั้งค่า: ภาพตัวอย่างตำแหน่งปุ่มบวก */
 .snav{cursor:default;min-height:44px;padding-bottom:0}.snav:active{background:none}
 .navpick{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 14px 14px}
@@ -691,14 +688,14 @@ svg.li{width:62%;height:62%;display:block;fill:none;stroke:currentColor;stroke-w
 .npv.center b{left:50%;top:-12px;width:32px;height:32px;margin-left:-16px;font-size:20px}
 .npv.center i:nth-of-type(2){margin-right:32px}
 /* หัวจอในธีมถนอมสายตา: ใช้สีน้ำผึ้งแทนสีบัตร ไม่ให้ออกเทา */
-[data-theme=sepia] .top{background:#efdfb0}
-[data-theme=sepia] #v-home::before{background:linear-gradient(#efdfb0,var(--bg))}
-[data-theme=sepia] .gear.on{background:var(--card)}
+[data-theme=sepia] .top{background:#f8e8d1}
+[data-theme=sepia] #v-home::before{background:linear-gradient(#f8e8d1,var(--bg))}
 
 /* 0.18: หน้าบันทึกพอดีจอเดียว หมวดอยู่บน แป้นอยู่ล่าง วันที่และกระเป๋าอยู่ข้างแป้น */
 #typeSeg,#btnQuickOpen{display:none}
 .entrymode #typeSeg{display:grid;flex:1;max-width:340px;margin:0 auto}
 .entrymode #btnQuickOpen{display:grid}
+#btnQuickOpen.on{background:var(--card)}
 .entrymode #viewTitle,.entrymode #syncBadge{display:none}
 #typeSeg button{min-height:38px;padding:0 4px;white-space:nowrap}
 .top .back{width:44px;padding:0;margin-left:-4px;justify-content:center;border-radius:14px;background:color-mix(in oklab,var(--ink) 8%,transparent)}
@@ -745,3 +742,28 @@ html:not([lang=th]) .cat{font-size:12px}
 .pad .amount #amtEq{line-height:18px}
 /* เกิน 3 กระเป๋า: ปุ่มเตี้ยลงให้เห็นใบถัดไปโผล่ รู้ว่าเลื่อนได้ */
 .wside.many button{height:clamp(36px,5.1vh,46px)}
+
+/* หน้าแรก (เมนูแบบปุ่มบวกกลาง): การ์ดโปร่งใสใบสุดท้าย ปุ่มประจำ เป้าหมายออมแบบย่อ */
+.hadd{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px dashed color-mix(in oklab,var(--mut) 45%,transparent);border-radius:18px;min-height:150px}
+.hadd button{border:0;background:transparent;border-radius:12px;font-weight:600}
+.haddmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mut)}
+.haddmain b{font-size:40px;font-weight:300;line-height:1}
+.haddrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.haddrow button{min-height:44px;font-size:14px;background:color-mix(in oklab,var(--ink) 6%,transparent)}
+.hdots .dplus{font-size:16px;line-height:1;color:var(--mut)}
+.hdots .dplus::after,.hdots .dplus.on::after{display:none}
+.hdots .dplus.on{color:var(--ink);font-weight:800}
+.hshared .hsh{flex:1 0 auto}
+.hsh-rec{background:linear-gradient(135deg,light-dark(#e8efff,#1a2850),light-dark(#dbe5ff,#22346a))}
+.hsh-rec em{background:light-dark(#c6d6ff,#33498c);color:light-dark(#274690,#d5e0ff)}
+[data-theme=sepia] .hsh-rec{background:linear-gradient(135deg,#f3ead9,#eadfca)}
+[data-theme=sepia] .hsh-rec em{background:#dccdb1;color:#544536}
+.navcenter #shBack{display:none}
+.hgoals{margin-top:8px}
+.hgoals .sechead{margin-top:0}.hgoals .sechead .sub{margin:4px 0}
+.hgl{background:var(--card);border-radius:14px;padding:4px 0}
+.goal.mini{background:none;border-radius:0;margin:0;padding:7px 14px;min-height:44px}
+.goal.mini .bl{font-size:13px}.goal.mini .bl b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.goal.mini .bl span{font-weight:600;font-size:12px;color:var(--mut)}
+.goal.mini .track{height:6px;margin:5px 0 0}
+.goalnew{display:block;width:100%;min-height:44px;border:0;background:transparent;color:var(--mut);font-size:13px;text-align:center}
