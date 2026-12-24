@@ -411,6 +411,9 @@ const sortTx = arr => arr.reverse().sort((a,b) => (b.date+txTime(b)+b.createdAt)
 function toTime(v){ if (typeof v === 'number' && v < 1) { const m = Math.round(v * 1440); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); } const x = s(v).match(/^(\d{1,2}):(\d{2})/); return x ? pad(+x[1]) + ':' + x[2] : ''; }
 
 /* ---------- UI: บันทึก ---------- */
+const walletIcon = w => { const t = s(w.type) + ' ' + s(w.name); return 'li:' + (/บัตร|เครดิต|card/i.test(t) ? 'credit-card' : /ธนาคาร|bank/i.test(t) ? 'landmark' : /ออม|sav/i.test(t) ? 'piggy-bank' : /เงินสด|cash/i.test(t) ? 'banknote' : 'wallet'); };
+// ช่องพิมพ์บันทึกด่วน: เปิด/ปิดด้วยปุ่มแป้นพิมพ์มุมขวาบน จำค่าไว้ในเครื่อง
+function showQuick(){ const on = localStorage.getItem('quickOpen') === '1'; $('quickForm').hidden = !on; $('btnQuickOpen').classList.toggle('on', on); $('btnQuickOpen').setAttribute('aria-expanded', on); if (!on) $('quickHint').hidden = true; }
 function renderEntry(){
   document.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.type === S.type));
   const isTrf = S.type === T_TRF;
@@ -418,12 +421,14 @@ function renderEntry(){
   if (!isTrf) {
     const cats = catList(S.type);
     $('cats').innerHTML = cats.map(c => `<button type="button" class="cat${c.name===S.cat?' on':''}" data-cat="${esc(c.name)}" style="--c:${esc(c.color||'#5a6390')};--fg:${inkOn(c.color||'#5a6390')}"><i>${catIcon(c.name, c.type)}</i><span>${esc(c.name)}</span></button>`).join('')
-      + `<button type="button" class="cat add" data-addcat="1"><i>+</i><span>เพิ่มหมวด</span></button><button type="button" class="cat add" data-mcat="1"><i>✎</i><span>แก้/ลบหมวด</span></button>`;
+      + `<button type="button" class="cat add" data-mcat="1"><i>${iconHtml('li:pen-line')}</i><span>เพิ่ม/แก้หมวด</span></button>`;
   }
   const ws = walletList();
   if (!ws.some(w => w.name === S.wallet)) S.wallet = (ws[0]||{}).name || '';
   const wbtn = (w, attr, on) => `<button type="button" data-${attr}="${esc(w.name)}" class="${on?'on':''}">${esc(w.name)}</button>`;
-  $('walletChips').innerHTML = ws.map(w => wbtn(w, 'w', w.name === S.wallet)).join('');
+  $('walletChips').innerHTML = ws.map(w => `<button type="button" data-w="${esc(w.name)}" class="${w.name === S.wallet ? 'on' : ''}" aria-pressed="${w.name === S.wallet}">${iconHtml(walletIcon(w))}<span>${esc(w.name)}</span></button>`).join('');
+  $('walletChips').classList.toggle('many', ws.length > 3);
+  { const box = $('walletChips'), on = box.querySelector('.on'); if (on && (on.offsetTop < box.scrollTop || on.offsetTop + on.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = on.offsetTop; } // หลายกระเป๋า: ให้เห็นใบที่เลือกเสมอ
   if (isTrf) {
     if (!ws.some(w => w.name === S.toWallet) || S.toWallet === S.wallet) S.toWallet = (ws.find(w => w.name !== S.wallet)||{}).name || '';
     $('fromGrid').innerHTML = ws.map(w => wbtn(w, 'w', w.name === S.wallet)).join('');
@@ -433,14 +438,11 @@ function renderEntry(){
   $('editBar').hidden = !editing;
   $('editNote').textContent = editing && (S.tx.get(S.editing)||{}).status === ST_WAIT ? 'ตรวจยอดแล้วกด ✓ เพื่อยืนยัน' : 'กำลังแก้ไขรายการ';
   $('btnSave').setAttribute('aria-label', editing ? 'บันทึกการแก้ไข' : 'บันทึก');
-  $('amtCat').innerHTML = isTrf ? esc(S.wallet + ' → ' + S.toWallet) : S.cat ? '<i>' + catIcon(S.cat, S.type) + '</i>' + esc(S.cat) : 'เลือกหมวดด้านบน';
+  $('amtCat').innerHTML = isTrf ? esc(S.wallet + ' → ' + S.toWallet) : S.cat ? '<i>' + catIcon(S.cat, S.type) + '</i>' + esc(S.cat) : 'เลือกหมวด';
   $('pad').dataset.type = S.type;
   const d = $('date').value || today(), tm = $('time').value;
   $('dateLbl').textContent = (d === today() ? 'วันนี้' : dm(+d.slice(8), +d.slice(5,7))) + (tm ? ' ' + tm : '');
   updateAmt();
-  const td = today(), mo = td.slice(0,7); let dExp = 0, mExp = 0, mInc = 0;
-  liveTx().forEach(t => { if (t.type === T_EXP) { if (t.date === td) dExp += t.amount; if (t.date.startsWith(mo)) mExp += t.amount; } if (t.type === T_INC && t.date.startsWith(mo)) mInc += t.amount; });
-  $('todayTotals').innerHTML = `<div><span>วันนี้จ่าย</span><b class="exp">${baht(dExp)}</b></div><div><span>${TH_MONTHS[+mo.slice(5)-1]} จ่าย</span><b class="exp">${baht(mExp)}</b></div><div><span>${TH_MONTHS[+mo.slice(5)-1]} รับ</span><b class="inc">${baht(mInc)}</b></div>`;
 }
 // แป้นตัวเลขในแอป: บวกลบได้ เช่น 120+35-10
 function updateAmt(){
@@ -2404,7 +2406,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.18.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้']],
+  ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น วันที่และกระเป๋าอยู่ข้างแป้น']],
   ['0.17.0', '22 ธ.ค. 2569', ['เลือกสีได้ทุกสี ทั้งบัตรและช่องหมวด จากตารางสีแบบ iPhone สีที่ใช้ล่าสุด หรือวงล้อสี แสดงสีเต็มไม่ซีด', 'ตัวเลือกไอคอนเลื่อนดูทั้งหมดในหน้าเดียว ไม่ต้องกดแยกกลุ่ม']],
   ['0.16.2', '21 ธ.ค. 2569', ['ลบบัญชีแล้วหายไปจริง: Google Sheet ของบัญชีนั้นถูกย้ายไปถังขยะใน Drive (กู้คืนได้ภายใน 30 วัน) และบัญชีไม่กลับมาในรายชื่ออีก', 'บัญชีที่ชีตอยู่ในถังขยะของ Drive จะหายจากรายชื่อบัญชีในเครื่องอื่นด้วย', 'ชื่อบนบัตรหน้าแรกตัวใหญ่ขึ้น', 'เรียงลำดับบัตรหน้าแรกได้ ที่หน้ากระเป๋าหรือฟันเฟืองบนบัตร']],
   ['0.16.1', '21 ธ.ค. 2569', ['บัตรหน้าแรกไล่สีสวยขึ้น มีลวดลายเส้นวงโค้ง ประกายระยิบ และแสงวาบผ่านบัตร (ปิดการเคลื่อนไหวได้ตามการตั้งค่าเครื่อง)']],
@@ -2681,6 +2683,7 @@ function bind(){
   $('quickForm').onsubmit = e => { e.preventDefault(); runQuick(); };
   $('btnMic').onclick = micToggle; $('btnMic').hidden = !SHOW_MIC;
   $('btnScan').onclick = scanStart; $('btnScan').hidden = !SHOW_SCAN;
+  showQuick(); $('btnQuickOpen').onclick = () => { const on = $('quickForm').hidden; localStorage.setItem('quickOpen', on ? '1' : '0'); showQuick(); if (on) { window.scrollTo(0,0); $('quick').focus(); } };
   applyNav(); $('btnGear').onclick = () => { showView('settings'); renderBanners(); window.scrollTo(0,0); };
   // ช่องบันทึกด่วนเป็นหลายบรรทัด (รับข้อความสแกนได้) กด Enter = กรอก, Shift+Enter = ขึ้นบรรทัดใหม่
   const qa = $('quick'), qGrow = () => { qa.style.height = 'auto'; qa.style.height = Math.min(qa.scrollHeight, 160) + 'px'; };
