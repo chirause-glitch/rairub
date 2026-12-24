@@ -797,5 +797,3 @@ html:not([lang=th]) .cat{font-size:12px}
 /* ลายเส้นที่ตั้งสีเอง: รองพื้นขาวเมื่ออยู่บนพื้นสีเข้ม และไม่ใช้เส้นขาวบนพื้นอ่อน */
 .homehero .wic svg.li[style]:not([style*="#ffffff"]),.wside button.on svg.li[style]:not([style*="#ffffff"]),.wgrid button.on svg.li[style]:not([style*="#ffffff"]){background:#fff;border-radius:6px;padding:2px}
 .wside button:not(.on) svg.li[style*="#ffffff"],.wgrid button:not(.on) svg.li[style*="#ffffff"],.wal>.wic svg.li[style*="#ffffff"],#wicPrev svg.li[style*="#ffffff"]{color:inherit!important}
-/* ขอบขาวบางๆ รอบรูป 3D ให้เด่นจากพื้นสีสดที่สีใกล้กัน เช่น ชามแดงบนพื้นแดง */
-.cat i img,.ic:not(.big) img,#amtCat i img{filter:drop-shadow(0 0 .6px #fff) drop-shadow(0 0 .6px #fff) drop-shadow(0 0 1px #fff)}
