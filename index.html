@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>รายรับรายจ่าย</title>
 <meta name="theme-color" content="#0b1433">
-<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('theme');if(t==='sepia'){document.documentElement.dataset.theme=t;t='light'}if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -36,6 +36,7 @@
     <button id="btnBack" class="iconbtn back" type="button" aria-label="กลับ" hidden><b>‹</b>กลับ</button>
     <h1 id="viewTitle">หน้าแรก</h1>
     <button id="syncBadge" class="badge" type="button">…</button>
+    <button id="btnGear" class="iconbtn gear" type="button" aria-label="ตั้งค่า" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
   </header>
   <div id="banners"></div>
 
@@ -55,7 +56,7 @@
 
     <!-- บันทึก -->
     <section id="v-entry" class="view">
-      <form class="quick" id="quickForm" autocomplete="off"><textarea id="quick" rows="1" enterkeyhint="go" placeholder="พิมพ์ พูด หรือสแกน เช่น ข้าว 50" aria-label="บันทึกด่วน"></textarea><button type="button" id="btnMic" class="mic" aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" id="btnScan" class="mic" aria-label="สแกนสลิปหรือใบเสร็จ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button></form>
+      <form class="quick" id="quickForm" autocomplete="off"><textarea id="quick" rows="1" enterkeyhint="go" placeholder="พิมพ์ เช่น ข้าว 50" aria-label="บันทึกด่วน"></textarea><button type="button" id="btnMic" class="mic" hidden aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" id="btnScan" class="mic" hidden aria-label="สแกนสลิปหรือใบเสร็จ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button><button class="go" id="btnQuick">กรอก</button></form>
       <p class="quickhint" id="quickHint" hidden></p>
       <div class="seg" id="typeSeg" role="tablist">
         <button data-type="รายจ่าย" class="on">รายจ่าย</button>
@@ -89,6 +90,7 @@
 
     <!-- ประวัติ -->
     <section id="v-history" class="view" hidden>
+      <div class="seg hrseg" role="group" aria-label="ประวัติ"><button type="button" data-go="history" class="on">ประวัติ</button><button type="button" data-go="rec">ประจำ</button></div>
       <div class="monthbar">
         <button class="iconbtn" data-month="-1" aria-label="เดือนก่อน">‹</button>
         <strong class="monthlbl"></strong>
@@ -164,6 +166,7 @@
 
     <!-- รายการประจำ -->
     <section id="v-rec" class="view" hidden>
+      <div class="seg hrseg" role="group" aria-label="ประวัติ"><button type="button" data-go="history">ประวัติ</button><button type="button" data-go="rec" class="on">ประจำ</button></div>
       <h2 class="sub" id="waitHead" style="margin-top:4px">รอยืนยัน</h2>
       <div id="waitList"></div>
       <h2 class="sub">กำลังจะถึง (30 วัน)</h2>
@@ -179,6 +182,7 @@
   <nav class="tabs" id="tabs">
     <button data-view="home" class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>หน้าแรก</button>
     <button data-view="history"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>ประวัติ</button>
+    <button id="tabAdd" class="tabadd" type="button" aria-label="บันทึกรายการใหม่" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i></button>
     <button data-view="wallets"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M16 13h2M7 6l8-3 1 3"/></svg>กระเป๋า</button>
     <button data-view="rec"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13v4l2 1"/></svg>ประจำ</button>
     <button data-view="summary"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>สรุป</button>
@@ -192,6 +196,7 @@
 
 <script src="i18n.js"></script>
 <script src="config.js"></script>
+<script src="line-icons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
