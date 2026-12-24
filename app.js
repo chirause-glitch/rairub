@@ -384,8 +384,10 @@ const ICON_GUESS = [[/อาหาร|ข้าว|กิน/,'steaming-bowl'],[
 const FE_GROUPS = [{"id":"food","name":"อาหาร/เครื่องดื่ม","icons":["steaming-bowl","cooked-rice","curry-rice","spaghetti","pizza","hamburger","french-fries","hot-dog","sandwich","sushi","bento-box","fried-shrimp","dumpling","poultry-leg","cut-of-meat","bread","croissant","shortcake","birthday-cake","doughnut","cookie","soft-ice-cream","shaved-ice","candy","chocolate-bar","red-apple","banana","watermelon","mango","pineapple","grapes","strawberry","broccoli","carrot","hot-beverage","bubble-tea","beverage-box","cup-with-straw","tropical-drink","beer-mug","wine-glass","baby-bottle","fork-and-knife-with-plate","ice","spoon","cooking"]},{"id":"travel","name":"เดินทาง/ท่องเที่ยว","icons":["airplane","automobile","taxi","bus","motor-scooter","motorcycle","bicycle","kick-scooter","train","metro","ship","fuel-pump","ticket","luggage","beach-with-umbrella","camping","tent","world-map","hotel","ferris-wheel","compass","desert-island","pickup-truck","racing-car","oncoming-taxi","helicopter","rocket","high-speed-train","snow-capped-mountain"]},{"id":"home","name":"บ้าน/บิล/ของใช้","icons":["house","house-with-garden","light-bulb","electric-plug","droplet","fire","mobile-phone","laptop","television","satellite-antenna","antenna-bars","bed","couch-and-lamp","bathtub","toilet","broom","basket","soap","lotion-bottle","roll-of-paper","sponge","key","hammer-and-wrench","toolbox","package","receipt","battery","bucket","door","chair","hammer"]},{"id":"shop","name":"ช้อปปิ้ง/แฟชั่น","icons":["shopping-bags","shopping-cart","dress","jeans","running-shoe","handbag","backpack","glasses","sunglasses","lipstick","ring","gem-stone","watch","wrapped-gift","ribbon","necktie","billed-cap","nail-polish","barber-pole","scissors","socks","womans-hat","purse","shorts","bikini","coat","gloves","scarf","t-shirt","high-heeled-shoe"]},{"id":"health","name":"สุขภาพ/ความงาม","icons":["pill","syringe","stethoscope","hospital","adhesive-bandage","tooth","anatomical-heart","drop-of-blood","thermometer","microbe","flexed-biceps","person-in-lotus-position","person-running","person-lifting-weights","bone","lungs","brain","petri-dish","test-tube","dna","crutch","herb","leafy-green","sweat-droplets","manual-wheelchair"]},{"id":"work","name":"งาน/การเงิน","icons":["briefcase","office-building","money-bag","money-with-wings","dollar-banknote","yen-banknote","coin","credit-card","bank","chart-increasing","chart-decreasing","bar-chart","calendar","spiral-calendar","memo","clipboard","pushpin","envelope","inbox-tray","trophy","handshake","gem-stone","light-bulb","desktop-computer","printer","telephone","file-folder","open-file-folder","card-index","paperclip","pen","abacus","classical-building","balance-scale"]},{"id":"fun","name":"เรียน/บันเทิง","icons":["books","open-book","graduation-cap","pencil","school","video-game","joystick","musical-note","headphone","guitar","clapper-board","popcorn","performing-arts","microphone","soccer-ball","basketball","badminton","bowling","artist-palette","camera","puzzle-piece","teddy-bear","balloon","party-popper","confetti-ball","pool-8-ball","game-die","movie-camera","radio","saxophone","ping-pong","tennis","fishing-pole","person-swimming"]},{"id":"family","name":"ครอบครัว/สัตว์/บุญ","icons":["baby","people-hugging","cat-face","dog-face","paw-prints","tropical-fish","bird","rabbit-face","hamster","pig-face","turtle","seedling","potted-plant","sunflower","bouquet","rose","christmas-tree","folded-hands","red-heart","love-letter","heart-with-ribbon","place-of-worship","hindu-temple","candle","diya-lamp","lotus","cow-face","chicken","elephant","monkey-face","unicorn"]},{"id":"mood","name":"อารมณ์","icons":["grinning-face","face-with-tears-of-joy","smiling-face-with-sunglasses","partying-face","hugging-face","thinking-face","neutral-face","pensive-face","crying-face","loudly-crying-face","pouting-face","exploding-head","face-screaming-in-fear","sleeping-face","nauseated-face","hot-face","cold-face","zany-face","relieved-face","face-with-rolling-eyes","smiling-face-with-halo","face-with-hand-over-mouth","pleading-face","yawning-face","skull","ghost","pile-of-poo","clown-face","alien","robot","smiling-face-with-heart-eyes","star-struck","money-mouth-face","upside-down-face"]},{"id":"misc","name":"สัญลักษณ์อื่นๆ","icons":["sparkles","star","glowing-star","high-voltage","rainbow","sun","cloud-with-rain","snowflake","crown","bell","locked","check-mark-button","cross-mark","red-question-mark","warning","hundred-points","stop-sign","four-leaf-clover","hourglass-done","alarm-clock","recycling-symbol","pig-nose","bomb","magic-wand","crystal-ball","red-envelope","shopping-bags","label","bookmark","round-pushpin"]}];
 const FE_SET = new Set(FE_GROUPS.flatMap(x => x.icons));
 // ไอคอน: "fe:ชื่อ" = รูป Fluent Emoji 3D ในแอป, "li:ชื่อ" = ลายเส้นมินิมอล (line-icons.js), อย่างอื่น = อีโมจิ/ตัวอักษรที่พิมพ์เอง
+// ลายเส้นใส่สีเองได้: "li:ชื่อ:#rrggbb" ไม่ใส่สี = สีเข้มอัตโนมัติ
+function liParse(k){ const m = /^li:([a-z0-9-]+)(?::(#[0-9a-f]{6}))?$/i.exec(s(k)); return m && Object.hasOwn(LI_PATHS, m[1]) ? { name: m[1], col: m[2] || '' } : null; }
 function iconHtml(ic){ const k = s(ic); if (k.startsWith('fe:') && FE_SET.has(k.slice(3))) return `<img src="icons/fe/${k.slice(3)}.webp" alt="" width="96" height="96" loading="lazy" draggable="false">`;
-  if (k.startsWith('li:') && Object.hasOwn(LI_PATHS, k.slice(3))) return `<svg class="li" viewBox="0 0 24 24" aria-hidden="true">${LI_PATHS[k.slice(3)]}</svg>`;
+  const li = liParse(k); if (li) return `<svg class="li" viewBox="0 0 24 24" aria-hidden="true"${li.col ? ` style="color:${li.col}"` : ''}>${LI_PATHS[li.name]}</svg>`;
   return esc(k); }
 const catOf = (name, type) => [...S.cats.values()].find(c => c.name === name && c.type === type);
 function catIconKey(name, type){ const c = catOf(name, type); if (c && c.icon) return c.icon; const g = ICON_GUESS.find(([re]) => re.test(name || '')); return g ? g[1] : initial(name); }
@@ -437,7 +439,7 @@ function renderEntry(){
   $('editBar').hidden = !editing;
   $('editNote').textContent = editing && (S.tx.get(S.editing)||{}).status === ST_WAIT ? 'ตรวจยอดแล้วกด ✓ เพื่อยืนยัน' : 'กำลังแก้ไขรายการ';
   $('btnSave').setAttribute('aria-label', editing ? 'บันทึกการแก้ไข' : 'บันทึก');
-  $('amtCat').innerHTML = isTrf ? esc(S.wallet + ' → ' + S.toWallet) : S.cat ? '<i>' + catIcon(S.cat, S.type) + '</i>' + esc(S.cat) : 'เลือกหมวด';
+  $('amtCat').innerHTML = isTrf ? esc(S.wallet + ' → ' + S.toWallet) : S.cat ? `<i style="--c:${esc(catColor(S.cat, S.type))}">${catIcon(S.cat, S.type)}</i>` + esc(S.cat) : 'เลือกหมวด';
   $('pad').dataset.type = S.type;
   const d = $('date').value || today(), tm = $('time').value;
   $('dateLbl').textContent = (d === today() ? 'วันนี้' : dm(+d.slice(8), +d.slice(5,7))) + (tm ? ' ' + tm : '');
@@ -1348,28 +1350,35 @@ function bindColorPicker(f, onPick){
 }
 const cardBg = th => isHex(th) ? ` card-custom${lumOf(th) > .45 ? ' light' : ''}" style="--g:linear-gradient(135deg,color-mix(in oklab,${th} 78%,#000) 0%,${th} 55%,color-mix(in oklab,${th} 82%,#fff) 100%)` : ` card-${th}`;
 // ตัวเลือกไอคอน: เลื่อนดูทั้งหมดในหน้าเดียว มีหัวกลุ่ม (เก็บค่าไว้ใน input ชื่อ icon ของฟอร์ม)
-function pickerHtml(cur){
+const LI_COLORS = ['', '#ffffff', '#c2261a', '#d9480f', '#8a5a00', '#18794e', '#0b6e75', '#1d4ed8', '#6d28d9', '#a21a6b'];
+function pickerHtml(cur, col){
   return `<input type="hidden" name="icon" value="${esc(cur||'')}">
-    <div class="pk"><div class="pkcur"><i class="ic big" id="pkPrev">${cur ? iconHtml(cur) : '?'}</i><input name="emoji" maxlength="8" placeholder="หรือพิมพ์อีโมจิเอง" aria-label="อีโมจิ"></div>
+    <div class="pk"><div class="pkcur"><i class="ic" id="pkPrev" style="--c:${esc(isHex(col) ? col : '#5a6390')}">${cur ? iconHtml(cur) : '?'}</i><input name="emoji" maxlength="8" placeholder="หรือพิมพ์อีโมจิเอง" aria-label="อีโมจิ"></div>
     <div class="seg pkseg" id="pkSeg"><button type="button" data-pk="fe">ปัจจุบัน</button><button type="button" data-pk="li">มินิมอล</button></div>
+    <div class="lcol" id="pkCol" hidden><small>สีเส้น</small>${LI_COLORS.map(x => `<button type="button" data-lc="${x}" style="background:${x || '#1d2433'}" aria-label="${x ? 'สี ' + x : 'สีอัตโนมัติ'}"></button>`).join('')}<label class="cpcustom" title="เลือกสีเอง"><span>+</span><input type="color" value="#1d4ed8" aria-label="เลือกสีเอง"></label></div>
     <div class="pkgrid" id="pkGrid"></div></div>`;
 }
 const pickerGrid = (style, cur) => (style === 'li' ? LI_GROUPS : FE_GROUPS).map(g => `<div class="pkh">${esc(g.name)}</div>` + g.icons.map(k => { const v = style + ':' + k; return `<button type="button" data-ic="${v}" class="${cur === v ? 'on' : ''}" aria-label="${esc(k.replace(/-/g,' '))}">${iconHtml(v)}</button>`; }).join('')).join('');
 function bindPicker(f){
   // สลับแบบไอคอน: เปิดมาที่แบบของไอคอนเดิม ถ้ายังไม่มีไอคอนใช้แบบที่เลือกดูล่าสุด
-  const show = style => { const g = $('pkGrid'); g.innerHTML = pickerGrid(style, f.icon.value);
+  let lineCol = (liParse(f.icon.value) || {}).col || '';
+  const markCol = () => $('pkCol').querySelectorAll('[data-lc]').forEach(b => b.classList.toggle('on', b.dataset.lc === lineCol));
+  const setCol = x => { lineCol = x.toLowerCase(); markCol(); const li = liParse(f.icon.value); if (li) { f.icon.value = 'li:' + li.name + (lineCol ? ':' + lineCol : ''); $('pkPrev').innerHTML = iconHtml(f.icon.value); } };
+  $('pkCol').onclick = e => { const b = e.target.closest('[data-lc]'); if (b) setCol(b.dataset.lc); };
+  $('pkCol').querySelector('input').oninput = e => { e.stopPropagation(); setCol(e.target.value); };
+  const show = style => { const g = $('pkGrid'), li = liParse(f.icon.value); $('pkCol').hidden = style !== 'li'; markCol(); g.innerHTML = pickerGrid(style, li ? 'li:' + li.name : f.icon.value);
     $('pkSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.pk === style); b.setAttribute('aria-pressed', b.dataset.pk === style); });
     const on = g.querySelector('.on'); requestAnimationFrame(() => { g.scrollTop = on ? on.offsetTop - g.offsetTop - 40 : 0; }); };
   const had = f.icon.value.slice(0, 3); show(had === 'li:' ? 'li' : had === 'fe:' ? 'fe' : localStorage.getItem('iconStyle') === 'li' ? 'li' : 'fe');
   $('pkSeg').onclick = e => { const b = e.target.closest('[data-pk]'); if (!b) return; localStorage.setItem('iconStyle', b.dataset.pk); show(b.dataset.pk); };
-  $('pkGrid').onclick = e => { const b = e.target.closest('[data-ic]'); if (!b) return; f.icon.value = b.dataset.ic; f.emoji.value = '';
-    $('pkGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); $('pkPrev').innerHTML = iconHtml(b.dataset.ic); };
+  $('pkGrid').onclick = e => { const b = e.target.closest('[data-ic]'); if (!b) return; f.icon.value = b.dataset.ic + (b.dataset.ic.startsWith('li:') && lineCol ? ':' + lineCol : ''); f.emoji.value = '';
+    $('pkGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); $('pkPrev').innerHTML = iconHtml(f.icon.value); };
   f.emoji.oninput = () => { const v = f.emoji.value.trim(); if (v) { f.icon.value = v; $('pkPrev').innerHTML = iconHtml(v); } };
 }
 function addCatDialog(){
   const defCol = COLORS[S.cats.size % COLORS.length];
   dialog(`<h3>เพิ่มหมวด${esc(S.type)}</h3><label><span>ชื่อหมวด</span><input name="name" required maxlength="30"></label>
-    ${pickerHtml('')}
+    ${pickerHtml('', defCol)}
     <div><span class="lbl">สีพื้นหลังช่องหมวด</span>${colorPickerHtml('color', defCol)}</div>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">เพิ่ม</button></div>`, async (v, f) => {
     if (v !== 'ok') return; const name = f.name.value.trim(); if (!name) return;
@@ -1380,7 +1389,7 @@ function addCatDialog(){
     else await saveObj('cats', { id: uid(), name, type: S.type, color: f.color.value || COLORS[all.length % COLORS.length], order, hidden: false, icon: f.icon.value.trim() });
     S.cat = name; renderEntry();
   });
-  const f = $('dlgForm'); bindPicker(f); bindColorPicker(f);
+  const f = $('dlgForm'); bindPicker(f); bindColorPicker(f, hex => $('pkPrev').style.setProperty('--c', hex));
   f.name.oninput = () => { if (f.icon.value && !f.icon.dataset.auto) return; const g = ICON_GUESS.find(([re]) => re.test(f.name.value)); f.icon.value = g ? g[1] : ''; f.icon.dataset.auto = '1'; $('pkPrev').innerHTML = g ? iconHtml(g[1]) : '?'; };
   $('pkGrid').addEventListener('click', () => { delete f.icon.dataset.auto; });
 }
@@ -1390,7 +1399,7 @@ function editCatDialog(id){
   const c = S.cats.get(id); if (!c) return;
   const used = [...S.tx.values()].filter(t => !t.deleted && t.cat === c.name && t.type === c.type).length;
   dialog(`<h3>แก้หมวด “${esc(c.name)}”</h3>
-    ${pickerHtml(catIconKey(c.name, c.type))}
+    ${pickerHtml(catIconKey(c.name, c.type), c.color)}
     <div><span class="lbl">สีพื้นหลังช่องหมวด</span>${colorPickerHtml('color', c.color)}</div>
     <p>${used ? `มี ${used} รายการที่ใช้หมวดนี้ ถ้าลบหมวด รายการเก่ายังอยู่และยังนับในสรุป แต่จะเลือกหมวดนี้ตอนบันทึกใหม่ไม่ได้` : 'ยังไม่มีรายการที่ใช้หมวดนี้'}</p>
     <div class="dact"><button class="btn danger" value="del" formnovalidate>ลบหมวด</button><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
@@ -1399,7 +1408,7 @@ function editCatDialog(id){
     await saveObj('cats', { ...c, icon: f.icon.value.trim(), color: f.color.value || c.color }); renderAll(); toast('บันทึกแล้ว');
   });
   const f = $('dlgForm'); bindPicker(f);
-  bindColorPicker(f);
+  bindColorPicker(f, hex => $('pkPrev').style.setProperty('--c', hex));
 }
 // จัดการหมวดทั้งหมดของประเภทนี้: เรียงลำดับ แก้ ลบ
 function manageCatsDialog(){
@@ -2422,7 +2431,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.18.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'เป้าหมายออมแสดงที่หน้าแรก ใต้กล่องผู้ช่วย AI', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น กระเป๋าเลื่อนซ้ายขวาได้เหนือแป้น', 'ช่องหมวดกรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด อ่านชื่อหมวดง่ายขึ้น']],
+  ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'เป้าหมายออมแสดงที่หน้าแรก ใต้กล่องผู้ช่วย AI', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น กระเป๋าเลื่อนซ้ายขวาได้เหนือแป้น', 'ช่องหมวดกรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด อ่านชื่อหมวดง่ายขึ้น', 'ไอคอนมินิมอลเลือกสีเส้นได้', 'โหมดมืดสว่างขึ้น และสีช่องหมวดสดขึ้นทุกธีม']],
   ['0.17.0', '22 ธ.ค. 2569', ['เลือกสีได้ทุกสี ทั้งบัตรและช่องหมวด จากตารางสีแบบ iPhone สีที่ใช้ล่าสุด หรือวงล้อสี แสดงสีเต็มไม่ซีด', 'ตัวเลือกไอคอนเลื่อนดูทั้งหมดในหน้าเดียว ไม่ต้องกดแยกกลุ่ม']],
   ['0.16.2', '21 ธ.ค. 2569', ['ลบบัญชีแล้วหายไปจริง: Google Sheet ของบัญชีนั้นถูกย้ายไปถังขยะใน Drive (กู้คืนได้ภายใน 30 วัน) และบัญชีไม่กลับมาในรายชื่ออีก', 'บัญชีที่ชีตอยู่ในถังขยะของ Drive จะหายจากรายชื่อบัญชีในเครื่องอื่นด้วย', 'ชื่อบนบัตรหน้าแรกตัวใหญ่ขึ้น', 'เรียงลำดับบัตรหน้าแรกได้ ที่หน้ากระเป๋าหรือฟันเฟืองบนบัตร']],
   ['0.16.1', '21 ธ.ค. 2569', ['บัตรหน้าแรกไล่สีสวยขึ้น มีลวดลายเส้นวงโค้ง ประกายระยิบ และแสงวาบผ่านบัตร (ปิดการเคลื่อนไหวได้ตามการตั้งค่าเครื่อง)']],

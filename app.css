@@ -1,12 +1,12 @@
 :root{
   color-scheme:light dark;
   --navy:#0b1433;--y:#f7e463;--t:#2aa7ad;--r:#e8452c;--g:#1f9d6b;
-  --bg:light-dark(#f3f4f9,#0b1433);
-  --card:light-dark(#ffffff,#141f4a);
+  --bg:light-dark(#f3f4f9,#131d45);
+  --card:light-dark(#ffffff,#202d62);
   --ink:light-dark(#0b1433,#eef1fb);
-  --mut:light-dark(#5a6390,#aab3d6);
-  --line:light-dark(#dfe3f0,#26346c);
-  --chip:light-dark(#e8ebf5,#1c2a5e);
+  --mut:light-dark(#5a6390,#bcc5e6);
+  --line:light-dark(#dfe3f0,#37478a);
+  --chip:light-dark(#e8ebf5,#2d3c7c);
   --inc:light-dark(#1f8a5e,#5fd3a0);
   --exp:light-dark(#c8341d,#ff8a73);
   --pri:light-dark(#0b1433,#f7e463);--pri-ink:light-dark(#f7e463,#0b1433);
@@ -763,9 +763,24 @@ html:not([lang=th]) .cat{font-size:12px}
 .goal.mini .track{height:6px;margin:5px 0 0}
 .goalnew{display:block;width:100%;min-height:44px;border:0;background:transparent;color:var(--mut);font-size:13px;text-align:center}
 @media (max-height:700px){.pad .keys button{min-height:39px}.cat{min-height:46px}.cat i{width:38px;height:38px}.entrymode .pad{gap:6px;padding-top:10px}}
-/* ช่องหมวด: กรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด ตัวหนังสือสีเข้ม / เลือกอยู่ = สีเต็มทั้งช่อง
-   สีลายเส้นเลือกดำหรือขาวเองตามความสว่างของสีหมวด */
+/* ช่องหมวด: กรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด / เลือกอยู่ = สีเข้มทั้งช่อง
+   ทุกสีคิดจากสีหมวด (--c): คงเฉดสีไว้ แต่ดันความสดและความสว่างให้เท่ากันทุกหมวด สีเทาแท้ยังเป็นเทา */
 .cat:not(.add){background:color-mix(in oklab,var(--c) 24%,var(--card));color:var(--ink)}
-.cat:not(.add) i,.ic:not(.big){background:color-mix(in oklab,var(--c) 74%,#fff);color:#1d2433;color:oklch(from var(--c) clamp(.24,(.36 - l)*1000,1) .02 260)}
+.cat:not(.add) i,.ic:not(.big),#amtCat i{background:color-mix(in oklab,var(--c) 74%,#fff);color:#1d2433}
 .ic:not(.big) svg.li{color:inherit}
 .cat.on:not(.add){background:var(--c);color:var(--fg,#fff);outline-width:2.5px}
+@supports (color:oklch(from red l c h)){
+  .cat:not(.add){background:light-dark(oklch(from var(--c) .92 clamp(0,(c - .02)*4,.055) h),oklch(from var(--c) .53 clamp(0,(c - .02)*6,.115) h))}
+  .cat:not(.add) i,.ic:not(.big),#amtCat i{background:oklch(from var(--c) clamp(.74,l + .17,.87) clamp(0,(c - .02)*8,.155) h)}
+  .cat.on:not(.add){background:oklch(from var(--c) clamp(.48,l,.6) clamp(0,(c - .02)*8,.18) h);color:#fff}
+}
+#amtCat i{border-radius:8px;width:28px;height:28px;place-items:center;font-style:normal}
+#amtCat i img{width:82%;height:82%}#amtCat i svg.li{width:66%;height:66%}
+/* สีลายเส้นของไอคอนมินิมอล */
+.lcol{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:4px 3px;scrollbar-width:none}
+.lcol[hidden]{display:none}
+.lcol small{flex:none;color:var(--mut);font-size:13px}
+.lcol button{flex:none;width:34px;height:34px;border:0;border-radius:50%;box-shadow:inset 0 0 0 1px light-dark(#0003,#fff5)}
+.lcol button.on{outline:3px solid var(--t);outline-offset:1px}
+.lcol .cpcustom{width:34px;height:34px}.lcol .cpcustom span{width:22px;height:22px;font-size:15px}
+.pkcur .ic{width:56px;height:56px;border-radius:16px}
