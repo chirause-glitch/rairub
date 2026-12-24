@@ -383,8 +383,12 @@ const walletList = () => [...S.wallets.values()].filter(w => !w.hidden).sort((a,
 const ICON_GUESS = [[/อาหาร|ข้าว|กิน/,'steaming-bowl'],[/เครื่องดื่ม|ชานม|น้ำดื่ม/,'bubble-tea'],[/กาแฟ/,'hot-beverage'],[/น้ำมัน|เติมน้ำ/,'fuel-pump'],[/เดินทาง|แท็กซี่/,'taxi'],[/รถไฟ|bts|mrt/i,'metro'],[/ของใช้|ในบ้าน/,'lotion-bottle'],[/ช้อป|ซื้อของ/,'shopping-bags'],[/บิล|ค่าไฟ|ค่าน้ำ/,'light-bulb'],[/เน็ต|โทรศัพท์|มือถือ/,'mobile-phone'],[/ที่พัก|บ้าน|ห้อง|เช่า|คอนโด/,'house-with-garden'],[/สุขภาพ|ยา|หมอ|รักษา/,'pill'],[/บันเทิง|หนัง|เพลง/,'popcorn'],[/เกม/,'video-game'],[/เที่ยว/,'airplane'],[/การศึกษา|เรียน|หนังสือ/,'books'],[/ครอบครัว|ลูก|พ่อ|แม่/,'people-hugging'],[/ทำบุญ|บริจาค|ให้/,'folded-hands'],[/ของขวัญ/,'wrapped-gift'],[/โบนัส/,'party-popper'],[/เสื้อ|ผ้า/,'t-shirt'],[/ตัดผม|ความงาม|ดูแลตัว/,'lipstick'],[/สัตว์|แมว/,'cat-face'],[/หมา/,'dog-face'],[/มอไซ/,'motor-scooter'],[/รถ/,'automobile'],[/หนี้|ผ่อน|บัตร/,'credit-card'],[/ประกัน/,'hospital'],[/ภาษี/,'receipt'],[/ลงทุน|หุ้น/,'chart-increasing'],[/ปันผล|ดอกเบี้ย/,'coin'],[/เงินเดือน|ค่าจ้าง/,'briefcase'],[/เสริม|ฟรีแลนซ์/,'laptop'],[/คืน/,'money-with-wings'],[/ออม/,'money-bag'],[/อื่น/,'sparkles']].map(([re, k]) => [re, 'fe:' + k]);
 const FE_GROUPS = [{"id":"food","name":"อาหาร/เครื่องดื่ม","icons":["steaming-bowl","cooked-rice","curry-rice","spaghetti","pizza","hamburger","french-fries","hot-dog","sandwich","sushi","bento-box","fried-shrimp","dumpling","poultry-leg","cut-of-meat","bread","croissant","shortcake","birthday-cake","doughnut","cookie","soft-ice-cream","shaved-ice","candy","chocolate-bar","red-apple","banana","watermelon","mango","pineapple","grapes","strawberry","broccoli","carrot","hot-beverage","bubble-tea","beverage-box","cup-with-straw","tropical-drink","beer-mug","wine-glass","baby-bottle","fork-and-knife-with-plate","ice","spoon","cooking"]},{"id":"travel","name":"เดินทาง/ท่องเที่ยว","icons":["airplane","automobile","taxi","bus","motor-scooter","motorcycle","bicycle","kick-scooter","train","metro","ship","fuel-pump","ticket","luggage","beach-with-umbrella","camping","tent","world-map","hotel","ferris-wheel","compass","desert-island","pickup-truck","racing-car","oncoming-taxi","helicopter","rocket","high-speed-train","snow-capped-mountain"]},{"id":"home","name":"บ้าน/บิล/ของใช้","icons":["house","house-with-garden","light-bulb","electric-plug","droplet","fire","mobile-phone","laptop","television","satellite-antenna","antenna-bars","bed","couch-and-lamp","bathtub","toilet","broom","basket","soap","lotion-bottle","roll-of-paper","sponge","key","hammer-and-wrench","toolbox","package","receipt","battery","bucket","door","chair","hammer"]},{"id":"shop","name":"ช้อปปิ้ง/แฟชั่น","icons":["shopping-bags","shopping-cart","dress","jeans","running-shoe","handbag","backpack","glasses","sunglasses","lipstick","ring","gem-stone","watch","wrapped-gift","ribbon","necktie","billed-cap","nail-polish","barber-pole","scissors","socks","womans-hat","purse","shorts","bikini","coat","gloves","scarf","t-shirt","high-heeled-shoe"]},{"id":"health","name":"สุขภาพ/ความงาม","icons":["pill","syringe","stethoscope","hospital","adhesive-bandage","tooth","anatomical-heart","drop-of-blood","thermometer","microbe","flexed-biceps","person-in-lotus-position","person-running","person-lifting-weights","bone","lungs","brain","petri-dish","test-tube","dna","crutch","herb","leafy-green","sweat-droplets","manual-wheelchair"]},{"id":"work","name":"งาน/การเงิน","icons":["briefcase","office-building","money-bag","money-with-wings","dollar-banknote","yen-banknote","coin","credit-card","bank","chart-increasing","chart-decreasing","bar-chart","calendar","spiral-calendar","memo","clipboard","pushpin","envelope","inbox-tray","trophy","handshake","gem-stone","light-bulb","desktop-computer","printer","telephone","file-folder","open-file-folder","card-index","paperclip","pen","abacus","classical-building","balance-scale"]},{"id":"fun","name":"เรียน/บันเทิง","icons":["books","open-book","graduation-cap","pencil","school","video-game","joystick","musical-note","headphone","guitar","clapper-board","popcorn","performing-arts","microphone","soccer-ball","basketball","badminton","bowling","artist-palette","camera","puzzle-piece","teddy-bear","balloon","party-popper","confetti-ball","pool-8-ball","game-die","movie-camera","radio","saxophone","ping-pong","tennis","fishing-pole","person-swimming"]},{"id":"family","name":"ครอบครัว/สัตว์/บุญ","icons":["baby","people-hugging","cat-face","dog-face","paw-prints","tropical-fish","bird","rabbit-face","hamster","pig-face","turtle","seedling","potted-plant","sunflower","bouquet","rose","christmas-tree","folded-hands","red-heart","love-letter","heart-with-ribbon","place-of-worship","hindu-temple","candle","diya-lamp","lotus","cow-face","chicken","elephant","monkey-face","unicorn"]},{"id":"mood","name":"อารมณ์","icons":["grinning-face","face-with-tears-of-joy","smiling-face-with-sunglasses","partying-face","hugging-face","thinking-face","neutral-face","pensive-face","crying-face","loudly-crying-face","pouting-face","exploding-head","face-screaming-in-fear","sleeping-face","nauseated-face","hot-face","cold-face","zany-face","relieved-face","face-with-rolling-eyes","smiling-face-with-halo","face-with-hand-over-mouth","pleading-face","yawning-face","skull","ghost","pile-of-poo","clown-face","alien","robot","smiling-face-with-heart-eyes","star-struck","money-mouth-face","upside-down-face"]},{"id":"misc","name":"สัญลักษณ์อื่นๆ","icons":["sparkles","star","glowing-star","high-voltage","rainbow","sun","cloud-with-rain","snowflake","crown","bell","locked","check-mark-button","cross-mark","red-question-mark","warning","hundred-points","stop-sign","four-leaf-clover","hourglass-done","alarm-clock","recycling-symbol","pig-nose","bomb","magic-wand","crystal-ball","red-envelope","shopping-bags","label","bookmark","round-pushpin"]}];
 const FE_SET = new Set(FE_GROUPS.flatMap(x => x.icons));
-// ไอคอน: "fe:ชื่อ" = รูป Fluent Emoji 3D ในแอป, อย่างอื่น = อีโมจิ/ตัวอักษรที่พิมพ์เอง
-function iconHtml(ic){ const k = s(ic); if (k.startsWith('fe:') && FE_SET.has(k.slice(3))) return `<img src="icons/fe/${k.slice(3)}.webp" alt="" width="96" height="96" loading="lazy" draggable="false">`; return esc(k); }
+// ไอคอน: "fe:ชื่อ" = รูป Fluent Emoji 3D ในแอป, "li:ชื่อ" = ลายเส้นมินิมอล (line-icons.js), อย่างอื่น = อีโมจิ/ตัวอักษรที่พิมพ์เอง
+// ลายเส้นใส่สีเองได้: "li:ชื่อ:#rrggbb" ไม่ใส่สี = สีเข้มอัตโนมัติ
+function liParse(k){ const m = /^li:([a-z0-9-]+)(?::(#[0-9a-f]{6}))?$/i.exec(s(k)); return m && Object.hasOwn(LI_PATHS, m[1]) ? { name: m[1], col: m[2] || '' } : null; }
+function iconHtml(ic){ const k = s(ic); if (k.startsWith('fe:') && FE_SET.has(k.slice(3))) return `<img src="icons/fe/${k.slice(3)}.webp" alt="" width="96" height="96" loading="lazy" draggable="false">`;
+  const li = liParse(k); if (li) return `<svg class="li" viewBox="0 0 24 24" aria-hidden="true"${li.col ? ` style="color:${li.col}"` : ''}>${LI_PATHS[li.name]}</svg>`;
+  return esc(k); }
 const catOf = (name, type) => [...S.cats.values()].find(c => c.name === name && c.type === type);
 function catIconKey(name, type){ const c = catOf(name, type); if (c && c.icon) return c.icon; const g = ICON_GUESS.find(([re]) => re.test(name || '')); return g ? g[1] : initial(name); }
 const catIcon = (name, type) => iconHtml(catIconKey(name, type));
@@ -409,6 +413,12 @@ const sortTx = arr => arr.reverse().sort((a,b) => (b.date+txTime(b)+b.createdAt)
 function toTime(v){ if (typeof v === 'number' && v < 1) { const m = Math.round(v * 1440); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); } const x = s(v).match(/^(\d{1,2}):(\d{2})/); return x ? pad(+x[1]) + ':' + x[2] : ''; }
 
 /* ---------- UI: บันทึก ---------- */
+// ไอคอนกระเป๋า: อันเดียวกันทุกที่ (การ์ดหน้าแรก หน้าบันทึก หน้ากระเป๋า) ตั้งที่ฟันเฟืองบนการ์ด ถ้าไม่ตั้งเดาจากประเภท
+const walletIcon = w => cardCfg(w.id).icon || walletIconAuto(w);
+const wicHtml = w => cardCfg(w.id).noIcon ? '' : `<i class="wic">${iconHtml(walletIcon(w))}</i>`; // ปิดไอคอนได้รายกระเป๋า
+const walletIconAuto = w => { const t = s(w.type) + ' ' + s(w.name); return 'li:' + (/บัตร|เครดิต|card/i.test(t) ? 'credit-card' : /ธนาคาร|bank/i.test(t) ? 'landmark' : /ออม|sav/i.test(t) ? 'piggy-bank' : /เงินสด|cash/i.test(t) ? 'banknote' : 'wallet'); };
+// ช่องพิมพ์บันทึกด่วน: เปิด/ปิดด้วยปุ่มแป้นพิมพ์มุมขวาบน จำค่าไว้ในเครื่อง
+function showQuick(){ const on = localStorage.getItem('quickOpen') === '1'; $('quickForm').hidden = !on; $('btnQuickOpen').classList.toggle('on', on); $('btnQuickOpen').setAttribute('aria-expanded', on); if (!on) $('quickHint').hidden = true; }
 function renderEntry(){
   document.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.type === S.type));
   const isTrf = S.type === T_TRF;
@@ -416,12 +426,13 @@ function renderEntry(){
   if (!isTrf) {
     const cats = catList(S.type);
     $('cats').innerHTML = cats.map(c => `<button type="button" class="cat${c.name===S.cat?' on':''}" data-cat="${esc(c.name)}" style="--c:${esc(c.color||'#5a6390')};--fg:${inkOn(c.color||'#5a6390')}"><i>${catIcon(c.name, c.type)}</i><span>${esc(c.name)}</span></button>`).join('')
-      + `<button type="button" class="cat add" data-addcat="1"><i>+</i><span>เพิ่มหมวด</span></button><button type="button" class="cat add" data-mcat="1"><i>✎</i><span>แก้/ลบหมวด</span></button>`;
+      + `<button type="button" class="cat add" data-mcat="1"><i>${iconHtml('li:pen-line')}</i><span>เพิ่ม/แก้หมวด</span></button>`;
   }
   const ws = walletList();
   if (!ws.some(w => w.name === S.wallet)) S.wallet = (ws[0]||{}).name || '';
-  const wbtn = (w, attr, on) => `<button type="button" data-${attr}="${esc(w.name)}" class="${on?'on':''}">${esc(w.name)}</button>`;
-  $('walletChips').innerHTML = ws.map(w => wbtn(w, 'w', w.name === S.wallet)).join('');
+  const wbtn = (w, attr, on) => `<button type="button" data-${attr}="${esc(w.name)}" class="${on?'on':''}">${wicHtml(w)}<span>${esc(w.name)}</span></button>`;
+  $('walletChips').innerHTML = ws.map(w => `<button type="button" data-w="${esc(w.name)}" class="${w.name === S.wallet ? 'on' : ''}" aria-pressed="${w.name === S.wallet}">${wicHtml(w)}<span>${esc(w.name)}</span></button>`).join('');
+  requestAnimationFrame(() => { const box = $('walletChips'), on = box.querySelector('.on'); if (on && (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth - 14)) box.scrollLeft = on.offsetLeft < box.scrollLeft ? on.offsetLeft - 14 : Math.min(on.offsetLeft - 14, on.offsetLeft + on.offsetWidth - box.clientWidth + 14); }); // หลายกระเป๋า: ให้เห็นใบที่เลือกเสมอ (รอแปลภาษาเสร็จก่อนวัด)
   if (isTrf) {
     if (!ws.some(w => w.name === S.toWallet) || S.toWallet === S.wallet) S.toWallet = (ws.find(w => w.name !== S.wallet)||{}).name || '';
     $('fromGrid').innerHTML = ws.map(w => wbtn(w, 'w', w.name === S.wallet)).join('');
@@ -431,14 +442,11 @@ function renderEntry(){
   $('editBar').hidden = !editing;
   $('editNote').textContent = editing && (S.tx.get(S.editing)||{}).status === ST_WAIT ? 'ตรวจยอดแล้วกด ✓ เพื่อยืนยัน' : 'กำลังแก้ไขรายการ';
   $('btnSave').setAttribute('aria-label', editing ? 'บันทึกการแก้ไข' : 'บันทึก');
-  $('amtCat').innerHTML = isTrf ? esc(S.wallet + ' → ' + S.toWallet) : S.cat ? '<i>' + catIcon(S.cat, S.type) + '</i>' + esc(S.cat) : 'เลือกหมวดด้านบน';
+  $('amtCat').innerHTML = isTrf ? esc(S.wallet + ' → ' + S.toWallet) : S.cat ? `<i style="--c:${esc(catColor(S.cat, S.type))}">${catIcon(S.cat, S.type)}</i>` + esc(S.cat) : 'เลือกหมวด';
   $('pad').dataset.type = S.type;
   const d = $('date').value || today(), tm = $('time').value;
   $('dateLbl').textContent = (d === today() ? 'วันนี้' : dm(+d.slice(8), +d.slice(5,7))) + (tm ? ' ' + tm : '');
   updateAmt();
-  const td = today(), mo = td.slice(0,7); let dExp = 0, mExp = 0, mInc = 0;
-  liveTx().forEach(t => { if (t.type === T_EXP) { if (t.date === td) dExp += t.amount; if (t.date.startsWith(mo)) mExp += t.amount; } if (t.type === T_INC && t.date.startsWith(mo)) mInc += t.amount; });
-  $('todayTotals').innerHTML = `<div><span>วันนี้จ่าย</span><b class="exp">${baht(dExp)}</b></div><div><span>${TH_MONTHS[+mo.slice(5)-1]} จ่าย</span><b class="exp">${baht(mExp)}</b></div><div><span>${TH_MONTHS[+mo.slice(5)-1]} รับ</span><b class="inc">${baht(mInc)}</b></div>`;
 }
 // แป้นตัวเลขในแอป: บวกลบได้ เช่น 120+35-10
 function updateAmt(){
@@ -1019,6 +1027,10 @@ function renderGoals(){
     const sub = done ? 'ถึงเป้าแล้ว 🎉' : 'อีก ' + baht(st.left) + (g.due ? (g.due < today() ? ' · เลยกำหนด ' + dayLabel(g.due) : ' · ออมเดือนละ ' + baht(st.perMonth) + ' ถึง ' + dayLabel(g.due)) : '');
     return `<button type="button" class="goal${done ? ' done' : ''}" data-goal="${esc(g.id)}"><div class="bl"><b>${esc(g.name)}</b><span>${esc(baht(st.have))} / ${esc(baht(g.target))}</span></div><div class="track"><div class="fill" style="width:${st.pct.toFixed(1)}%"></div></div><small>${esc(g.wallet)} · ${esc(sub)}</small></button>`; }).join('')
     : '<div class="empty">ยังไม่มีเป้าหมาย เช่น เงินสำรองฉุกเฉิน เที่ยวญี่ปุ่น ผูกกับกระเป๋าออมเพื่อดูความคืบหน้า</div>';
+  // หน้าแรก: แบบย่อใต้กล่อง AI ถ้ายังไม่มีเป้าหมายเหลือแค่ปุ่มข้อความเล็กๆ
+  $('homeGoals').innerHTML = gs.length ? `<div class="sechead"><h2 class="sub">เป้าหมายออม</h2><button type="button" class="linkbtn" data-newgoal="1" aria-label="เพิ่มเป้าหมาย">+ เพิ่ม</button></div><div class="hgl">${gs.map(g => { const st = goalStat(g, bal);
+    return `<button type="button" class="goal mini${st.left <= 0 ? ' done' : ''}" data-goal="${esc(g.id)}"><div class="bl"><b>${esc(g.name)}</b><span>${esc(baht(st.have))} / ${esc(baht(g.target))} · ${Math.floor(st.pct)}%</span></div><div class="track"><div class="fill" style="width:${st.pct.toFixed(1)}%"></div></div></button>`; }).join('')}</div>`
+    : '<button type="button" class="goalnew" data-newgoal="1">+ เพิ่มเป้าหมายออม</button>';
 }
 function goalDialog(id){
   const g = id ? S.goals.get(id) : null; const ws = walletList();
@@ -1085,16 +1097,24 @@ function renderHistory(){
 }
 
 /* ---------- UI: หน้าแรก ---------- */
+// การ์ดใบสุดท้าย (เมนูแบบปุ่มบวกกลาง): สร้างกระเป๋า สลับลำดับ และเข้าหน้ากระเป๋าทั้งหมด
+const HOME_ADD = `<div class="hslide hadd"><button type="button" class="haddmain" data-wact="add"><b>+</b><span>สร้างกระเป๋าใหม่</span></button><div class="haddrow"><button type="button" data-wact="order">⇅ สลับลำดับ</button><button type="button" data-go="wallets">จัดการกระเป๋า</button></div></div>`;
+// ปุ่ม "ประจำ" ใต้การ์ด: จำนวนที่ตั้งไว้ และงวดที่รอยืนยันหรืองวดถัดไป
+function recTile(){
+  const n = [...S.rec.values()].filter(r => !r.off).length, w = waitingTx().length, up = w ? null : upcoming(31)[0];
+  return `<button type="button" class="hsh hsh-rec${w ? ' dot' : ''}" data-go="rec"><img src="icons/fe/calendar.webp" alt="" width="40" height="40"><span><small>รายการประจำ</small><b>${n ? n + ' รายการ' : 'ตั้งรายการ'}</b><em>${w ? 'รอยืนยัน ' + w : up ? 'ถัดไป ' + dm(+up.d.slice(8), +up.d.slice(5, 7)) : 'รายเดือน / ล่วงหน้า'}</em></span></button>`;
+}
 function renderHome(){
   const mo = today().slice(0, 7), ws = walletList(), b = balances();
   $('bookBtn').innerHTML = `<span>${esc(curBook().name)}</span><i>▾</i>`;
   if (!ws.length) { $('homeCar').innerHTML = '<div class="hero"><span>ยังไม่มีกระเป๋า</span><button type="button" class="hwal" data-go="wallets"><span>เพิ่มกระเป๋า</span><i>›</i></button></div>'; $('homeDots').innerHTML = ''; }
   else {
     let idx = ws.findIndex(w => w.id === S.homeWal); if (idx < 0) { idx = 0; S.homeWal = ws[0].id; }
+    const addCard = navCenter(), onAdd = addCard && !!S.homeAdd, pos = onAdd ? ws.length : idx, last = ws.length - (addCard ? 0 : 1);
     const per = new Map(ws.map(w => [w.name, { mi: 0, mx: 0, dx: 0 }]));
     liveTx().forEach(t => { if (!t.date.startsWith(mo)) return; const p = per.get(t.wallet); if (!p) return;
       if (t.type === T_INC) p.mi += t.amount; if (t.type === T_EXP) { p.mx += t.amount; if (t.date === today()) p.dx += t.amount; } });
-    const sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id))).join('|');
+    const sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id))).join('|') + (addCard ? '|+' : '');
     const car = $('homeCar');
     if (car.dataset.sig !== sig) {
       car.dataset.sig = sig;
@@ -1102,24 +1122,24 @@ function renderHome(){
         const val = { mi: p.mi, mx: p.mx, dx: p.dx, net: p.mi - p.mx, op: w.opening || 0 };
         const figs = cf.show.filter(k => CARD_FIGS[k]).slice(0, 3);
         return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-          <span>${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}">${cf.hide ? '฿ ••••' : esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
-          ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CARD_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(baht(val[k]))}</b></div>`).join('')}</div>` : ''}</div>`; }).join('');
-      requestAnimationFrame(() => { car.scrollLeft = idx * car.clientWidth; });
+          <span>${wicHtml(w)}${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}">${cf.hide ? '฿ ••••' : esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
+          ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CARD_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(baht(val[k]))}</b></div>`).join('')}</div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
+      requestAnimationFrame(() => { car.scrollLeft = pos * car.clientWidth; });
     }
     { const th = cardCfg(ws[idx].id).theme || 'navy'; document.body.dataset.tint = isHex(th) ? 'custom' : th;
       if (isHex(th)) { document.body.style.setProperty('--t1', th); document.body.style.setProperty('--t2', th); } else { document.body.style.removeProperty('--t1'); document.body.style.removeProperty('--t2'); } }
-    $('homeDots').innerHTML = ws.length > 1 ? ws.map((w, i) => `<button type="button" class="${i === idx ? 'on' : ''}" data-hw="${i}" aria-label="${esc(w.name)}"></button>`).join('') : '';
-    $('carPrev').hidden = idx === 0; $('carNext').hidden = idx >= ws.length - 1;
+    $('homeDots').innerHTML = last > 0 ? ws.map((w, i) => `<button type="button" class="${i === pos ? 'on' : ''}" data-hw="${i}" aria-label="${esc(w.name)}"></button>`).join('') + (addCard ? `<button type="button" class="dplus${onAdd ? ' on' : ''}" data-hw="${ws.length}" aria-label="สร้างกระเป๋าใหม่">+</button>` : '') : '';
+    $('carPrev').hidden = pos === 0; $('carNext').hidden = pos >= last;
   }
   const sh = [...S.shared.values()].filter(x => !x.hidden);
-  $('homeShared').innerHTML = sh.length ? `<div class="hshared">${sh.map(x => { const w = shGet(x.id), c = shCalc(w), u = unread(w) + newTx(w).length;
+  $('homeShared').innerHTML = sh.length || navCenter() ? `<div class="hshared">${navCenter() ? recTile() : ''}${sh.map(x => { const w = shGet(x.id), c = shCalc(w), u = unread(w) + newTx(w).length;
     const debt = c.kind === SK_DEBT;
     return `<button type="button" class="hsh ${debt ? 'hsh-debt' : 'hsh-pool'}${u ? ' dot' : ''}" data-shopen="${esc(x.id)}"><img src="icons/fe/${debt ? 'handshake' : 'people-hugging'}.webp" alt="" width="40" height="40"><span><small>${esc(x.name)}</small><b>${esc(baht(c.bal))}</b><em>${debt ? 'บัญชีหนี้' : 'กองกลาง'}</em></span></button>`; }).join('')}</div>` : '';
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
   $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
   const recent = liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
   renderAsk();
-  $('homeList').innerHTML = recent.length ? itemsHtml(recent) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + มุมขวาล่างเพื่อเริ่มบันทึก</div>';
+  $('homeList').innerHTML = recent.length ? itemsHtml(recent) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + เพื่อเริ่มบันทึก</div>';
 }
 /* ---------- ถามผู้ช่วย Gemini ที่หน้าแรก ---------- */
 // ส่งไปเฉพาะตัวเลขสรุป (รายเดือน รายหมวด กระเป๋า งบ) ไม่ส่งรายการทีละรายการ
@@ -1174,7 +1194,7 @@ function renderAsk(){
   if (el.dataset.on === String(on) && el.innerHTML) return; el.dataset.on = String(on);
   el.innerHTML = on ? `<div class="askhead"><img src="icons/fe/sparkles.webp" alt="" width="32" height="32"><div><h2>ถามผู้ช่วย AI</h2><small>ดูจากตัวเลขสรุปของคุณ ตอบเป็นภาษาของแอป</small></div></div>
     <div class="askchips">${ASK_CHIPS.map(c => `<button type="button" class="chip" data-ask="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-    <form class="quick" id="askForm" autocomplete="off"><input id="askIn" enterkeyhint="send" placeholder="พิมพ์หรือพูดถามเรื่องเงินของคุณ" aria-label="ถามผู้ช่วย AI"><button type="button" id="askMic" class="mic" aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="go" aria-label="ถาม">ถาม</button></form>
+    <form class="quick" id="askForm" autocomplete="off"><input id="askIn" enterkeyhint="send" placeholder="พิมพ์ถามเรื่องเงินของคุณ" aria-label="ถามผู้ช่วย AI"><button type="button" id="askMic" class="mic"${SHOW_MIC ? '' : ' hidden'} aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="go" aria-label="ถาม">ถาม</button></form>
     <div id="askOut" class="askout" hidden></div>`
     : `<button type="button" class="askconnect" data-askconnect="1"><span>ถามผู้ช่วย AI เรื่องเงินของคุณ</span><small>เชื่อม Gemini ด้วย key ฟรีของคุณเอง</small><i>›</i></button>`;
   if (!on) return;
@@ -1202,29 +1222,40 @@ function cardDialog(id){
   dialog(`<h3>ปรับแต่งการ์ด “${esc(w.name)}”</h3>
     <div><span class="lbl2">สี</span><div class="themes">${CARD_THEMES.map(([k, n]) => `<label class="th card-${k}"><input type="radio" name="theme" value="${k}"${c.theme === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
       <details class="cpdet"${isHex(c.theme) ? ' open' : ''}><summary>หรือเลือกสีเอง (สีเต็ม ไม่ซีด)</summary>${colorPickerHtml('ccolor', isHex(c.theme) ? c.theme : '')}</details></div>
+    <label class="chk"><input type="checkbox" name="wicon"${c.noIcon ? '' : ' checked'}> แสดงไอคอนหน้าชื่อกระเป๋า</label>
+    <details class="cpdet" id="wicDet"${c.noIcon ? ' hidden' : ''}><summary><i class="wic" id="wicPrev">${iconHtml(walletIcon(w))}</i> เปลี่ยนไอคอนหน้าชื่อ</summary>${pickerHtml(walletIcon(w), isHex(c.theme) ? c.theme : '#3b6fd8')}</details>
     <div><span class="lbl2">ตัวน้องบนการ์ด</span><div class="pets"><label class="pet"><input type="radio" name="pet" value="none"${cardPet(id, c) ? '' : ' checked'}><span class="pnone">ไม่มี</span></label>${CARD_PETS.map(k => `<label class="pet"><input type="radio" name="pet" value="${k}"${cardPet(id, c) === k ? ' checked' : ''}><img src="icons/fe/${k}.webp" alt="${k}" width="44" height="44"></label>`).join('')}</div></div>
     <label><span>ข้อความบนการ์ด (เว้นว่าง = ชื่อกระเป๋า)</span><input name="label" maxlength="30" value="${esc(c.label)}"></label>
     <div><span class="lbl2">ตัวเลขที่จะโชว์ (เลือกได้สูงสุด 3)</span>${Object.entries(CARD_FIGS).map(([k, n]) => `<label class="chk"><input type="checkbox" name="show" value="${k}"${c.show.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" name="hide"${c.hide ? ' checked' : ''}> ซ่อนตัวเลข (เวลาเปิดแอปต่อหน้าคนอื่น)</label>
     ${walletList().length > 1 ? '<button class="btn ghost wide" value="order" formnovalidate>⇅ เรียงลำดับบัตร</button>' : ''}
     <div class="dact"><button class="btn" value="reset" formnovalidate>ค่าเริ่มต้น</button><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
-    if (v === 'reset') { localStorage.removeItem(cardKey(id)); renderHome(); return; }
+    if (v === 'reset') { localStorage.removeItem(cardKey(id)); renderAll(); return; }
     if (v === 'order') return orderWalletsDialog();
     if (v !== 'ok') return;
+    const icon = f.icon.value.trim();
     const show = [...f.querySelectorAll('[name=show]:checked')].map(x => x.value).slice(0, 3);
-    localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || (isHex(f.ccolor.value) ? f.ccolor.value : 'navy'), show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '' }));
-    renderHome(); toast('บันทึกแล้ว');
+    localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || (isHex(f.ccolor.value) ? f.ccolor.value : 'navy'), show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '', icon: icon === walletIconAuto(w) ? '' : icon, noIcon: !f.wicon.checked }));
+    renderAll(); toast('บันทึกแล้ว');
   });
-  const f = $('dlgForm'); bindColorPicker(f, () => f.querySelectorAll('[name=theme]').forEach(x => { x.checked = false; }));
+  const f = $('dlgForm'); bindPicker(f);
+  f.wicon.onchange = () => { $('wicDet').hidden = !f.wicon.checked; };
+  const icPrev = () => { $('wicPrev').innerHTML = iconHtml(f.icon.value); };
+  $('wicDet').addEventListener('click', () => setTimeout(icPrev)); $('wicDet').addEventListener('input', () => setTimeout(icPrev));
+  $('wicDet').addEventListener('toggle', () => { const g = $('pkGrid'), on = g.querySelector('.on'); if (on) g.scrollTop = on.offsetTop - g.offsetTop - 40; });
+  bindColorPicker(f, () => f.querySelectorAll('[name=theme]').forEach(x => { x.checked = false; }));
   f.addEventListener('change', e => { if (e.target.name === 'theme') f.ccolor.value = ''; });
   f.addEventListener('change', e => { if (e.target.name !== 'show') return; const on = f.querySelectorAll('[name=show]:checked'); if (on.length > 3) { e.target.checked = false; toast('เลือกได้สูงสุด 3 ตัว'); } });
 }
 // เลื่อนการ์ดกระเป๋า: นิ้วปัด (มือถือ) หรือลูกศร/จุด (คอม)
-function homeGo(i){ const ws = walletList(); if (!ws[i]) return; const car = $('homeCar'); car.scrollTo({ left: i * car.clientWidth, behavior: 'smooth' }); }
+const homePos = () => navCenter() && S.homeAdd ? walletList().length : walletList().findIndex(w => w.id === S.homeWal);
+function homeGo(i){ if (i < 0 || i > walletList().length - (navCenter() ? 0 : 1)) return; const car = $('homeCar'); car.scrollTo({ left: i * car.clientWidth, behavior: 'smooth' }); }
 function homeScrolled(){
   const car = $('homeCar'), ws = walletList(); if (!ws.length || !car.clientWidth) return;
-  const i = Math.max(0, Math.min(ws.length - 1, Math.round(car.scrollLeft / car.clientWidth)));
+  const raw = Math.round(car.scrollLeft / car.clientWidth), i = Math.max(0, Math.min(ws.length - 1, raw));
+  const add = navCenter() && raw >= ws.length, was = !!S.homeAdd; S.homeAdd = add;
   if (ws[i].id !== S.homeWal) { S.homeWal = ws[i].id; localStorage.setItem('homeWal', S.homeWal); S.wallet = ws[i].name; renderHome(); }
+  else if (add !== was) renderHome();
 }
 
 /* ---------- UI: กระเป๋า ---------- */
@@ -1232,7 +1263,7 @@ function renderWallets(){
   const b = balances(); const ws = walletList();
   $('walletTotal').textContent = baht(ws.reduce((a,w) => a + (b.get(w.name)||0), 0));
   $('walletList').innerHTML = ws.map(w => { const v = b.get(w.name)||0;
-    return `<div class="wal"><span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button></div>`; }).join('')
+    return `<div class="wal">${wicHtml(w)}<span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button></div>`; }).join('')
     || '<div class="empty">ยังไม่มีกระเป๋า</div>';
   $('btnOrderWallets').hidden = ws.length < 2;
   renderGoals();
@@ -1279,7 +1310,8 @@ function addWalletDialog(){
     if ([...S.wallets.values()].some(w => w.name === name)) { toast('มีกระเป๋าชื่อนี้แล้ว'); return; }
     const opening = f.opening.value.trim() ? parseAmount(f.opening.value.replace(/^-/,'')) * (f.opening.value.trim().startsWith('-') ? -1 : 1) : 0;
     const order = Math.max(0, ...[...S.wallets.values()].map(w => w.order)) + 1;
-    await saveObj('wallets', { id: uid(), name, type: f.type.value, opening: isFinite(opening) ? opening : 0, order, hidden: false });
+    const id = uid(); if (S.view === 'home') { S.homeWal = id; S.homeAdd = false; localStorage.setItem('homeWal', id); } // สร้างจากหน้าแรก: เลื่อนไปการ์ดใบใหม่
+    await saveObj('wallets', { id, name, type: f.type.value, opening: isFinite(opening) ? opening : 0, order, hidden: false });
     renderAll(); toast('เพิ่มกระเป๋าแล้ว');
   });
 }
@@ -1302,9 +1334,10 @@ function adjustDialog(wid){
 const isHex = v => /^#[0-9a-f]{6}$/i.test(String(v || ''));
 function hslHex(h, sat, l){ sat /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = sat * Math.min(l, 1 - l);
   const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0'); return '#' + f(0) + f(8) + f(4); }
-const CP_GRID = (() => { const out = []; for (let i = 0; i < 12; i++) { const v = Math.round(255 - i * 255 / 11).toString(16).padStart(2, '0'); out.push('#' + v + v + v); }
-  const hues = [200, 220, 248, 275, 330, 8, 22, 36, 46, 58, 70, 100], ls = [16, 23, 31, 40, 50, 60, 70, 79, 87, 94];
-  ls.forEach(l => hues.forEach(h => out.push(hslHex(h, l > 85 ? 80 : 75, l)))); return out; })();
+// ตารางสี: แถวแรกสีสด 100% ไล่อ่อนลง แล้วค่อยสีเข้ม แถวสุดท้ายขาวถึงดำ
+const CP_GRID = (() => { const out = [], hues = [0, 18, 34, 48, 75, 130, 165, 187, 207, 228, 268, 318];
+  [50, 60, 70, 80, 90, 40, 30].forEach(l => hues.forEach(h => out.push(hslHex(h, 100, l))));
+  for (let i = 0; i < 12; i++) { const v = Math.round(255 - i * 255 / 11).toString(16).padStart(2, '0'); out.push('#' + v + v + v); } return out; })();
 const lumOf = hex => { const c = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
 const inkOn = hex => isHex(hex) && lumOf(hex) > .45 ? '#0b1433' : '#ffffff';
 const recentColors = () => { try { return JSON.parse(localStorage.getItem('recentColors') || '[]').filter(isHex).slice(0, 6); } catch { return []; } };
@@ -1329,21 +1362,35 @@ function bindColorPicker(f, onPick){
 }
 const cardBg = th => isHex(th) ? ` card-custom${lumOf(th) > .45 ? ' light' : ''}" style="--g:linear-gradient(135deg,color-mix(in oklab,${th} 78%,#000) 0%,${th} 55%,color-mix(in oklab,${th} 82%,#fff) 100%)` : ` card-${th}`;
 // ตัวเลือกไอคอน: เลื่อนดูทั้งหมดในหน้าเดียว มีหัวกลุ่ม (เก็บค่าไว้ใน input ชื่อ icon ของฟอร์ม)
-function pickerHtml(cur){
+const LI_COLORS = ['', '#ffffff', '#ff0000', '#ff6a00', '#ffcc00', '#00c853', '#00c2d1', '#0066ff', '#7a00ff', '#ff00a8'];
+function pickerHtml(cur, col){
   return `<input type="hidden" name="icon" value="${esc(cur||'')}">
-    <div class="pk"><div class="pkcur"><i class="ic big" id="pkPrev">${cur ? iconHtml(cur) : '?'}</i><input name="emoji" maxlength="8" placeholder="หรือพิมพ์อีโมจิเอง" aria-label="อีโมจิ"></div>
-    <div class="pkgrid" id="pkGrid">${FE_GROUPS.map(g => `<div class="pkh">${esc(g.name)}</div>` + g.icons.map(k => `<button type="button" data-ic="fe:${k}" class="${cur === 'fe:' + k ? 'on' : ''}" aria-label="${esc(k.replace(/-/g,' '))}">${iconHtml('fe:' + k)}</button>`).join('')).join('')}</div></div>`;
+    <div class="pk"><div class="pkcur"><i class="ic" id="pkPrev" style="--c:${esc(isHex(col) ? col : '#5a6390')}">${cur ? iconHtml(cur) : '?'}</i><input name="emoji" maxlength="8" placeholder="หรือพิมพ์อีโมจิเอง" aria-label="อีโมจิ"></div>
+    <div class="seg pkseg" id="pkSeg"><button type="button" data-pk="fe">ปัจจุบัน</button><button type="button" data-pk="li">มินิมอล</button></div>
+    <div class="lcol" id="pkCol" hidden><small>สีเส้น</small>${LI_COLORS.map(x => `<button type="button" data-lc="${x}" style="background:${x || '#1d2433'}" aria-label="${x ? 'สี ' + x : 'สีอัตโนมัติ'}"></button>`).join('')}<label class="cpcustom" title="เลือกสีเอง"><span>+</span><input type="color" value="#1d4ed8" aria-label="เลือกสีเอง"></label></div>
+    <div class="pkgrid" id="pkGrid"></div></div>`;
 }
+const pickerGrid = (style, cur) => (style === 'li' ? LI_GROUPS : FE_GROUPS).map(g => `<div class="pkh">${esc(g.name)}</div>` + g.icons.map(k => { const v = style + ':' + k; return `<button type="button" data-ic="${v}" class="${cur === v ? 'on' : ''}" aria-label="${esc(k.replace(/-/g,' '))}">${iconHtml(v)}</button>`; }).join('')).join('');
 function bindPicker(f){
-  const on = $('pkGrid').querySelector('.on'); if (on) requestAnimationFrame(() => { $('pkGrid').scrollTop = on.offsetTop - $('pkGrid').offsetTop - 40; });
-  $('pkGrid').onclick = e => { const b = e.target.closest('[data-ic]'); if (!b) return; f.icon.value = b.dataset.ic; f.emoji.value = '';
-    $('pkGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); $('pkPrev').innerHTML = iconHtml(b.dataset.ic); };
+  // สลับแบบไอคอน: เปิดมาที่แบบของไอคอนเดิม ถ้ายังไม่มีไอคอนใช้แบบที่เลือกดูล่าสุด
+  let lineCol = (liParse(f.icon.value) || {}).col || '';
+  const markCol = () => $('pkCol').querySelectorAll('[data-lc]').forEach(b => b.classList.toggle('on', b.dataset.lc === lineCol));
+  const setCol = x => { lineCol = x.toLowerCase(); markCol(); const li = liParse(f.icon.value); if (li) { f.icon.value = 'li:' + li.name + (lineCol ? ':' + lineCol : ''); $('pkPrev').innerHTML = iconHtml(f.icon.value); } };
+  $('pkCol').onclick = e => { const b = e.target.closest('[data-lc]'); if (b) setCol(b.dataset.lc); };
+  $('pkCol').querySelector('input').oninput = e => { e.stopPropagation(); setCol(e.target.value); };
+  const show = style => { const g = $('pkGrid'), li = liParse(f.icon.value); $('pkCol').hidden = style !== 'li'; markCol(); g.innerHTML = pickerGrid(style, li ? 'li:' + li.name : f.icon.value);
+    $('pkSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.pk === style); b.setAttribute('aria-pressed', b.dataset.pk === style); });
+    const on = g.querySelector('.on'); requestAnimationFrame(() => { g.scrollTop = on ? on.offsetTop - g.offsetTop - 40 : 0; }); };
+  const had = f.icon.value.slice(0, 3); show(had === 'li:' ? 'li' : had === 'fe:' ? 'fe' : localStorage.getItem('iconStyle') === 'li' ? 'li' : 'fe');
+  $('pkSeg').onclick = e => { const b = e.target.closest('[data-pk]'); if (!b) return; localStorage.setItem('iconStyle', b.dataset.pk); show(b.dataset.pk); };
+  $('pkGrid').onclick = e => { const b = e.target.closest('[data-ic]'); if (!b) return; f.icon.value = b.dataset.ic + (b.dataset.ic.startsWith('li:') && lineCol ? ':' + lineCol : ''); f.emoji.value = '';
+    $('pkGrid').querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); $('pkPrev').innerHTML = iconHtml(f.icon.value); };
   f.emoji.oninput = () => { const v = f.emoji.value.trim(); if (v) { f.icon.value = v; $('pkPrev').innerHTML = iconHtml(v); } };
 }
 function addCatDialog(){
   const defCol = COLORS[S.cats.size % COLORS.length];
   dialog(`<h3>เพิ่มหมวด${esc(S.type)}</h3><label><span>ชื่อหมวด</span><input name="name" required maxlength="30"></label>
-    ${pickerHtml('')}
+    ${pickerHtml('', defCol)}
     <div><span class="lbl">สีพื้นหลังช่องหมวด</span>${colorPickerHtml('color', defCol)}</div>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">เพิ่ม</button></div>`, async (v, f) => {
     if (v !== 'ok') return; const name = f.name.value.trim(); if (!name) return;
@@ -1354,7 +1401,7 @@ function addCatDialog(){
     else await saveObj('cats', { id: uid(), name, type: S.type, color: f.color.value || COLORS[all.length % COLORS.length], order, hidden: false, icon: f.icon.value.trim() });
     S.cat = name; renderEntry();
   });
-  const f = $('dlgForm'); bindPicker(f); bindColorPicker(f);
+  const f = $('dlgForm'); bindPicker(f); bindColorPicker(f, hex => $('pkPrev').style.setProperty('--c', hex));
   f.name.oninput = () => { if (f.icon.value && !f.icon.dataset.auto) return; const g = ICON_GUESS.find(([re]) => re.test(f.name.value)); f.icon.value = g ? g[1] : ''; f.icon.dataset.auto = '1'; $('pkPrev').innerHTML = g ? iconHtml(g[1]) : '?'; };
   $('pkGrid').addEventListener('click', () => { delete f.icon.dataset.auto; });
 }
@@ -1364,7 +1411,7 @@ function editCatDialog(id){
   const c = S.cats.get(id); if (!c) return;
   const used = [...S.tx.values()].filter(t => !t.deleted && t.cat === c.name && t.type === c.type).length;
   dialog(`<h3>แก้หมวด “${esc(c.name)}”</h3>
-    ${pickerHtml(catIconKey(c.name, c.type))}
+    ${pickerHtml(catIconKey(c.name, c.type), c.color)}
     <div><span class="lbl">สีพื้นหลังช่องหมวด</span>${colorPickerHtml('color', c.color)}</div>
     <p>${used ? `มี ${used} รายการที่ใช้หมวดนี้ ถ้าลบหมวด รายการเก่ายังอยู่และยังนับในสรุป แต่จะเลือกหมวดนี้ตอนบันทึกใหม่ไม่ได้` : 'ยังไม่มีรายการที่ใช้หมวดนี้'}</p>
     <div class="dact"><button class="btn danger" value="del" formnovalidate>ลบหมวด</button><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
@@ -1373,7 +1420,7 @@ function editCatDialog(id){
     await saveObj('cats', { ...c, icon: f.icon.value.trim(), color: f.color.value || c.color }); renderAll(); toast('บันทึกแล้ว');
   });
   const f = $('dlgForm'); bindPicker(f);
-  bindColorPicker(f);
+  bindColorPicker(f, hex => $('pkPrev').style.setProperty('--c', hex));
 }
 // จัดการหมวดทั้งหมดของประเภทนี้: เรียงลำดับ แก้ ลบ
 function manageCatsDialog(){
@@ -2356,14 +2403,29 @@ function renderBanners(){
 }
 function renderAll(){ renderHome(); renderEntry(); renderHistory(); renderWallets(); renderSharedList(); renderSummary(); renderRec(); if (S.view === 'shared') renderShared(); renderBadge(); renderBanners(); if (S.view === 'settings') renderSettings(); }
 
+// ปุ่มไมค์และปุ่มกล้องในแอป: ปิดไว้ก่อนเพราะบางเครื่อง (เช่น Android) ใช้ไม่ได้ เปลี่ยนเป็น true เพื่อเปิดกลับ
+const SHOW_MIC = false, SHOW_SCAN = false;
+// ตำแหน่งปุ่มบวก: 'float' = ลอยมุมขวา เมนู 6 ช่อง, 'center' = ปุ่มใหญ่กลางเมนู เหลือ 4 ช่อง
+// แบบ center: "กระเป๋า" และ "ประจำ" ออกจากเมนู เปิดจากหน้าแรกแทน (การ์ดใบสุดท้าย และปุ่มใต้การ์ด)
+const FROM_HOME = ['wallets', 'rec', 'shared'];
+const navCenter = () => localStorage.getItem('navMode') === 'center';
+function applyNav(){
+  const c = navCenter(); document.body.classList.toggle('navcenter', c);
+  $('tabAdd').hidden = !c; ['rec', 'wallets'].forEach(v => { document.querySelector(`#tabs [data-view=${v}]`).hidden = c; });
+}
+// ธีม: ว่าง = ตามเครื่อง, light, dark, sepia = ถนอมสายตา (ใช้ชุดสว่างแล้วทับด้วยสีกระดาษใน app.css)
+function applyTheme(v){
+  const r = document.documentElement; if (v === 'sepia') r.dataset.theme = v; else delete r.dataset.theme;
+  r.style.colorScheme = v === 'sepia' ? 'light' : v;
+}
 const TITLES = { home: 'หน้าแรก', entry: 'บันทึกรายการ', history: 'ประวัติ', wallets: 'กระเป๋า', summary: 'สรุป', rec: 'รายการประจำ', settings: 'ตั้งค่า' };
 function showView(v){
   S.view = v;
   if (v === 'settings') renderSettings();
   ['home','entry','history','wallets','summary','rec','shared','settings'].forEach(k => $('v-'+k).hidden = k !== v);
-  $('fab').hidden = v !== 'home' && v !== 'history'; $('btnBack').hidden = v !== 'entry'; $('tabs').hidden = v === 'entry';
+  const c = navCenter(); $('fab').hidden = c || (v !== 'home' && v !== 'history'); $('btnBack').hidden = !(v === 'entry' || (c && FROM_HOME.includes(v))); $('tabs').hidden = v === 'entry';
   document.body.classList.toggle('entrymode', v === 'entry');
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'shared' ? 'wallets' : v)));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === (c && FROM_HOME.includes(v) ? 'home' : v === 'shared' ? 'wallets' : v)));
   $('viewTitle').textContent = TITLES[v] || '';
   setChatPoll();
 }
@@ -2379,8 +2441,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.17.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.18.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'เป้าหมายออมแสดงที่หน้าแรก ใต้กล่องผู้ช่วย AI', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น กระเป๋าเลื่อนซ้ายขวาได้เหนือแป้น', 'ช่องหมวดกรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด อ่านชื่อหมวดง่ายขึ้น', 'ไอคอนมินิมอลเลือกสีเส้นได้', 'โหมดมืดสว่างขึ้น และสีช่องหมวดสดขึ้นทุกธีม', 'เลือกไอคอนหน้าชื่อบนการ์ดกระเป๋าได้ที่ฟันเฟือง หน้าบันทึกใช้ไอคอนเดียวกัน หรือไม่แสดงไอคอนก็ได้', 'ตารางเลือกสีเป็นสีสดเต็ม 100%']],
   ['0.17.0', '22 ธ.ค. 2569', ['เลือกสีได้ทุกสี ทั้งบัตรและช่องหมวด จากตารางสีแบบ iPhone สีที่ใช้ล่าสุด หรือวงล้อสี แสดงสีเต็มไม่ซีด', 'ตัวเลือกไอคอนเลื่อนดูทั้งหมดในหน้าเดียว ไม่ต้องกดแยกกลุ่ม']],
   ['0.16.2', '21 ธ.ค. 2569', ['ลบบัญชีแล้วหายไปจริง: Google Sheet ของบัญชีนั้นถูกย้ายไปถังขยะใน Drive (กู้คืนได้ภายใน 30 วัน) และบัญชีไม่กลับมาในรายชื่ออีก', 'บัญชีที่ชีตอยู่ในถังขยะของ Drive จะหายจากรายชื่อบัญชีในเครื่องอื่นด้วย', 'ชื่อบนบัตรหน้าแรกตัวใหญ่ขึ้น', 'เรียงลำดับบัตรหน้าแรกได้ ที่หน้ากระเป๋าหรือฟันเฟืองบนบัตร']],
   ['0.16.1', '21 ธ.ค. 2569', ['บัตรหน้าแรกไล่สีสวยขึ้น มีลวดลายเส้นวงโค้ง ประกายระยิบ และแสงวาบผ่านบัตร (ปิดการเคลื่อนไหวได้ตามการตั้งค่าเครื่อง)']],
@@ -2540,7 +2603,7 @@ async function switchBook(id){
 // ลิงก์เปิดชีต: ระบุบัญชี Google ที่ใช้ในแอป (authuser) ถ้าเบราว์เซอร์ล็อกอินไว้หลายบัญชี Google จะเปิดด้วยบัญชีที่ถูก ไม่ขึ้นหน้าขอสิทธิ์
 const sheetUrl = id => 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/edit' + (S.email ? '?authuser=' + encodeURIComponent(S.email) : '');
 // หน้าตั้งค่า (แท็บล่างสุด) รวมทุกอย่างที่เคยอยู่ในเมนู ⋯ จัดเป็นกลุ่ม
-const SET_IC = { theme: '🌓', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
+const SET_IC = { theme: '🌓', nav: '➕', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
 const setRow = (k, label, val) => `<button type="button" class="srow" data-set="${k}"><span class="sic">${SET_IC[k] || ''}</span><span class="slab">${label}</span>${val ? `<span class="sval">${val}</span>` : ''}<span class="schev">›</span></button>`;
 const setLink = (k, label, href) => `<a class="srow" href="${esc(href)}" target="_blank" rel="noopener"><span class="sic">${SET_IC[k]}</span><span class="slab">${label}</span><span class="schev">↗</span></a>`;
 async function renderSettings(){
@@ -2567,9 +2630,12 @@ async function renderSettings(){
       ${g ? `${setRow('backup', 'สำรองข้อมูลตอนนี้', bkLast ? esc(bkLast) : '')}
       ${setRow('restore', 'กู้คืนข้อมูลสำรอง')}
       <label class="srow"><span class="sic">${SET_IC.auto}</span><span class="slab">สำรองอัตโนมัติวันละครั้ง</span><input type="checkbox" class="sw" id="autoBk" ${bkAuto ? 'checked' : ''}></label>` : ''}</div>
+    <h4 class="shead">หน้าตา</h4><div class="sgroup">
+      <label class="srow"><span class="sic">${SET_IC.theme}</span><span class="slab">ธีม</span><select id="themeSel">${[['', 'ตามเครื่อง'], ['light', 'สว่าง'], ['sepia', 'ถนอมสายตา'], ['dark', 'มืด']].map(([k, v]) => `<option value="${k}"${k === (localStorage.getItem('theme') || '') ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <div class="srow snav"><span class="sic">${SET_IC.nav}</span><span class="slab">ตำแหน่งปุ่มบวก</span></div>
+      <div class="navpick" id="navPick" role="group" aria-label="ตำแหน่งปุ่มบวก">${[['float', 'ลอยมุมขวา', 6], ['center', 'ใหญ่ตรงกลาง', 4]].map(([k, n, m]) => `<button type="button" data-nav="${k}" class="${(k === 'center') === navCenter() ? 'on' : ''}" aria-pressed="${(k === 'center') === navCenter()}"><span class="npv ${k}"><b>+</b>${'<i></i>'.repeat(m)}</span>${n}</button>`).join('')}</div></div>
     <h4 class="shead">แอป</h4><div class="sgroup">
       <label class="srow"><span class="sic">${SET_IC.lang}</span><span class="slab">ภาษา</span><select id="langSel">${Object.entries(I18.LANGS).map(([k, v]) => `<option value="${k}"${k === I18.LANG ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="srow"><span class="sic">${SET_IC.theme}</span><span class="slab">ธีม</span><select id="themeSel">${[['', 'ตามเครื่อง'], ['light', 'สว่าง'], ['dark', 'มืด']].map(([k, v]) => `<option value="${k}"${k === (localStorage.getItem('theme') || '') ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       ${'Notification' in window && Notification.permission !== 'granted' && g ? setRow('notif', 'เปิดแจ้งเตือนบนเครื่อง') : ''}
       ${setRow('news', 'มีอะไรใหม่', APP_VERSION)}
       ${feedbackForm() ? setRow('feedback', 'ส่งฟีดแบ็ก / แจ้งปัญหา') : ''}
@@ -2579,7 +2645,8 @@ async function renderSettings(){
     <div class="sgroup"><button type="button" class="srow sdanger" data-set="signout"><span class="slab">${g ? 'ออกจากระบบ' : 'ล้างข้อมูลในเครื่องนี้'}</span></button></div>
     <p class="sver">เวอร์ชัน ${APP_VERSION} <span class="beta">${APP_STAGE}</span></p>`;
   const ab = $('autoBk'); if (ab) ab.onchange = () => { kv.set('autoBackup', ab.checked); toast(ab.checked ? 'เปิดสำรองอัตโนมัติแล้ว' : 'ปิดสำรองอัตโนมัติแล้ว'); };
-  const th = $('themeSel'); if (th) th.onchange = () => { const v = th.value; if (v) localStorage.setItem('theme', v); else localStorage.removeItem('theme'); document.documentElement.style.colorScheme = v; };
+  const th = $('themeSel'); if (th) th.onchange = () => { const v = th.value; if (v) localStorage.setItem('theme', v); else localStorage.removeItem('theme'); applyTheme(v); };
+  $('navPick').onclick = e => { const b = e.target.closest('[data-nav]'); if (!b) return; localStorage.setItem('navMode', b.dataset.nav); applyNav(); S.homeAdd = false; renderHome(); showView('settings'); };
   const ls = $('langSel'); if (ls) ls.onchange = () => { sessionStorage.setItem('reopen', 'settings'); I18.setLang(ls.value); }; // เปลี่ยนภาษาแล้วกลับมาหน้าตั้งค่าเดิม
 }
 function settingsAction(v){
@@ -2651,8 +2718,10 @@ function bind(){
   $('keys').onclick = e => { const b = e.target.closest('[data-k]'); if (b) pressKey(b.dataset.k); };
   $('amount').addEventListener('input', updateAmt);
   $('quickForm').onsubmit = e => { e.preventDefault(); runQuick(); };
-  $('btnMic').onclick = micToggle;
-  $('btnScan').onclick = scanStart;
+  $('btnMic').onclick = micToggle; $('btnMic').hidden = !SHOW_MIC;
+  $('btnScan').onclick = scanStart; $('btnScan').hidden = !SHOW_SCAN;
+  showQuick(); $('btnQuickOpen').onclick = () => { const on = $('quickForm').hidden; localStorage.setItem('quickOpen', on ? '1' : '0'); showQuick(); if (on) { window.scrollTo(0,0); $('quick').focus(); } };
+  applyNav();
   // ช่องบันทึกด่วนเป็นหลายบรรทัด (รับข้อความสแกนได้) กด Enter = กรอก, Shift+Enter = ขึ้นบรรทัดใหม่
   const qa = $('quick'), qGrow = () => { qa.style.height = 'auto'; qa.style.height = Math.min(qa.scrollHeight, 160) + 'px'; };
   qa.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); runQuick(); } });
@@ -2669,6 +2738,7 @@ function bind(){
   ['pointerup','pointerleave','pointercancel'].forEach(ev => $('cats').addEventListener(ev, () => clearTimeout(lpT)));
   $('cats').addEventListener('contextmenu', e => { if (e.target.closest('[data-cat]')) e.preventDefault(); });
   $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (lpDone) { lpDone = false; return; } if (b.dataset.addcat) return addCatDialog(); if (b.dataset.mcat) return manageCatsDialog(); S.cat = b.dataset.cat; renderEntry(); };
+  $('walletChips').addEventListener('wheel', e => { const b = $('walletChips'); if (b.scrollWidth <= b.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); b.scrollLeft += e.deltaY; }, { passive: false }); // คอม: หมุนล้อเมาส์เพื่อเลื่อน
   $('walletChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.wallet = b.dataset.w; renderEntry(); };
   $('toWalletChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.toWallet = b.dataset.tw; renderEntry(); };
   $('btnSave').onclick = saveEntry;
@@ -2676,19 +2746,21 @@ function bind(){
   $('btnCancelEdit').onclick = () => { resetForm(); renderEntry(); };
   $('btnDelete').onclick = () => { const id = S.editing; if (!id) return; const t = S.tx.get(id);
     dialog(`<h3>ลบรายการนี้?</h3><p>${esc(t.cat || t.type)} ${esc(baht(t.amount))} · ${esc(dayLabel(t.date))}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v => { if (v === 'yes') deleteTx(id); }); };
-  $('fab').onclick = () => { resetForm(); const hw = S.wallets.get(S.homeWal); if (hw && S.view === 'home') S.wallet = hw.name; openEntry(); renderEntry(); };
+  $('fab').onclick = $('tabAdd').onclick = () => { resetForm(); const hw = S.wallets.get(S.homeWal); if (hw && S.view === 'home') S.wallet = hw.name; openEntry(); renderEntry(); };
   let carT = null; $('homeCar').addEventListener('scroll', () => { clearTimeout(carT); carT = setTimeout(homeScrolled, 120); }, { passive: true });
-  $('carPrev').onclick = () => homeGo(walletList().findIndex(w => w.id === S.homeWal) - 1);
-  $('carNext').onclick = () => homeGo(walletList().findIndex(w => w.id === S.homeWal) + 1);
+  $('carPrev').onclick = () => homeGo(homePos() - 1);
+  $('carNext').onclick = () => homeGo(homePos() + 1);
   $('homeDots').onclick = e => { const d = e.target.closest('[data-hw]'); if (d) homeGo(+d.dataset.hw); };
   $('bookBtn').onclick = bookDialog;
   window.addEventListener('resize', () => { const car = $('homeCar'); car.dataset.sig = ''; if (S.view === 'home') renderHome(); });
-  $('btnBack').onclick = () => { if (S.editing) resetForm(); closeEntry(); };
+  $('btnBack').onclick = () => { if (S.view !== 'entry') { showView('home'); renderHome(); renderBanners(); window.scrollTo(0,0); return; } if (S.editing) resetForm(); closeEntry(); };
   document.addEventListener('click', e => {
     const it = e.target.closest('[data-tx]'); if (it) return startEdit(it.dataset.tx);
     const ak = e.target.closest('[data-ask]'); if (ak) { runAsk({ text: ak.dataset.ask }); return; }
     if (e.target.closest('[data-askconnect]')) { geminiDialog(); return; }
-    const go = e.target.closest('[data-go]'); if (go) { showView(go.dataset.go); window.scrollTo(0,0); return; }
+    const go = e.target.closest('[data-go]'); if (go) { showView(go.dataset.go); renderBanners(); window.scrollTo(0,0); return; }
+    const wa = e.target.closest('[data-wact]'); if (wa) return wa.dataset.wact === 'add' ? addWalletDialog() : orderWalletsDialog();
+    if (e.target.closest('[data-newgoal]')) return goalDialog(null);
     const so = e.target.closest('[data-shopen]'); if (so) return openShared(so.dataset.shopen);
     const mb = e.target.closest('[data-month]'); if (mb) { const [y,m] = S.month.split('-').map(Number); const d = new Date(y, m-1 + (+mb.dataset.month), 1); S.month = d.getFullYear()+'-'+pad(d.getMonth()+1); renderHistory(); renderSummary(); return; }
     const dy = e.target.closest('[data-day]'); if (dy) { S.histDay = S.histDay === dy.dataset.day ? '' : dy.dataset.day; return renderHistory(); }
@@ -2707,7 +2779,7 @@ function bind(){
     if (e.target.closest('#btnShManage')) return shManageDialog(S.shOpen);
     const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'signin') startGoogle(); if (a === 'relogin') auth.login(); if (a === 'retry') scheduleSync(0); if (a === 'gorec') { showView('rec'); renderBanners(); window.scrollTo(0,0); } }
   });
-  $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; showView(b.dataset.view); renderBanners(); window.scrollTo(0,0); };
+  $('tabs').onclick = e => { const b = e.target.closest('[data-view]'); if (!b) return; showView(b.dataset.view); renderBanners(); window.scrollTo(0,0); };
   $('btnAddRec').onclick = () => recDialog(null);
   $('btnExport').onclick = exportDialog;
   $('btnBudget').onclick = budgetDialog;

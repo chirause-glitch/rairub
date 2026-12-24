@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>รายรับรายจ่าย</title>
 <meta name="theme-color" content="#0b1433">
-<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('theme');if(t==='sepia'){document.documentElement.dataset.theme=t;t='light'}if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -33,9 +33,15 @@
 <!-- แอปหลัก -->
 <div id="app" hidden>
   <header class="top">
-    <button id="btnBack" class="iconbtn back" type="button" aria-label="กลับ" hidden><b>‹</b>กลับ</button>
+    <button id="btnBack" class="iconbtn back" type="button" aria-label="กลับ" hidden><b>‹</b></button>
+    <div class="seg" id="typeSeg" role="tablist">
+      <button data-type="รายจ่าย" class="on">รายจ่าย</button>
+      <button data-type="รายรับ">รายรับ</button>
+      <button data-type="โอน">โอน</button>
+    </div>
     <h1 id="viewTitle">หน้าแรก</h1>
     <button id="syncBadge" class="badge" type="button">…</button>
+    <button id="btnQuickOpen" class="iconbtn gear" type="button" aria-label="พิมพ์บันทึกด่วน" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg></button>
   </header>
   <div id="banners"></div>
 
@@ -48,6 +54,7 @@
       <div id="homeDots" class="hdots"></div>
       <div id="homeShared"></div>
       <div id="askBox" class="askbox"></div>
+      <div id="homeGoals" class="hgoals"></div>
       <div class="sechead"><h2 class="sub" id="homeListTitle">รายการล่าสุด</h2><button type="button" class="linkbtn" data-go="history">ดูทั้งหมด</button></div>
       <div id="homeList" class="list"></div>
     </section>
@@ -55,14 +62,8 @@
 
     <!-- บันทึก -->
     <section id="v-entry" class="view">
-      <form class="quick" id="quickForm" autocomplete="off"><textarea id="quick" rows="1" enterkeyhint="go" placeholder="พิมพ์ พูด หรือสแกน เช่น ข้าว 50" aria-label="บันทึกด่วน"></textarea><button type="button" id="btnMic" class="mic" aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" id="btnScan" class="mic" aria-label="สแกนสลิปหรือใบเสร็จ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button></form>
+      <form class="quick" id="quickForm" autocomplete="off"><textarea id="quick" rows="1" enterkeyhint="go" placeholder="พิมพ์ เช่น ข้าว 50" aria-label="บันทึกด่วน"></textarea><button type="button" id="btnMic" class="mic" hidden aria-label="พูด"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" id="btnScan" class="mic" hidden aria-label="สแกนสลิปหรือใบเสร็จ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button><button class="go" id="btnQuick">กรอก</button></form>
       <p class="quickhint" id="quickHint" hidden></p>
-      <div class="seg" id="typeSeg" role="tablist">
-        <button data-type="รายจ่าย" class="on">รายจ่าย</button>
-        <button data-type="รายรับ">รายรับ</button>
-        <button data-type="โอน">โอน</button>
-      </div>
-      <div class="totals" id="todayTotals"></div>
       <div id="catBlock"><div class="cats" id="cats"></div></div>
       <div id="trfBlock" class="trf" hidden>
         <span class="lbl">จากกระเป๋า</span><div class="wgrid" id="fromGrid"></div>
@@ -70,19 +71,19 @@
       </div>
       <div class="pad" id="pad">
         <div class="editbar" id="editBar" hidden><span id="editNote">กำลังแก้ไขรายการ</span><button id="btnCancelEdit" type="button">ยกเลิก</button><button id="btnDelete" type="button" class="del">ลบ</button></div>
-        <div class="amtrow">
+        <div>
           <label class="amount"><small id="amtCat"></small><input id="amount" inputmode="none" autocomplete="off" placeholder="0" aria-label="จำนวนเงิน"><small id="amtEq"></small></label>
         </div>
-        <div class="opts">
+        <div class="noterow">
           <input id="note" autocomplete="off" placeholder="โน้ต (ไม่ใส่ก็ได้)" aria-label="โน้ต">
-          <button type="button" class="datebtn" id="dateBtn" aria-label="วันและเวลา"><span id="dateLbl">วันนี้</span></button><input type="hidden" id="date"><input type="hidden" id="time">
+          <button type="button" class="datebtn" id="dateBtn" aria-label="วันและเวลา"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg><span id="dateLbl">วันนี้</span></button><input type="hidden" id="date"><input type="hidden" id="time">
         </div>
-        <div class="chips" id="walletChips" aria-label="กระเป๋า"></div>
+        <div class="wside" id="walletChips" role="group" aria-label="กระเป๋า"></div>
         <div class="keys" id="keys">
-          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="back" class="op" aria-label="ลบตัวเลข">⌫</button>
-          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="+" class="op">+</button>
-          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="-" class="op">−</button>
-          <button type="button" data-k=".">.</button><button type="button" data-k="0">0</button><button type="button" data-k="clear" class="op small">ล้าง</button><button type="button" id="btnSave" class="ok" aria-label="บันทึก">✓</button>
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="+" class="op">+</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="-" class="op">−</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="back" class="op" aria-label="ลบตัวเลข">⌫</button>
+          <button type="button" data-k=".">.</button><button type="button" data-k="0">0</button><button type="button" data-k="clear" class="txt">ล้าง</button><button type="button" id="btnSave" class="ok" aria-label="บันทึก">✓</button>
         </div>
       </div>
     </section>
@@ -179,6 +180,7 @@
   <nav class="tabs" id="tabs">
     <button data-view="home" class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>หน้าแรก</button>
     <button data-view="history"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>ประวัติ</button>
+    <button id="tabAdd" class="tabadd" type="button" aria-label="บันทึกรายการใหม่" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i></button>
     <button data-view="wallets"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M16 13h2M7 6l8-3 1 3"/></svg>กระเป๋า</button>
     <button data-view="rec"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13v4l2 1"/></svg>ประจำ</button>
     <button data-view="summary"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>สรุป</button>
@@ -192,6 +194,7 @@
 
 <script src="i18n.js"></script>
 <script src="config.js"></script>
+<script src="line-icons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
