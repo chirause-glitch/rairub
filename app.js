@@ -427,7 +427,7 @@ function renderEntry(){
   if (!ws.some(w => w.name === S.wallet)) S.wallet = (ws[0]||{}).name || '';
   const wbtn = (w, attr, on) => `<button type="button" data-${attr}="${esc(w.name)}" class="${on?'on':''}">${esc(w.name)}</button>`;
   $('walletChips').innerHTML = ws.map(w => `<button type="button" data-w="${esc(w.name)}" class="${w.name === S.wallet ? 'on' : ''}" aria-pressed="${w.name === S.wallet}">${iconHtml(walletIcon(w))}<span>${esc(w.name)}</span></button>`).join('');
-  requestAnimationFrame(() => { const box = $('walletChips'), on = box.querySelector('.on'); if (on && (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth - 14)) box.scrollLeft = on.offsetLeft < box.scrollLeft ? on.offsetLeft : Math.min(on.offsetLeft, on.offsetLeft + on.offsetWidth - box.clientWidth + 14); }); // หลายกระเป๋า: ให้เห็นใบที่เลือกเสมอ (รอแปลภาษาเสร็จก่อนวัด)
+  requestAnimationFrame(() => { const box = $('walletChips'), on = box.querySelector('.on'); if (on && (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth - 14)) box.scrollLeft = on.offsetLeft < box.scrollLeft ? on.offsetLeft - 14 : Math.min(on.offsetLeft - 14, on.offsetLeft + on.offsetWidth - box.clientWidth + 14); }); // หลายกระเป๋า: ให้เห็นใบที่เลือกเสมอ (รอแปลภาษาเสร็จก่อนวัด)
   if (isTrf) {
     if (!ws.some(w => w.name === S.toWallet) || S.toWallet === S.wallet) S.toWallet = (ws.find(w => w.name !== S.wallet)||{}).name || '';
     $('fromGrid').innerHTML = ws.map(w => wbtn(w, 'w', w.name === S.wallet)).join('');

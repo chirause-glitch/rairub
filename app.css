@@ -710,11 +710,11 @@ svg.li{width:62%;height:62%;display:block;fill:none;stroke:currentColor;stroke-w
 .cat span{overflow-wrap:anywhere}
 .entrymode .pad{margin-top:auto;gap:8px;padding-top:12px;border-radius:24px 24px 0 0}
 #catBlock,#trfBlock{margin-bottom:12px}
-.padrow{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:10px}
+.noterow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .pad .amount{min-height:48px;padding:2px 12px;gap:0 6px;grid-template-columns:auto minmax(0,1fr)}
-.pad .amount #amtCat{max-width:96px;font-size:13px}
+.pad .amount #amtCat{max-width:45vw;font-size:13px}
 .pad .amount input{font-size:28px;min-height:40px}
-.pad #note{width:100%;font-size:16px;min-height:48px;padding:8px 10px;border-radius:14px;border:0;background:var(--bg);color:inherit}
+.pad #note{width:100%;font-size:16px;min-height:42px;padding:8px 10px;border-radius:14px;border:0;background:var(--bg);color:inherit}
 .pad .keys{gap:6px}
 .pad .keys button{min-height:clamp(42px,6.3vh,58px);font-size:30px;line-height:1;font-weight:700;background:transparent;padding:0}
 .pad .keys button:active{background:var(--chip)}
@@ -723,12 +723,11 @@ svg.li{width:62%;height:62%;display:block;fill:none;stroke:currentColor;stroke-w
 .pad .keys .ok{background:var(--pri);font-size:28px}
 .pad[data-type="รายจ่าย"] .keys .ok{background:var(--r)}
 .pad[data-type="รายรับ"] .keys .ok{background:var(--g)}
-.walrow{display:flex;gap:8px;align-items:center}
-.walrow button{flex:none;display:flex;align-items:center;gap:6px;min-height:42px;min-width:0;padding:4px 12px;border:0;border-radius:14px;background:var(--bg);font-size:14px;font-weight:600;white-space:nowrap}
-.walrow button.datebtn{background:var(--chip)}
-.walrow button.on{background:var(--pri);color:var(--pri-ink)}
-.walrow svg.li{flex:none;width:19px;height:19px}
-.wside{position:relative;flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-right:-14px;padding-right:14px;border-radius:14px 0 0 14px}
+.noterow button,.wside button{flex:none;display:flex;align-items:center;gap:6px;min-height:42px;min-width:0;padding:4px 12px;border:0;border-radius:14px;background:var(--bg);font-size:14px;font-weight:600;white-space:nowrap}
+.noterow button.datebtn{min-width:96px;justify-content:center;background:var(--chip)}
+.wside button.on{background:var(--pri);color:var(--pri-ink)}
+.noterow svg.li,.wside svg.li{flex:none;width:19px;height:19px}
+.wside{position:relative;flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -14px;padding:0 14px}
 .wside::-webkit-scrollbar{display:none}
 .wside[hidden]{display:none}
 body.entrymode main{padding-bottom:0}

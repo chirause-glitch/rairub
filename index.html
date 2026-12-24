@@ -71,14 +71,14 @@
       </div>
       <div class="pad" id="pad">
         <div class="editbar" id="editBar" hidden><span id="editNote">กำลังแก้ไขรายการ</span><button id="btnCancelEdit" type="button">ยกเลิก</button><button id="btnDelete" type="button" class="del">ลบ</button></div>
-        <div class="padrow">
+        <div>
           <label class="amount"><small id="amtCat"></small><input id="amount" inputmode="none" autocomplete="off" placeholder="0" aria-label="จำนวนเงิน"><small id="amtEq"></small></label>
-          <input id="note" autocomplete="off" placeholder="โน้ต" aria-label="โน้ต">
         </div>
-        <div class="walrow">
+        <div class="noterow">
+          <input id="note" autocomplete="off" placeholder="โน้ต (ไม่ใส่ก็ได้)" aria-label="โน้ต">
           <button type="button" class="datebtn" id="dateBtn" aria-label="วันและเวลา"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg><span id="dateLbl">วันนี้</span></button><input type="hidden" id="date"><input type="hidden" id="time">
-          <div class="wside" id="walletChips" role="group" aria-label="กระเป๋า"></div>
         </div>
+        <div class="wside" id="walletChips" role="group" aria-label="กระเป๋า"></div>
         <div class="keys" id="keys">
           <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="+" class="op">+</button>
           <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="-" class="op">−</button>
