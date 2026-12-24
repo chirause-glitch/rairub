@@ -726,7 +726,7 @@ svg.li{width:62%;height:62%;display:block;fill:none;stroke:currentColor;stroke-w
 .noterow button,.wside button{flex:none;display:flex;align-items:center;gap:6px;min-height:42px;min-width:0;padding:4px 12px;border:0;border-radius:14px;background:var(--bg);font-size:14px;font-weight:600;white-space:nowrap}
 .noterow button.datebtn{min-width:96px;justify-content:center;background:var(--chip)}
 .wside button.on{background:var(--pri);color:var(--pri-ink)}
-.noterow svg.li,.wside svg.li{flex:none;width:19px;height:19px}
+.noterow svg.li{flex:none;width:19px;height:19px}
 .wside{position:relative;flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -14px;padding:0 14px}
 .wside::-webkit-scrollbar{display:none}
 .wside[hidden]{display:none}
@@ -784,3 +784,13 @@ html:not([lang=th]) .cat{font-size:12px}
 .lcol button.on{outline:3px solid var(--t);outline-offset:1px}
 .lcol .cpcustom{width:34px;height:34px}.lcol .cpcustom span{width:22px;height:22px;font-size:15px}
 .pkcur .ic{width:56px;height:56px;border-radius:16px}
+/* ไอคอนกระเป๋า */
+.wic{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;font-style:normal;font-size:18px;line-height:1;vertical-align:-5px}
+.wic svg.li,.wic img{width:100%;height:100%;object-fit:contain;display:block}
+.homehero .wic{width:24px;height:24px;margin-right:8px;vertical-align:-6px}
+.wal>.wic{width:26px;height:26px;color:var(--mut)}
+.wgrid button{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 10px}
+#wicDet summary{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-weight:600}
+/* ลายเส้นที่ตั้งสีเอง: รองพื้นขาวเมื่ออยู่บนพื้นสีเข้ม และไม่ใช้เส้นขาวบนพื้นอ่อน */
+.homehero .wic svg.li[style]:not([style*="#ffffff"]),.wside button.on svg.li[style]:not([style*="#ffffff"]),.wgrid button.on svg.li[style]:not([style*="#ffffff"]){background:#fff;border-radius:6px;padding:2px}
+.wside button:not(.on) svg.li[style*="#ffffff"],.wgrid button:not(.on) svg.li[style*="#ffffff"],.wal>.wic svg.li[style*="#ffffff"],#wicPrev svg.li[style*="#ffffff"]{color:inherit!important}

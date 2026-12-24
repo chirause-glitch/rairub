@@ -413,7 +413,9 @@ const sortTx = arr => arr.reverse().sort((a,b) => (b.date+txTime(b)+b.createdAt)
 function toTime(v){ if (typeof v === 'number' && v < 1) { const m = Math.round(v * 1440); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); } const x = s(v).match(/^(\d{1,2}):(\d{2})/); return x ? pad(+x[1]) + ':' + x[2] : ''; }
 
 /* ---------- UI: บันทึก ---------- */
-const walletIcon = w => { const t = s(w.type) + ' ' + s(w.name); return 'li:' + (/บัตร|เครดิต|card/i.test(t) ? 'credit-card' : /ธนาคาร|bank/i.test(t) ? 'landmark' : /ออม|sav/i.test(t) ? 'piggy-bank' : /เงินสด|cash/i.test(t) ? 'banknote' : 'wallet'); };
+// ไอคอนกระเป๋า: อันเดียวกันทุกที่ (การ์ดหน้าแรก หน้าบันทึก หน้ากระเป๋า) ตั้งที่ฟันเฟืองบนการ์ด ถ้าไม่ตั้งเดาจากประเภท
+const walletIcon = w => cardCfg(w.id).icon || walletIconAuto(w);
+const walletIconAuto = w => { const t = s(w.type) + ' ' + s(w.name); return 'li:' + (/บัตร|เครดิต|card/i.test(t) ? 'credit-card' : /ธนาคาร|bank/i.test(t) ? 'landmark' : /ออม|sav/i.test(t) ? 'piggy-bank' : /เงินสด|cash/i.test(t) ? 'banknote' : 'wallet'); };
 // ช่องพิมพ์บันทึกด่วน: เปิด/ปิดด้วยปุ่มแป้นพิมพ์มุมขวาบน จำค่าไว้ในเครื่อง
 function showQuick(){ const on = localStorage.getItem('quickOpen') === '1'; $('quickForm').hidden = !on; $('btnQuickOpen').classList.toggle('on', on); $('btnQuickOpen').setAttribute('aria-expanded', on); if (!on) $('quickHint').hidden = true; }
 function renderEntry(){
@@ -427,8 +429,8 @@ function renderEntry(){
   }
   const ws = walletList();
   if (!ws.some(w => w.name === S.wallet)) S.wallet = (ws[0]||{}).name || '';
-  const wbtn = (w, attr, on) => `<button type="button" data-${attr}="${esc(w.name)}" class="${on?'on':''}">${esc(w.name)}</button>`;
-  $('walletChips').innerHTML = ws.map(w => `<button type="button" data-w="${esc(w.name)}" class="${w.name === S.wallet ? 'on' : ''}" aria-pressed="${w.name === S.wallet}">${iconHtml(walletIcon(w))}<span>${esc(w.name)}</span></button>`).join('');
+  const wbtn = (w, attr, on) => `<button type="button" data-${attr}="${esc(w.name)}" class="${on?'on':''}"><i class="wic">${iconHtml(walletIcon(w))}</i><span>${esc(w.name)}</span></button>`;
+  $('walletChips').innerHTML = ws.map(w => `<button type="button" data-w="${esc(w.name)}" class="${w.name === S.wallet ? 'on' : ''}" aria-pressed="${w.name === S.wallet}"><i class="wic">${iconHtml(walletIcon(w))}</i><span>${esc(w.name)}</span></button>`).join('');
   requestAnimationFrame(() => { const box = $('walletChips'), on = box.querySelector('.on'); if (on && (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth - 14)) box.scrollLeft = on.offsetLeft < box.scrollLeft ? on.offsetLeft - 14 : Math.min(on.offsetLeft - 14, on.offsetLeft + on.offsetWidth - box.clientWidth + 14); }); // หลายกระเป๋า: ให้เห็นใบที่เลือกเสมอ (รอแปลภาษาเสร็จก่อนวัด)
   if (isTrf) {
     if (!ws.some(w => w.name === S.toWallet) || S.toWallet === S.wallet) S.toWallet = (ws.find(w => w.name !== S.wallet)||{}).name || '';
@@ -1119,7 +1121,7 @@ function renderHome(){
         const val = { mi: p.mi, mx: p.mx, dx: p.dx, net: p.mi - p.mx, op: w.opening || 0 };
         const figs = cf.show.filter(k => CARD_FIGS[k]).slice(0, 3);
         return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-          <span>${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}">${cf.hide ? '฿ ••••' : esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
+          <span><i class="wic">${iconHtml(walletIcon(w))}</i>${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}">${cf.hide ? '฿ ••••' : esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
           ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CARD_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(baht(val[k]))}</b></div>`).join('')}</div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
       requestAnimationFrame(() => { car.scrollLeft = pos * car.clientWidth; });
     }
@@ -1219,20 +1221,26 @@ function cardDialog(id){
   dialog(`<h3>ปรับแต่งการ์ด “${esc(w.name)}”</h3>
     <div><span class="lbl2">สี</span><div class="themes">${CARD_THEMES.map(([k, n]) => `<label class="th card-${k}"><input type="radio" name="theme" value="${k}"${c.theme === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
       <details class="cpdet"${isHex(c.theme) ? ' open' : ''}><summary>หรือเลือกสีเอง (สีเต็ม ไม่ซีด)</summary>${colorPickerHtml('ccolor', isHex(c.theme) ? c.theme : '')}</details></div>
+    <details class="cpdet" id="wicDet"><summary><i class="wic" id="wicPrev">${iconHtml(walletIcon(w))}</i> เปลี่ยนไอคอนหน้าชื่อ</summary>${pickerHtml(walletIcon(w), isHex(c.theme) ? c.theme : '#3b6fd8')}</details>
     <div><span class="lbl2">ตัวน้องบนการ์ด</span><div class="pets"><label class="pet"><input type="radio" name="pet" value="none"${cardPet(id, c) ? '' : ' checked'}><span class="pnone">ไม่มี</span></label>${CARD_PETS.map(k => `<label class="pet"><input type="radio" name="pet" value="${k}"${cardPet(id, c) === k ? ' checked' : ''}><img src="icons/fe/${k}.webp" alt="${k}" width="44" height="44"></label>`).join('')}</div></div>
     <label><span>ข้อความบนการ์ด (เว้นว่าง = ชื่อกระเป๋า)</span><input name="label" maxlength="30" value="${esc(c.label)}"></label>
     <div><span class="lbl2">ตัวเลขที่จะโชว์ (เลือกได้สูงสุด 3)</span>${Object.entries(CARD_FIGS).map(([k, n]) => `<label class="chk"><input type="checkbox" name="show" value="${k}"${c.show.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" name="hide"${c.hide ? ' checked' : ''}> ซ่อนตัวเลข (เวลาเปิดแอปต่อหน้าคนอื่น)</label>
     ${walletList().length > 1 ? '<button class="btn ghost wide" value="order" formnovalidate>⇅ เรียงลำดับบัตร</button>' : ''}
     <div class="dact"><button class="btn" value="reset" formnovalidate>ค่าเริ่มต้น</button><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
-    if (v === 'reset') { localStorage.removeItem(cardKey(id)); renderHome(); return; }
+    if (v === 'reset') { localStorage.removeItem(cardKey(id)); renderAll(); return; }
     if (v === 'order') return orderWalletsDialog();
     if (v !== 'ok') return;
+    const icon = f.icon.value.trim();
     const show = [...f.querySelectorAll('[name=show]:checked')].map(x => x.value).slice(0, 3);
-    localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || (isHex(f.ccolor.value) ? f.ccolor.value : 'navy'), show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '' }));
-    renderHome(); toast('บันทึกแล้ว');
+    localStorage.setItem(cardKey(id), JSON.stringify({ theme: (f.querySelector('[name=theme]:checked') || {}).value || (isHex(f.ccolor.value) ? f.ccolor.value : 'navy'), show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '', icon: icon === walletIconAuto(w) ? '' : icon }));
+    renderAll(); toast('บันทึกแล้ว');
   });
-  const f = $('dlgForm'); bindColorPicker(f, () => f.querySelectorAll('[name=theme]').forEach(x => { x.checked = false; }));
+  const f = $('dlgForm'); bindPicker(f);
+  const icPrev = () => { $('wicPrev').innerHTML = iconHtml(f.icon.value); };
+  $('wicDet').addEventListener('click', () => setTimeout(icPrev)); $('wicDet').addEventListener('input', () => setTimeout(icPrev));
+  $('wicDet').addEventListener('toggle', () => { const g = $('pkGrid'), on = g.querySelector('.on'); if (on) g.scrollTop = on.offsetTop - g.offsetTop - 40; });
+  bindColorPicker(f, () => f.querySelectorAll('[name=theme]').forEach(x => { x.checked = false; }));
   f.addEventListener('change', e => { if (e.target.name === 'theme') f.ccolor.value = ''; });
   f.addEventListener('change', e => { if (e.target.name !== 'show') return; const on = f.querySelectorAll('[name=show]:checked'); if (on.length > 3) { e.target.checked = false; toast('เลือกได้สูงสุด 3 ตัว'); } });
 }
@@ -1252,7 +1260,7 @@ function renderWallets(){
   const b = balances(); const ws = walletList();
   $('walletTotal').textContent = baht(ws.reduce((a,w) => a + (b.get(w.name)||0), 0));
   $('walletList').innerHTML = ws.map(w => { const v = b.get(w.name)||0;
-    return `<div class="wal"><span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button></div>`; }).join('')
+    return `<div class="wal"><i class="wic">${iconHtml(walletIcon(w))}</i><span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button></div>`; }).join('')
     || '<div class="empty">ยังไม่มีกระเป๋า</div>';
   $('btnOrderWallets').hidden = ws.length < 2;
   renderGoals();
@@ -2431,7 +2439,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.18.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'เป้าหมายออมแสดงที่หน้าแรก ใต้กล่องผู้ช่วย AI', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น กระเป๋าเลื่อนซ้ายขวาได้เหนือแป้น', 'ช่องหมวดกรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด อ่านชื่อหมวดง่ายขึ้น', 'ไอคอนมินิมอลเลือกสีเส้นได้', 'โหมดมืดสว่างขึ้น และสีช่องหมวดสดขึ้นทุกธีม']],
+  ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'เป้าหมายออมแสดงที่หน้าแรก ใต้กล่องผู้ช่วย AI', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น กระเป๋าเลื่อนซ้ายขวาได้เหนือแป้น', 'ช่องหมวดกรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด อ่านชื่อหมวดง่ายขึ้น', 'ไอคอนมินิมอลเลือกสีเส้นได้', 'โหมดมืดสว่างขึ้น และสีช่องหมวดสดขึ้นทุกธีม', 'เลือกไอคอนหน้าชื่อบนการ์ดกระเป๋าได้ที่ฟันเฟือง หน้าบันทึกใช้ไอคอนเดียวกัน']],
   ['0.17.0', '22 ธ.ค. 2569', ['เลือกสีได้ทุกสี ทั้งบัตรและช่องหมวด จากตารางสีแบบ iPhone สีที่ใช้ล่าสุด หรือวงล้อสี แสดงสีเต็มไม่ซีด', 'ตัวเลือกไอคอนเลื่อนดูทั้งหมดในหน้าเดียว ไม่ต้องกดแยกกลุ่ม']],
   ['0.16.2', '21 ธ.ค. 2569', ['ลบบัญชีแล้วหายไปจริง: Google Sheet ของบัญชีนั้นถูกย้ายไปถังขยะใน Drive (กู้คืนได้ภายใน 30 วัน) และบัญชีไม่กลับมาในรายชื่ออีก', 'บัญชีที่ชีตอยู่ในถังขยะของ Drive จะหายจากรายชื่อบัญชีในเครื่องอื่นด้วย', 'ชื่อบนบัตรหน้าแรกตัวใหญ่ขึ้น', 'เรียงลำดับบัตรหน้าแรกได้ ที่หน้ากระเป๋าหรือฟันเฟืองบนบัตร']],
   ['0.16.1', '21 ธ.ค. 2569', ['บัตรหน้าแรกไล่สีสวยขึ้น มีลวดลายเส้นวงโค้ง ประกายระยิบ และแสงวาบผ่านบัตร (ปิดการเคลื่อนไหวได้ตามการตั้งค่าเครื่อง)']],
