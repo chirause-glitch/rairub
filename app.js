@@ -2022,6 +2022,7 @@ async function joinName(sid){
 function joinRetryDialog(sid){
   dialog(`<h3>ยังไม่ได้เข้าร่วม</h3><p>กด “ลองอีกครั้ง” แล้วแตะไฟล์ที่ขึ้นมา 1 ครั้ง จากนั้นกดเลือก</p>
     <p>ถ้าไม่มีไฟล์ขึ้นมา ลิงก์อาจปิดแล้ว ให้ขอลิงก์ใหม่จากคนชวน หรือ <a href="${esc(sheetUrl(sid))}" target="_blank" rel="noopener">เปิดไฟล์ใน Google หนึ่งครั้ง</a> แล้วกลับมาลองใหม่</p>
+    <p>ถ้ายังไม่ได้ ให้คนชวนกด “เชิญด้วยอีเมลแทน” แล้วใส่อีเมลนี้ จากนั้นกดลองอีกครั้ง<br><b data-raw>${esc(S.email)}</b></p>
     <div class="dact"><button class="btn" value="no">ไว้ทีหลัง</button><button class="btn primary" value="ok">ลองอีกครั้ง</button></div>`, v => { if (v === 'ok') joinShared(sid); else setPendingJoin(''); });
 }
 function joinDialog(){
