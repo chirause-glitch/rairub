@@ -874,3 +874,8 @@ dialog .gm input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;p
 .ips:has(:focus-visible){outline-color:var(--ink)}
 dialog .ips .ipg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0}
 .ipg .ic{width:100%;height:auto;aspect-ratio:1}
+
+/* 0.20: หิมะหน้าหนาว (snow.js) สีเกล็ด = color, สีเงาของกองหิมะ = outline-color */
+#snow{position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;color:light-dark(#9dbbe6,#dce8fa);opacity:.85}
+/* กองหิมะอยู่เหนือพื้นเมนู แต่หลังปุ่มบวกกลาง */
+#snowPile{position:absolute;left:0;bottom:calc(100% - 9px);width:100%;height:34px;z-index:-1;pointer-events:none;color:light-dark(#f6faff,#f4f8ff);outline-color:light-dark(#c3d8f3,#a9c1e2);filter:drop-shadow(0 -1px 1px light-dark(#7f9fce55,#0000))}

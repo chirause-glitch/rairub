@@ -177,7 +177,9 @@
     <section id="v-settings" class="view" hidden><div id="setBody" class="settings"></div></section>
   </main>
 
+  <canvas id="snow" aria-hidden="true" hidden></canvas>
   <nav class="tabs" id="tabs">
+    <canvas id="snowPile" aria-hidden="true" hidden></canvas>
     <button data-view="home" class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>หน้าแรก</button>
     <button data-view="history"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>ประวัติ</button>
     <button id="tabAdd" class="tabadd" type="button" aria-label="บันทึกรายการใหม่" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i></button>
@@ -195,6 +197,7 @@
 <script src="i18n.js"></script>
 <script src="config.js"></script>
 <script src="line-icons.js"></script>
+<script src="snow.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
