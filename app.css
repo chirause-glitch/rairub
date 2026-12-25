@@ -880,7 +880,7 @@ dialog .ips .ipg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin
 /* กองหิมะอยู่เหนือพื้นเมนู แต่หลังปุ่มบวกกลาง */
 #snowPile{position:absolute;left:0;bottom:calc(100% - 9px);width:100%;height:34px;z-index:-1;pointer-events:none;color:light-dark(#f6faff,#f4f8ff);outline-color:light-dark(#c3d8f3,#a9c1e2);filter:drop-shadow(0 -1px 1px light-dark(#7f9fce55,#0000))}
 
-/* 0.20: เอฟเฟกต์เทศกาลบนบัตร ใช้กับสีไหนก็ได้ อยู่ในชั้น .cfx หลังตัวหนังสือ (cardFx ใน app.js) */
+/* 0.20: ธีมเทศกาลบนบัตร ใช้กับสีไหนก็ได้ อยู่ในชั้น .cfx หลังตัวหนังสือ (cardFx ใน app.js) */
 .card-red{--g:linear-gradient(135deg,#6d0a18 0%,#a81226 52%,#d52f36 100%)}
 body[data-tint=red]{--t1:#7d0d1c;--t2:#d52f36}
 .cfx{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
@@ -912,3 +912,9 @@ dialog .th.card-custom.light span{color:#0b1433;text-shadow:none}
 .th .b1{right:-8px;top:-10px;width:64px;height:64px}.th .b2{right:38%;top:-14px;width:48px;height:48px}.th .b3{display:none}
 .shc .b1{width:84px;height:84px;top:8px}.shc .b2{width:72px;height:72px}.shc .b3{display:none}
 @media (prefers-reduced-motion:reduce){.cfx i{animation:none!important}.cfx .b1,.cfx .b2,.cfx .b3{opacity:.55}}
+/* ธีมเทศกาลใช้แทนเอฟเฟกต์ของธีมปกติ (ประกาย แสงวาบ ลายเส้น) ไม่ซ้อนกัน */
+.homehero:has(.cfx)::before,.homehero:has(.cfx)::after,.shc:has(.cfx)::before,.shc:has(.cfx)::after{display:none}
+.homehero[class*=card-]:has(.cfx){background:radial-gradient(120% 85% at 88% -10%,#ffffff2e,transparent 55%),var(--g)}
+/* ช่องธีมปกติ: ลายเส้นโค้งและประกายเหมือนบัตรจริง */
+.cfx .nm{inset:0;background:radial-gradient(circle at 30% 24%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 78% 60%,#fff6c8 0 1.6px,#fff6c866 2.6px,transparent 4.5px),radial-gradient(circle at 56% 18%,#fff 0 1.2px,transparent 2.2px),radial-gradient(circle at 108% 128%,transparent 0 44%,#ffffff2b 45% 47%,transparent 48% 62%,#ffffff20 63% 65%,transparent 66%)}
+.thcol{margin-top:12px}.thcol .th{min-height:40px}
