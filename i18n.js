@@ -1280,21 +1280,19 @@ Object.assign(DICT.zh, {
 });
 // 0.20: เอฟเฟกต์บัตรและไอคอนเทศกาล
 Object.assign(DICT.en, {
-  "หรือเลือกสีเอง (สีเต็ม ไม่ซีด)": "Or pick your own color (full strength)",
   "ปกติ": "Regular",
   "คริสต์มาส": "Christmas",
   "ปีใหม่": "New Year",
   "คริสต์มาส/ปีใหม่": "Christmas/New Year",
-  "ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเปลี่ยนสีได้ และเพิ่มสีบัตรแดง": "Card themes, picked with the gear: Regular, Christmas (blinking lights and falling snow) and New Year (fireworks and confetti). Every theme can use any color, and there is a new red",
+  "ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเลือกสีเองได้": "Card themes, picked with the gear: Regular, Christmas (blinking lights and falling snow) and New Year (fireworks and confetti). Every theme can use any color you pick",
   "ไอคอนและตัวน้องบนการ์ดชุดคริสต์มาส/ปีใหม่ เช่น ซานตา ตุ๊กตาหิมะ กวาง พลุ": "Christmas and New Year icons and card buddies, such as Santa, a snowman, a deer and fireworks"
 });
 Object.assign(DICT.zh, {
-  "หรือเลือกสีเอง (สีเต็ม ไม่ซีด)": "或自选颜色（全饱和）",
   "ปกติ": "普通",
   "คริสต์มาส": "圣诞",
   "ปีใหม่": "新年",
   "คริสต์มาส/ปีใหม่": "圣诞/新年",
-  "ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเปลี่ยนสีได้ และเพิ่มสีบัตรแดง": "卡片主题可在齿轮中选择：普通、圣诞（闪烁彩灯和飘雪）和新年（烟花和彩纸）。每个主题都可更换颜色，并新增红色",
+  "ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเลือกสีเองได้": "卡片主题可在齿轮中选择：普通、圣诞（闪烁彩灯和飘雪）和新年（烟花和彩纸）。每个主题都可自选颜色",
   "ไอคอนและตัวน้องบนการ์ดชุดคริสต์มาส/ปีใหม่ เช่น ซานตา ตุ๊กตาหิมะ กวาง พลุ": "圣诞和新年图标及卡片小伙伴，例如圣诞老人、雪人、鹿和烟花"
 });
 const dict = DICT[LANG] || null;

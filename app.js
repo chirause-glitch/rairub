@@ -1337,7 +1337,6 @@ function renderAsk(){
 }
 /* ---------- ปรับแต่งการ์ดกระเป๋า (เก็บในเครื่อง) ---------- */
 const CARD_FIGS = { mi: 'เดือนนี้รับ', mx: 'เดือนนี้จ่าย', dx: 'วันนี้จ่าย', net: 'เดือนนี้คงเหลือ', op: 'ยอดยกมา' };
-const CARD_THEMES = [['navy','กรมท่า'],['ocean','ทะเล'],['forest','ป่า'],['sunset','ส้ม'],['berry','เบอร์รี่'],['graphite','กราไฟต์'],['gold','ทอง'],['red','แดง']];
 // เอฟเฟกต์เทศกาลบนบัตร แยกจากสี ใช้กับสีไหนก็ได้ (cardCfg/shCfg .fx)
 const CARD_FX = { xmas: ['คริสต์มาส', ['tr','fall s1','fall s2','la','lb','rg']], ny: ['ปีใหม่', ['sk','fall cf','b1','b2','b3']] };
 const cardFx = fx => CARD_FX[fx] ? `<i class="cfx" aria-hidden="true">${CARD_FX[fx][1].map(k => `<i class="${k}"></i>`).join('')}</i>` : '';
@@ -1348,18 +1347,18 @@ const petDefault = id => CARD_PETS[[...String(id)].reduce((a, ch) => (a * 31 + c
 const cardPet = (id, c) => c.pet === 'none' ? '' : (CARD_PETS.includes(c.pet) || FEST_PETS.includes(c.pet) ? c.pet : petDefault(id));
 const cardStore = id => { try { return JSON.parse(localStorage.getItem(cardKey(id)) || 'null') || {}; } catch { return {}; } };
 const cardCfg = id => ({ theme: 'navy', show: ['mi','mx','dx'], hide: false, label: '', ...cardStore(id) });
-const themeRadios = cur => CARD_THEMES.map(([k, n]) => `<label class="th card-${k}"><input type="radio" name="theme" value="${k}"${cur === k ? ' checked' : ''}><span>${n}</span></label>`).join('');
 // ธีมบัตร = เอฟเฟกต์ (ปกติ/คริสต์มาส/ปีใหม่) + สีเดียวที่ใช้ร่วมกัน เลือกได้ใต้ช่องธีม
 const fxCls = (theme, auto) => theme ? cardBg(esc(theme)) : ' ' + auto;
-const colorBox = (cur, auto) => `<div class="themes thcol" role="group" aria-label="สี">${auto ? `<label class="th ${auto}"><input type="radio" name="theme" value=""${cur ? '' : ' checked'}><span>สีเดิม</span></label>` : ''}${themeRadios(cur)}</div><details class="cpdet"${isHex(cur) ? ' open' : ''}><summary>หรือเลือกสีเอง (สีเต็ม ไม่ซีด)</summary>${colorPickerHtml('ccolor', isHex(cur) ? cur : '')}</details>`;
-const fxRadios = (cur, theme, auto = '') => `<div><span class="lbl2">ธีม</span><div class="themes thfx" data-auto="${auto}">${[['', 'ปกติ'], ...Object.entries(CARD_FX).map(([k, v]) => [k, v[0]])].map(([k, n]) => `<label class="th${fxCls(theme, auto)}"><input type="radio" name="fx" value="${k}"${(cur || '') === k ? ' checked' : ''}>${cardFx(k) || '<i class="cfx"><i class="nm"></i></i>'}<span>${n}</span></label>`).join('')}</div>${colorBox(theme, auto)}</div>`;
+// สีบัตร: hex ที่เลือกเอง หรือชื่อสีสำเร็จรูปรุ่นก่อน 0.20 (navy, ocean, ... ใน app.css) ที่ไม่มีให้เลือกแล้วแต่บัตรเดิมยังใช้อยู่
+const colorBox = (cur, auto) => `<input type="hidden" name="theme" value="${esc(cur)}"><details class="cpdet cpcol"><summary><i class="cdot${fxCls(cur, auto)}"></i> เลือกสีเอง</summary>${colorPickerHtml('ccolor', isHex(cur) ? cur : '')}</details>`;
+const fxRadios = (cur, theme, auto = '') => `<div><span class="lbl2">ธีม</span><div class="themes thfx">${[['', 'ปกติ'], ...Object.entries(CARD_FX).map(([k, v]) => [k, v[0]])].map(([k, n]) => `<label class="th${fxCls(theme, auto)}"><input type="radio" name="fx" value="${k}"${(cur || '') === k ? ' checked' : ''}>${cardFx(k) || '<i class="cfx"><i class="nm"></i></i>'}<span>${n}</span></label>`).join('')}</div>${colorBox(theme, auto)}</div>`;
 const pickedFx = f => (f.querySelector('[name=fx]:checked') || {}).value || '';
-const pickedTheme = (f, def) => (f.querySelector('[name=theme]:checked') || {}).value ?? (isHex(f.ccolor.value) ? f.ccolor.value : def);
 function bindTheme(f){
-  // ช่องธีมเปลี่ยนตามสีที่เลือก
-  const paint = () => { const box = f.querySelector('.thfx'), d = document.createElement('div'); d.innerHTML = `<i class="${fxCls(pickedTheme(f, ''), box.dataset.auto)}"></i>`; box.querySelectorAll('.th').forEach(x => { x.className = 'th ' + d.firstChild.className; x.setAttribute('style', d.firstChild.getAttribute('style') || ''); }); };
-  bindColorPicker(f, () => { f.querySelectorAll('[name=theme]').forEach(x => { x.checked = false; }); paint(); });
-  f.addEventListener('change', e => { if (e.target.name === 'theme') { f.ccolor.value = ''; paint(); } });
+  // เลือกสีแล้ว ช่องธีมและจุดสีเปลี่ยนตามทันที
+  bindColorPicker(f, () => {
+    f.theme.value = f.ccolor.value; const d = document.createElement('div'); d.innerHTML = `<i class="${fxCls(f.theme.value, '')}"></i>`;
+    f.querySelectorAll('.thfx .th, .cdot').forEach(x => { x.className = (x.matches('.cdot') ? 'cdot' : 'th') + d.firstChild.className; x.setAttribute('style', d.firstChild.getAttribute('style') || ''); });
+  });
 }
 const figChecks = (figs, on) => Object.entries(figs).map(([k, n]) => `<label class="chk"><input type="checkbox" name="show" value="${k}"${on.includes(k) ? ' checked' : ''}> ${n}</label>`).join('');
 const pickedFigs = f => [...f.querySelectorAll('[name=show]:checked')].map(x => x.value).slice(0, 3);
@@ -1383,7 +1382,7 @@ function shCardDialog(id){
     if (v === 'reset') { localStorage.removeItem(cardKey('sh-' + id)); renderAll(); return; }
     if (v !== 'ok') return;
     const icon = f.icon.value.trim();
-    localStorage.setItem(cardKey('sh-' + id), JSON.stringify({ theme: pickedTheme(f, ''), fx: pickedFx(f), icon: icon === auto ? '' : icon, label: f.label.value.trim(), hide: f.hide.checked, show: pickedFigs(f) }));
+    localStorage.setItem(cardKey('sh-' + id), JSON.stringify({ theme: f.theme.value, fx: pickedFx(f), icon: icon === auto ? '' : icon, label: f.label.value.trim(), hide: f.hide.checked, show: pickedFigs(f) }));
     renderAll(); toast('บันทึกแล้ว');
   });
   const f = $('dlgForm'); bindIconDetails(f); bindTheme(f); bindFigs(f);
@@ -1405,7 +1404,7 @@ function cardDialog(id){
     if (v !== 'ok') return;
     const icon = f.icon.value.trim();
     const show = pickedFigs(f);
-    localStorage.setItem(cardKey(id), JSON.stringify({ theme: pickedTheme(f, 'navy'), fx: pickedFx(f), show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '', icon: icon === walletIconAuto(w) ? '' : icon, noIcon: !f.wicon.checked }));
+    localStorage.setItem(cardKey(id), JSON.stringify({ theme: f.theme.value, fx: pickedFx(f), show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '', icon: icon === walletIconAuto(w) ? '' : icon, noIcon: !f.wicon.checked }));
     renderAll(); toast('บันทึกแล้ว');
   });
   const f = $('dlgForm'); bindIconDetails(f); bindTheme(f);
@@ -2651,7 +2650,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.20.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.20.0', '25 ธ.ค. 2569', ['หิมะตกหน้าหนาว พร้อมกองหิมะบนเมนูล่าง หายไปเองเมื่อหมดหน้าหนาว (พ.ย.–ก.พ.)', 'เปิดปิดหิมะได้ในตั้งค่า หรือเลือกเปิดตลอดทั้งปี', 'ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเปลี่ยนสีได้ และเพิ่มสีบัตรแดง', 'ไอคอนและตัวน้องบนการ์ดชุดคริสต์มาส/ปีใหม่ เช่น ซานตา ตุ๊กตาหิมะ กวาง พลุ']],
+  ['0.20.0', '25 ธ.ค. 2569', ['หิมะตกหน้าหนาว พร้อมกองหิมะบนเมนูล่าง หายไปเองเมื่อหมดหน้าหนาว (พ.ย.–ก.พ.)', 'เปิดปิดหิมะได้ในตั้งค่า หรือเลือกเปิดตลอดทั้งปี', 'ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเลือกสีเองได้', 'ไอคอนและตัวน้องบนการ์ดชุดคริสต์มาส/ปีใหม่ เช่น ซานตา ตุ๊กตาหิมะ กวาง พลุ']],
   ['0.19.0', '24 ธ.ค. 2569', ['แถบบนสุดของแอปไม่เบลอตัวหนังสือแล้ว (แอปที่เพิ่มไว้หน้าโฮมของ iPhone ต้องลบไอคอนแล้วเพิ่มใหม่หนึ่งครั้ง)', 'การ์ดบัญชีร่วมที่หน้าแรกแบบใหม่: บัญชีหนี้มีแถบบอกว่าจ่ายไปแล้วเท่าไร กองกลางบอกว่าคุณใส่ไปเท่าไร เปลี่ยนสี ไอคอน และตัวเลขที่โชว์ได้ที่ฟันเฟือง เลื่อนซ้ายขวาได้เมื่อมีหลายบัญชี', 'เลือกสีแบบใหม่: ตารางสีครบทุกเฉด แถบปรับอ่อนเข้ม และปุ่มบวกสำหรับสเปกตรัมกับแถบเลื่อน', 'ช่องหมวดใช้สีตรงตามที่เลือก รวมถึงสีเข้ม', 'แถวสีเส้นของไอคอนมินิมอลเลื่อนซ้ายขวาได้แล้ว','สรุปรวมหมวดย่อยเป็นกลุ่มใหญ่ให้เอง เช่น อาหารและเครื่องดื่ม แตะเพื่อดูยอดย่อย เปลี่ยนชื่อ ไอคอน สี และหมวดในกลุ่มได้','โหมดมืดเปลี่ยนจากสีน้ำเงินเป็นสีดำ','เลือกชุดไอคอนเริ่มต้นได้ 2 แบบ: ไอคอนปกติ หรือมินิมอล เปลี่ยนได้ในตั้งค่า']],
   ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'เป้าหมายออมแสดงที่หน้าแรก ใต้กล่องผู้ช่วย AI', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น กระเป๋าเลื่อนซ้ายขวาได้เหนือแป้น', 'ช่องหมวดกรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด อ่านชื่อหมวดง่ายขึ้น', 'ไอคอนมินิมอลเลือกสีเส้นได้', 'โหมดมืดสว่างขึ้น และสีช่องหมวดสดขึ้นทุกธีม', 'เลือกไอคอนหน้าชื่อบนการ์ดกระเป๋าได้ที่ฟันเฟือง หน้าบันทึกใช้ไอคอนเดียวกัน หรือไม่แสดงไอคอนก็ได้', 'ตารางเลือกสีเป็นสีสดเต็ม 100%']],
   ['0.17.0', '22 ธ.ค. 2569', ['เลือกสีได้ทุกสี ทั้งบัตรและช่องหมวด จากตารางสีแบบ iPhone สีที่ใช้ล่าสุด หรือวงล้อสี แสดงสีเต็มไม่ซีด', 'ตัวเลือกไอคอนเลื่อนดูทั้งหมดในหน้าเดียว ไม่ต้องกดแยกกลุ่ม']],
