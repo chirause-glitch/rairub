@@ -295,6 +295,7 @@ async function sync(){
   const maxSeq = S.queue.reduce((m, q) => Math.max(m, q.seq || 0), 0);
   try {
     await ensureEmail();
+    if (pendingJoin() && !joinTried) { joinTried = true; setTimeout(handleJoin, 0); } // ไม่รอซิงค์เสร็จ คนถูกชวนจะได้เข้าร่วมต่อทันที
     const id = await ensureSheet();
     await migrate(id);
     await carryLocal(id);
@@ -304,7 +305,6 @@ async function sync(){
     for (const sid of S.shared.keys()) if (!S.shared.get(sid).hidden) await syncShared(sid);
     notifyNews();
     await autoBackup();
-    if (pendingJoin() && !joinTried) { joinTried = true; setTimeout(handleJoin, 0); }
     S.lastSync = Date.now(); await kv.set('lastSync', S.lastSync);
     S.needLogin = false;
   } catch (e) {
@@ -1858,6 +1858,7 @@ async function syncShared(sid){
     const snap = S.queue.filter(q => q.sid === sid);
     for (const k of shKinds(hasLog)) await pushRows(sid, SHT[k], snap.filter(q => q.kind === 'sh.' + k));
     await pullShared(sid, hasLog);
+    await tendInvite(sid);
   } catch (e) {
     if (e instanceof AuthError) throw e;
     const w = shGet(sid); w.err = /HTTP 40[34]/.test(e.message) ? 'เข้าถึงไม่ได้ (อาจถูกยกเลิกการแชร์)' : 'ซิงค์ไม่สำเร็จ'; console.error(e);
@@ -1876,7 +1877,7 @@ function shCalc(w){
   });
   return { kind, bal: Math.round(bal * 100) / 100, wait, byMem, confirmer: s(w.info['ผู้ยืนยัน']).toLowerCase(), owner: s(w.info['เจ้าของ']).toLowerCase() };
 }
-const memName = (w, email) => email === me() ? 'ฉัน' : ((w.mem.get(email) || {}).name || s(email).split('@')[0]);
+const memName = (w, email) => !email ? 'อีกฝ่าย' : email === me() ? 'ฉัน' : ((w.mem.get(email) || {}).name || s(email).split('@')[0]);
 function unread(w){
   let seen = ''; try { seen = s(localStorage.getItem('seen:' + w.id)); } catch {}
   return [...w.chat.values()].filter(c => c.by !== me() && c.at > seen && !c.ref).length; // ข้อความอัตโนมัติของรายการนับใน "รายการใหม่" แล้ว
@@ -1910,7 +1911,32 @@ function notifyNews(){
   }
 }
 /* --- ลิงก์เชิญ / QR --- */
-const inviteUrl = sid => location.origin + location.pathname + '#join=' + encodeURIComponent(sid);
+// openExternalBrowser=1: LINE จะเปิดลิงก์ใน Safari/Chrome ให้เอง เพราะ Google ไม่ให้ล็อกอินในเบราว์เซอร์ของแอปแชท
+const inviteUrl = sid => location.origin + location.pathname + '?openExternalBrowser=1#join=' + encodeURIComponent(sid);
+const joinIdOf = t => (s(t).match(/(?:#join=|\/spreadsheets\/d\/)([\w-]{3,})/) || [])[1] || '';
+/* ลิงก์เชิญใช้ได้ทันทีโดยไม่ต้องใส่อีเมล: ระหว่างเชิญ ไฟล์เปิดแบบ "ทุกคนที่มีลิงก์" แล้วแอปของเจ้าของปิดให้เอง
+   (บัญชีหนี้ปิดเมื่อมีคนเข้าร่วม, ทุกแบบปิดเมื่อครบ 7 วันหรือกดปิด) คนที่เข้าร่วมแล้วได้สิทธิ์เป็นรายอีเมลก่อนปิด
+   แถวในแท็บข้อมูล: ลิงก์เชิญ = "<หมดอายุ ms>:<จำนวนสมาชิกตอนเปิด>" */
+const INV_KEY = 'ลิงก์เชิญ', INV_DAYS = 7;
+const invState = w => { const m = s(w.info[INV_KEY]).match(/^(\d+):(\d+)$/); return m ? { exp: +m[1], n: +m[2] } : null; };
+async function openInvite(sid){
+  const w = shGet(sid);
+  await setInfo(sid, INV_KEY, (Date.now() + INV_DAYS * 86400000) + ':' + w.mem.size); // จดก่อนเปิด จะได้มีคนปิดให้เสมอ
+  await api(DRIVE_API + '/' + sid + '/permissions?fields=id', { method:'POST', body: JSON.stringify({ type: 'anyone', role: 'writer', allowFileDiscovery: false }) });
+}
+async function closeInvite(sid){
+  const w = shGet(sid);
+  const p = await api(DRIVE_API + '/' + sid + '/permissions?pageSize=100&fields=permissions(id,type,emailAddress)');
+  const have = new Set((p.permissions || []).filter(x => x.type === 'user').map(x => s(x.emailAddress).toLowerCase()));
+  for (const m of w.mem.keys()) if (!have.has(m)) await shareFile(sid, m, 'writer', false); // ให้สิทธิ์รายคนก่อน ไม่งั้นคนที่เข้ามาด้วยลิงก์จะหลุด
+  for (const x of p.permissions || []) if (x.type === 'anyone') await api(DRIVE_API + '/' + sid + '/permissions/' + encodeURIComponent(x.id), { method:'DELETE' });
+  await setInfo(sid, INV_KEY, '');
+}
+async function tendInvite(sid){
+  const w = shGet(sid), st = invState(w), c = shCalc(w); if (!st || c.owner !== me()) return;
+  if (!(Date.now() > st.exp || closedSh(w) || (c.kind === SK_DEBT && w.mem.size > st.n))) return;
+  try { await closeInvite(sid); } catch (e) { if (e instanceof AuthError) throw e; console.error('invite', e); } // รอบหน้าลองใหม่
+}
 let qrLib = null;
 const loadQrLib = () => qrLib || (qrLib = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/qrcode.min.js';
   sc.onload = () => res(window.qrcode); sc.onerror = () => { qrLib = null; rej(new Error('qrcode')); }; document.head.appendChild(sc); }));
@@ -1922,45 +1948,93 @@ async function qrSvg(text){
 }
 function inviteDialog(sid){
   if (needGoogle()) return;
-  const w = shGet(sid), name = s(w.info['ชื่อ']) || 'กระเป๋าส่วนกลาง', url = inviteUrl(sid);
-  dialog(`<h3>ชวนเข้า “${esc(name)}”</h3>
-    <div class="qrbox" id="inviteQr"><span class="muted">กำลังสร้าง QR…</span></div>
-    <div class="linkrow"><input readonly value="${esc(url)}" aria-label="ลิงก์เชิญ" id="inviteLink"><button type="button" class="btn" id="btnCopyLink">คัดลอก</button></div>
-    ${navigator.share ? '<button type="button" class="btn primary" id="btnShareLink">แชร์ลิงก์ (LINE, Messenger ฯลฯ)</button>' : ''}
-    <label><span>เชิญด้วยอีเมล Google (Google จะส่งอีเมลพร้อมลิงก์ให้)</span><input name="email" type="email" placeholder="name@gmail.com"></label>
-    <p>เพื่อนเปิดลิงก์หรือสแกน QR แล้วเข้าสู่ระบบ Google ถ้าคุณยังไม่ได้เชิญอีเมลของเขา เขากด “ขอสิทธิ์” ได้ Google จะส่งอีเมลมาให้คุณกดอนุญาต</p>
-    <div class="dact"><button class="btn" value="no" formnovalidate>ปิด</button><button class="btn primary" value="mail">ส่งคำเชิญทางอีเมล</button></div>`, async (v, f) => {
+  const w = shGet(sid), name = s(w.info['ชื่อ']) || 'กระเป๋าส่วนกลาง', url = inviteUrl(sid), debt = shCalc(w).kind === SK_DEBT;
+  dialog(`<h3>ชวนเข้า “<span data-raw>${esc(name)}</span>”</h3>
+    <p>ให้เพื่อนสแกน QR นี้ หรือส่งลิงก์ให้</p>
+    <div class="qrbox" id="inviteQr"><span class="muted">กำลังเปิดลิงก์เชิญ…</span></div>
+    ${navigator.share ? '<button type="button" class="btn primary wide" id="btnShareLink" disabled>ส่งลิงก์ให้เพื่อน</button>' : ''}
+    <button type="button" class="btn wide" id="btnCopyLink" disabled>คัดลอกลิงก์</button>
+    <p class="small muted">${debt ? 'ใครที่มีลิงก์นี้เข้าร่วมได้ ลิงก์จะปิดเองเมื่ออีกฝ่ายเข้าร่วม หรือครบ 7 วัน' : 'ใครที่มีลิงก์นี้เข้าร่วมได้ ลิงก์จะปิดเองเมื่อครบ 7 วัน'} ส่งให้เฉพาะคนที่ไว้ใจ</p>
+    <details class="invmail" id="invMail"><summary>เชิญด้วยอีเมลแทน</summary>
+      <label><span>อีเมล Google ของเพื่อน</span><input name="email" type="email" placeholder="name@gmail.com"></label>
+      <button class="btn wide" value="mail">ส่งคำเชิญทางอีเมล</button></details>
+    <div class="dact"><button class="btn" value="close" formnovalidate>ปิดลิงก์เชิญ</button><button class="btn" value="no" formnovalidate>เสร็จแล้ว</button></div>`, async (v, f) => {
+    if (v === 'close') { try { await pullShared(sid); await closeInvite(sid); toast('ปิดลิงก์เชิญแล้ว'); } catch (e) { console.error(e); toast('ปิดลิงก์ไม่สำเร็จ ลองใหม่', true); } return; }
     if (v !== 'mail') return;
     const e = parseEmails(f.email.value)[0]; if (!e) { toast('ใส่อีเมลก่อน'); return; }
     if (w.mem.has(e)) { toast('เป็นสมาชิกอยู่แล้ว'); return; }
     try { await shareFile(sid, e, 'writer', true, name); } catch (err) { console.error(err); toast('เชิญไม่สำเร็จ'); return; }
     await saveSh(sid, 'mem', { id: e, name: '', role: 'สมาชิก', at: nowStamp() }); renderShared(); toast('ส่งคำเชิญแล้ว');
   });
-  qrSvg(url).then(svg => { if ($('inviteQr')) $('inviteQr').innerHTML = svg; }).catch(() => { if ($('inviteQr')) $('inviteQr').textContent = 'สร้าง QR ไม่ได้ ใช้ลิงก์ด้านล่างแทน'; });
-  $('btnCopyLink').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้ว'); } catch { $('inviteLink').select(); document.execCommand('copy'); toast('คัดลอกลิงก์แล้ว'); } };
-  if ($('btnShareLink')) $('btnShareLink').onclick = () => navigator.share({ title: name, text: 'ชวนเข้ากระเป๋าส่วนกลาง “' + name + '” ในแอปรายรับรายจ่าย', url }).catch(() => {});
+  const box = $('inviteQr'), copy = $('btnCopyLink'), share = $('btnShareLink');
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์แล้ว'); } catch { toast('คัดลอกไม่ได้ ใช้ QR แทน', true); } };
+  if (share) share.onclick = () => navigator.share({ title: name, text: 'ชวนเข้ากระเป๋าส่วนกลาง “' + name + '” ในแอปรายรับรายจ่าย', url }).catch(() => {});
+  openInvite(sid).then(async () => {
+    copy.disabled = false; if (share) share.disabled = false;
+    try { box.innerHTML = await qrSvg(url); } catch { box.textContent = 'สร้าง QR ไม่ได้ ใช้ลิงก์ด้านล่างแทน'; }
+    watchJoin(sid, box);
+  }).catch(e => { console.error(e); box.textContent = 'เปิดลิงก์เชิญไม่ได้ ใช้อีเมลด้านล่างแทน'; if ($('invMail')) $('invMail').open = true; });
 }
-// เปิดลิงก์เชิญ: ให้ Google รู้ว่าเราอนุญาตแอปให้เปิดไฟล์นี้ (กดเลือกไฟล์ 1 ครั้ง) แล้วเข้าร่วม
+// ระหว่างเปิดหน้า QR ค้างไว้: พอเพื่อนเข้าร่วม บอกทันทีและปิดหน้าต่างให้
+function watchJoin(sid, box){
+  const before = new Set(shGet(sid).mem.keys());
+  const iv = setInterval(async () => {
+    if (!box.isConnected || !$('dlg').open) { clearInterval(iv); return; }
+    if (document.visibilityState !== 'visible' || S.syncing || !navigator.onLine || !auth.token()) return;
+    try { await syncShared(sid); } catch { return; }
+    const w = shGet(sid), who = [...w.mem.keys()].find(m => !before.has(m)); if (!who || !box.isConnected) return;
+    clearInterval(iv); $('dlg').close('no'); renderSharedList(); toast(memName(w, who) + ' เข้าร่วมแล้ว');
+  }, 6000);
+}
+/* --- ฝั่งคนถูกชวน: เปิดลิงก์ → เข้าสู่ระบบ Google → แตะไฟล์ที่ Google ขึ้นมาให้ → เข้าร่วมแล้ว --- */
 let joinTried = false;
 function pendingJoin(){ try { return localStorage.getItem('pendingJoin') || ''; } catch { return ''; } }
 function setPendingJoin(v){ try { v ? localStorage.setItem('pendingJoin', v) : localStorage.removeItem('pendingJoin'); } catch {} }
+// เบราว์เซอร์ในแอปแชท/โซเชียล: Google ไม่ยอมให้ล็อกอิน
+const chatBrowser = () => /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|BytedanceWebview|musical_ly|; wv\)/.test(navigator.userAgent);
 async function handleJoin(){
   const sid = pendingJoin(); if (!sid) return;
   if (S.shared.has(sid) && !S.shared.get(sid).hidden) { setPendingJoin(''); openShared(sid); return; }
-  if (S.mode !== 'google') {
-    dialog(`<h3>เข้าร่วมกระเป๋าส่วนกลาง</h3><p>มีคนชวนคุณเข้ากระเป๋าส่วนกลาง เข้าสู่ระบบด้วย Google ก่อน แล้วแอปจะพาไปเข้าร่วมต่อ รายการที่บันทึกไว้ในเครื่องจะย้ายขึ้นชีตของคุณด้วย</p>
-      <div class="dact"><button class="btn" value="no">ไว้ทีหลัง</button><button class="btn primary" value="ok">เข้าสู่ระบบ Google</button></div>`, v => { if (v === 'ok') startGoogle(); else setPendingJoin(''); });
+  if (chatBrowser()) {
+    dialog(`<h3>เปิดในเบราว์เซอร์ก่อน</h3><p>Google ไม่ให้เข้าสู่ระบบในหน้านี้ กดเมนู ⋯ หรือ ⋮ ที่มุมจอ แล้วเลือก “เปิดในเบราว์เซอร์”</p><p>หรือคัดลอกลิงก์ไปวางใน Safari หรือ Chrome</p>
+      <button type="button" class="btn primary wide" id="btnOutCopy">คัดลอกลิงก์</button><div class="dact"><button class="btn" value="no">ปิด</button></div>`);
+    $('btnOutCopy').onclick = async () => { try { await navigator.clipboard.writeText(inviteUrl(sid)); toast('คัดลอกลิงก์แล้ว'); } catch { toast('คัดลอกไม่ได้ ใช้เมนู “เปิดในเบราว์เซอร์” แทน', true); } };
     return;
   }
-  if (!navigator.onLine || !auth.token()) return; // รอให้ล็อกอิน/ออนไลน์ก่อน แล้วค่อยลองใหม่
+  if (!navigator.onLine) return; // รอออนไลน์แล้วค่อยลองใหม่
+  if (S.mode !== 'google' || !auth.token()) {
+    dialog(`<h3>มีคนชวนคุณเข้าบัญชีร่วม</h3><p class="joinname" id="joinName" data-raw hidden></p>
+      <ol class="joinsteps"><li>เข้าสู่ระบบด้วย Google</li><li>แตะไฟล์ที่ขึ้นมา แล้วกดเลือก</li></ol>
+      <button class="btn primary wide" value="ok">เข้าร่วมด้วย Google</button><div class="dact"><button class="btn" value="no">ไว้ทีหลัง</button></div>`, v => {
+      if (v === 'ok') { if (S.mode === 'google') auth.login(); else startGoogle(); } else setPendingJoin(''); });
+    joinName(sid);
+    return;
+  }
   try { await pullShared(sid); setPendingJoin(''); await attachShared(sid); return; } catch {} // เคยเปิดไฟล์นี้แล้ว
-  dialog(`<h3>เข้าร่วมกระเป๋าส่วนกลาง</h3><p>กด “เลือกไฟล์” แล้วเลือกไฟล์กระเป๋าที่ขึ้นมา (มีไฟล์เดียว) เพื่ออนุญาตให้แอปเปิดไฟล์นี้</p>
-    <p>ถ้าไม่เห็นไฟล์ แปลว่าเจ้าของยังไม่ได้เชิญอีเมล ${esc(S.email)} ให้กด “ขอสิทธิ์” แล้วรอเจ้าของกดอนุญาต จากนั้นเปิดลิงก์เชิญอีกครั้ง</p>
-    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn" value="req">ขอสิทธิ์</button><button class="btn primary" value="pick">เลือกไฟล์</button></div>`, v => {
-    if (v === 'pick') joinShared(sid);
-    else if (v === 'req') window.open(sheetUrl(sid), '_blank', 'noopener');
-    else setPendingJoin('');
+  joinShared(sid);
+}
+// ชื่อบัญชีที่ถูกชวน: อ่านได้ก่อนล็อกอินเมื่อลิงก์เชิญเปิดอยู่ อ่านไม่ได้ก็ไม่แสดง
+async function joinName(sid){
+  if (!CFG.GOOGLE_API_KEY) return;
+  try { const r = await fetch(DRIVE_API + '/' + encodeURIComponent(sid) + '?fields=name&key=' + encodeURIComponent(CFG.GOOGLE_API_KEY)); if (!r.ok) return;
+    const n = s((await r.json()).name).replace(/^กระเป๋าส่วนกลาง - /, ''), el = $('joinName'); if (n && el) { el.textContent = n; el.hidden = false; } } catch {}
+}
+function joinRetryDialog(sid){
+  dialog(`<h3>ยังไม่ได้เข้าร่วม</h3><p>กด “ลองอีกครั้ง” แล้วแตะไฟล์ที่ขึ้นมา 1 ครั้ง จากนั้นกดเลือก</p>
+    <p>ถ้าไม่มีไฟล์ขึ้นมา ลิงก์อาจปิดแล้ว ให้ขอลิงก์ใหม่จากคนชวน หรือ <a href="${esc(sheetUrl(sid))}" target="_blank" rel="noopener">เปิดไฟล์ใน Google หนึ่งครั้ง</a> แล้วกลับมาลองใหม่</p>
+    <div class="dact"><button class="btn" value="no">ไว้ทีหลัง</button><button class="btn primary" value="ok">ลองอีกครั้ง</button></div>`, v => { if (v === 'ok') joinShared(sid); else setPendingJoin(''); });
+}
+function joinDialog(){
+  dialog(`<h3>เข้าร่วมบัญชีร่วม</h3><p>เปิดลิงก์หรือสแกน QR ที่เพื่อนส่งมาได้เลย หรือวางลิงก์ตรงนี้</p>
+    <label><span>ลิงก์เชิญ</span><input name="link" inputmode="url" autocomplete="off" placeholder="https://…"></label>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">เข้าร่วม</button></div>
+    <button class="btn ghost wide" value="mail">ถูกเชิญทางอีเมล เลือกจากไฟล์ที่แชร์มา</button>`, (v, f) => {
+    if (v === 'mail') { joinShared(); return; }
+    if (v !== 'ok') return;
+    const id = joinIdOf(f.link.value); if (!id) { toast('ลิงก์ไม่ถูกต้อง คัดลอกมาใหม่ทั้งอัน', true); return; }
+    setPendingJoin(id); handleJoin();
   });
+  $('dlgForm').link.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dlg').close('ok'); } }; // Enter = เข้าร่วม ไม่ใช่ยกเลิก
 }
 /* --- หน้ากระเป๋าส่วนกลาง --- */
 function openShared(sid){ markTxSeen(shGet(sid)); S.shOpen = sid; S.shTab = 'tx'; showView('shared'); renderShared(); window.scrollTo(0,0); scheduleSync(0); }
@@ -2022,14 +2096,13 @@ function newSharedDialog(){
     <div><span class="lbl2">ใช้สำหรับ</span><div class="kindsel"><button type="button" data-kind="${SK_DEBT}" class="on"><b>หนี้</b><small>ยืม–คืน มีเจ้าหนี้กับลูกหนี้</small></button><button type="button" data-kind="${SK_POOL}"><b>เก็บเงินรวม</b><small>หลายคนฝาก–ถอนเงินกองเดียว</small></button></div><input type="hidden" name="kind" value="${SK_DEBT}"></div>
     <label data-k="role"><span>คุณเป็น</span><select name="role"><option value="c">เจ้าหนี้ (ให้ยืม)</option><option value="d">ลูกหนี้ (ยืมมา)</option></select></label>
     <label><span data-k="openlbl">ยอดหนี้ตั้งต้น</span><input name="opening" inputmode="decimal" placeholder="0"></label>
-    <label><span data-k="emlbl">อีเมล Google ของอีกฝ่าย</span><textarea name="emails" rows="2" placeholder="ไม่ใส่ก็ได้ ส่งลิงก์/QR ชวนทีหลังได้"></textarea></label>
+    <details class="invmail"><summary>เชิญด้วยอีเมล (ไม่ใส่ก็ได้ สร้างแล้วมี QR ให้)</summary><label><span data-k="emlbl">อีเมล Google ของอีกฝ่าย</span><textarea name="emails" rows="2"></textarea></label></details>
     <label><span>ชื่อเรียกของคุณในกระเป๋านี้</span><input name="myname" maxlength="30" placeholder="ไม่ใส่ก็ได้"></label>
     <label class="chk"><input type="checkbox" name="slipOnly"> <span>ต้องแนบสลิปเท่านั้น<small>ยอดตั้งต้นใส่ได้ครั้งเดียวตอนนี้ หลังจากนั้นทุกรายการต้องแนบสลิปที่มี QR ไม่ซ้ำ และให้อีกฝ่ายกดยืนยัน ยอดจึงเปลี่ยน รายการที่ยืนยันแล้วลบไม่ได้</small></span></label>
     <p data-k="hint"></p>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">สร้างและเชิญ</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
     const kind = f.kind.value, emails = parseEmails(f.emails.value).filter(e => e !== me());
-    if (kind === SK_DEBT && f.role.value !== 'c' && !emails.length) { toast('คุณเป็นลูกหนี้ ใส่อีเมลเจ้าหนี้ด้วย เพราะเจ้าหนี้เป็นคนยืนยันรายการ'); return; }
     const opening = f.opening.value.trim() ? parseAmount(f.opening.value) : 0;
     if (!isFinite(opening)) { toast('ยอดตั้งต้นไม่ถูกต้อง'); return; }
     toast('กำลังสร้างกระเป๋า…');
@@ -2053,7 +2126,7 @@ async function createShared({ kind, name, iAmCreditor, opening, emails, myName, 
   const sid = sh.spreadsheetId;
   await api(DRIVE_API + '/' + sid + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { rairub: 'shared' } }) });
   const debt = kind === SK_DEBT, my = me();
-  const confirmer = debt ? (iAmCreditor ? my : emails[0]) : my;
+  const confirmer = debt ? (iAmCreditor ? my : emails[0] || '') : my; // ลูกหนี้สร้างเองโดยไม่ใส่อีเมล: คนแรกที่เข้าร่วมเป็นเจ้าหนี้
   const at = nowStamp();
   const mem = [{ id: my, name: myName, role: debt ? (iAmCreditor ? 'เจ้าหนี้' : 'ลูกหนี้') : 'ผู้ดูแลเงิน', at },
     ...emails.map(e => ({ id: e, name: '', role: debt ? (iAmCreditor ? 'ลูกหนี้' : 'เจ้าหนี้') : 'สมาชิก', at }))];
@@ -2087,12 +2160,14 @@ function loadPicker(){
 async function joinShared(onlyId){
   if (needGoogle()) return;
   if (!CFG.GOOGLE_API_KEY) { toast('ยังไม่ได้ใส่ API key ใน config.js'); return; }
-  try { await loadPicker(); } catch { toast('โหลดหน้าต่างเลือกไฟล์ไม่ได้'); return; }
+  try { await loadPicker(); } catch { toast('โหลดหน้าต่างเลือกไฟล์ไม่ได้', true); if (typeof onlyId === 'string' && onlyId) joinRetryDialog(onlyId); return; }
+  const one = typeof onlyId === 'string' && onlyId;
   const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
-  if (typeof onlyId === 'string' && onlyId) view.setFileIds(onlyId); else view.setOwnedByMe(false);
-  new google.picker.PickerBuilder().addView(view).setTitle('เลือกไฟล์ “กระเป๋าส่วนกลาง - …” ที่มีคนแชร์ให้')
-    .setOAuthToken(auth.token()).setDeveloperKey(CFG.GOOGLE_API_KEY).setAppId(CFG.GOOGLE_APP_ID || s(CFG.GOOGLE_CLIENT_ID).split('-')[0]).setLocale('th')
-    .setCallback(async d => { if (d.action !== google.picker.Action.PICKED || !d.docs || !d.docs[0]) return; if (d.docs[0].id === onlyId) setPendingJoin(''); await attachShared(d.docs[0].id); })
+  if (one) view.setFileIds(onlyId); else view.setOwnedByMe(false);
+  new google.picker.PickerBuilder().addView(view).setTitle(I18.T(one ? 'แตะไฟล์นี้ แล้วกดเลือก เพื่อเข้าร่วม' : 'เลือกไฟล์ “กระเป๋าส่วนกลาง - …” ที่มีคนแชร์ให้'))
+    .setOAuthToken(auth.token()).setDeveloperKey(CFG.GOOGLE_API_KEY).setAppId(CFG.GOOGLE_APP_ID || s(CFG.GOOGLE_CLIENT_ID).split('-')[0]).setLocale(I18.LANG === 'zh' ? 'zh-CN' : I18.LANG)
+    .setCallback(async d => { if (d.action === google.picker.Action.CANCEL && one) { joinRetryDialog(onlyId); return; }
+      if (d.action !== google.picker.Action.PICKED || !d.docs || !d.docs[0]) return; if (d.docs[0].id === onlyId) setPendingJoin(''); await attachShared(d.docs[0].id); })
     .build().setVisible(true);
 }
 async function attachShared(sid){
@@ -2101,7 +2176,10 @@ async function attachShared(sid){
     const w = shGet(sid);
     if (!w.info['ชนิด']) { S.sh.delete(sid); await idb.del('sh', sid); toast('ไฟล์นี้ไม่ใช่กระเป๋าส่วนกลางของแอป'); return; }
     await saveObj('shared', { id: sid, name: s(w.info['ชื่อ']), kind: s(w.info['ชนิด']), at: nowStamp(), hidden: false });
-    if (me() && !w.mem.has(me())) await saveSh(sid, 'mem', { id: me(), name: '', role: s(w.info['ชนิด']) === SK_DEBT ? 'ลูกหนี้' : 'สมาชิก', at: nowStamp() }); // เข้ามาด้วยลิงก์ ยังไม่อยู่ในรายชื่อ
+    const debt = s(w.info['ชนิด']) === SK_DEBT, mine = w.mem.get(me());
+    const lender = debt && !s(w.info['ผู้ยืนยัน']) && s(w.info['เจ้าของ']).toLowerCase() !== me(); // ลูกหนี้เป็นคนสร้างและรอเจ้าหนี้อยู่
+    if (me() && lender) await setInfo(sid, 'ผู้ยืนยัน', me());
+    if (me() && (!mine || lender)) await saveSh(sid, 'mem', { ...(mine || { id: me(), name: '', at: nowStamp() }), role: lender ? 'เจ้าหนี้' : debt ? 'ลูกหนี้' : 'สมาชิก' }); // เข้ามาด้วยลิงก์ ยังไม่อยู่ในรายชื่อ
     markTxSeen(w); markSeen(w);
     toast('เข้าร่วมแล้ว'); openShared(sid);
   } catch (e) { console.error(e); toast('เปิดกระเป๋านี้ไม่ได้'); }
@@ -2648,8 +2726,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.20.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.21.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.21.0', '25 ธ.ค. 2569', ['ชวนคนเข้าบัญชีร่วมง่ายขึ้น: ส่ง QR หรือลิงก์ได้เลย ไม่ต้องใส่อีเมลและไม่ต้องรอกดอนุญาต', 'คนถูกชวนเข้าสู่ระบบ Google แล้วเข้าร่วมต่อได้ทันที ไม่ต้องผ่านอีเมลหรือหน้า Google Sheet', 'ลิงก์ที่ส่งใน LINE เปิดใน Safari หรือ Chrome ให้เอง', 'ลิงก์เชิญปิดเองเมื่อครบ 7 วัน บัญชีหนี้ปิดทันทีที่อีกฝ่ายเข้าร่วม']],
   ['0.20.0', '25 ธ.ค. 2569', ['หิมะตกหน้าหนาว พร้อมกองหิมะบนเมนูล่าง หายไปเองเมื่อหมดหน้าหนาว (พ.ย.–ก.พ.)', 'เปิดปิดหิมะได้ในตั้งค่า หรือเลือกเปิดตลอดทั้งปี', 'ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเลือกสีเองได้', 'ไอคอนและตัวน้องบนการ์ดชุดคริสต์มาส/ปีใหม่ เช่น ซานตา ตุ๊กตาหิมะ กวาง พลุ']],
   ['0.19.0', '24 ธ.ค. 2569', ['แถบบนสุดของแอปไม่เบลอตัวหนังสือแล้ว (แอปที่เพิ่มไว้หน้าโฮมของ iPhone ต้องลบไอคอนแล้วเพิ่มใหม่หนึ่งครั้ง)', 'การ์ดบัญชีร่วมที่หน้าแรกแบบใหม่: บัญชีหนี้มีแถบบอกว่าจ่ายไปแล้วเท่าไร กองกลางบอกว่าคุณใส่ไปเท่าไร เปลี่ยนสี ไอคอน และตัวเลขที่โชว์ได้ที่ฟันเฟือง เลื่อนซ้ายขวาได้เมื่อมีหลายบัญชี', 'เลือกสีแบบใหม่: ตารางสีครบทุกเฉด แถบปรับอ่อนเข้ม และปุ่มบวกสำหรับสเปกตรัมกับแถบเลื่อน', 'ช่องหมวดใช้สีตรงตามที่เลือก รวมถึงสีเข้ม', 'แถวสีเส้นของไอคอนมินิมอลเลื่อนซ้ายขวาได้แล้ว','สรุปรวมหมวดย่อยเป็นกลุ่มใหญ่ให้เอง เช่น อาหารและเครื่องดื่ม แตะเพื่อดูยอดย่อย เปลี่ยนชื่อ ไอคอน สี และหมวดในกลุ่มได้','โหมดมืดเปลี่ยนจากสีน้ำเงินเป็นสีดำ','เลือกชุดไอคอนเริ่มต้นได้ 2 แบบ: ไอคอนปกติ หรือมินิมอล เปลี่ยนได้ในตั้งค่า']],
   ['0.18.0', '24 ธ.ค. 2569', ['แก้แถบเมนูล่างลอยขึ้นมามีช่องว่างข้างล่าง ตอนเปิดหน้าที่ยังไม่มีข้อมูลบนมือถือ', 'ธีมใหม่ “ถนอมสายตา” พื้นหลังโทนกระดาษเหลืองนวลเหมือนอ่านหนังสือ', 'เลือกตำแหน่งปุ่มบวกได้ในตั้งค่า: ลอยมุมขวา หรือปุ่มใหญ่ตรงกลางเมนู', 'เป้าหมายออมแสดงที่หน้าแรก ใต้กล่องผู้ช่วย AI', 'ไอคอนมินิมอลแบบลายเส้นเกือบ 300 แบบ สลับกับแบบปัจจุบันได้ตอนเลือกไอคอนหมวด', 'ซ่อนปุ่มไมค์และปุ่มกล้องไว้ก่อน เพราะบางเครื่องใช้ไม่ได้', 'หน้าบันทึกจัดสัดส่วนใหม่: เห็นหมวดและแป้นตัวเลขในจอเดียว ตัวเลขใหญ่ขึ้น กระเป๋าเลื่อนซ้ายขวาได้เหนือแป้น', 'ช่องหมวดกรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด อ่านชื่อหมวดง่ายขึ้น', 'ไอคอนมินิมอลเลือกสีเส้นได้', 'โหมดมืดสว่างขึ้น และสีช่องหมวดสดขึ้นทุกธีม', 'เลือกไอคอนหน้าชื่อบนการ์ดกระเป๋าได้ที่ฟันเฟือง หน้าบันทึกใช้ไอคอนเดียวกัน หรือไม่แสดงไอคอนก็ได้', 'ตารางเลือกสีเป็นสีสดเต็ม 100%']],
@@ -3003,7 +3082,7 @@ function bind(){
   $('btnCal').onclick = () => { S.histCal = !S.histCal; kv.set('histCal', S.histCal); renderHistory(); };
   $('btnDayClear').onclick = () => { S.histDay = ''; renderHistory(); };
   $('btnNewShared').onclick = newSharedDialog;
-  $('btnJoinShared').onclick = joinShared;
+  $('btnJoinShared').onclick = joinDialog;
   $('shBack').onclick = () => { showView('wallets'); renderSharedList(); };
   $('btnShAdd').onclick = () => shTxDialog(S.shOpen);
   $('btnShAddMem').onclick = () => inviteDialog(S.shOpen);
@@ -3036,7 +3115,7 @@ function netPick(e){
 function enterApp(){
   $('login').hidden = true; $('app').hidden = false;
   resetForm(); const backTo = sessionStorage.getItem('reopen'); sessionStorage.removeItem('reopen'); showView(backTo === 'settings' ? 'settings' : 'home'); renderAll(); if (S.mode === 'demo') runRecurring(); scheduleSync(0);
-  if (pendingJoin() && S.mode !== 'google') handleJoin();
+  if (pendingJoin() && (S.mode !== 'google' || !auth.token())) handleJoin();
 }
 
 /* ---------- เริ่ม ---------- */
@@ -3044,7 +3123,14 @@ async function start(){
   bind();
   try { await idb.open(); }
   catch (e) { Object.assign(idb, memoryStore()); }
-  const jm = location.hash.match(/^#join=([\w-]{3,})/); if (jm) { setPendingJoin(decodeURIComponent(jm[1])); history.replaceState(null, '', location.pathname + location.search); }
+  const jid = location.hash.startsWith('#join=') && joinIdOf(location.hash);
+  if (jid) {
+    // ลิงก์เก่าที่เปิดใน LINE: เติมพารามิเตอร์ให้ LINE ส่งต่อไป Safari/Chrome
+    if (/\bLine\//.test(navigator.userAgent) && !/openExternalBrowser/.test(location.search)) { location.replace(inviteUrl(jid)); return; }
+    setPendingJoin(jid); history.replaceState(null, '', location.pathname);
+  }
+  window.addEventListener('hashchange', () => { const id = location.hash.startsWith('#join=') && joinIdOf(location.hash); if (!id) return;
+    history.replaceState(null, '', location.pathname); setPendingJoin(id); handleJoin(); });
   const r = auth.consumeRedirect();
   await loadLocal();
   if (S.email) rememberEmail(S.email);
