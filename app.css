@@ -328,6 +328,11 @@ dialog label span{display:block;font-size:13px;color:var(--mut);margin-bottom:4p
 .tabs button.dot::after{content:"";position:absolute;top:8px;left:calc(50% + 8px);width:10px;height:10px;border-radius:50%;background:var(--r);border:2px solid var(--card)}
 .qrbox{display:grid;place-items:center;min-height:200px;background:#fff;border-radius:16px;padding:10px}
 .qrbox svg{width:min(220px,60vw);height:auto}
+.invmail summary{cursor:pointer;padding:10px 0;font-weight:600}
+.invmail>*+*{margin-top:8px}
+.joinname{font-size:22px;font-weight:700;text-align:center;overflow-wrap:anywhere}
+#dlgForm p a{color:inherit;font-weight:600}
+.joinsteps{margin:0;padding-left:1.4em;line-height:1.9}
 .linkrow{display:flex;gap:8px}
 .linkrow input{flex:1;font-size:13px!important}
 /* สำรองข้อมูล */

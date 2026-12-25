@@ -30,7 +30,7 @@ footer{text-align:center;color:#5b6690;font-size:13px;padding:20px}</style></hea
 </ul>
 <h2>4. การแบ่งปันข้อมูล</h2>
 <ul>
-<li><b>บัญชีร่วม:</b> เมื่อคุณสร้างหรือเข้าร่วมบัญชีร่วม ไฟล์ของบัญชีนั้น (รายการ สลิป แชท อีเมลและชื่อเรียกของสมาชิก) จะแชร์ผ่าน Google Drive ให้เฉพาะอีเมลที่ถูกเชิญ Google จะส่งอีเมลแจ้งการแชร์ให้ผู้ถูกเชิญ</li>
+<li><b>บัญชีร่วม:</b> เมื่อคุณสร้างหรือเข้าร่วมบัญชีร่วม ไฟล์ของบัญชีนั้น (รายการ สลิป แชท อีเมลและชื่อเรียกของสมาชิก) จะแชร์ผ่าน Google Drive ให้สมาชิกของบัญชีนั้น ถ้าชวนด้วยลิงก์หรือ QR ทุกคนที่มีลิงก์จะเปิดและแก้ไฟล์ได้จนกว่าลิงก์จะปิด แอปของเจ้าของจะปิดลิงก์ให้เมื่อเปิดแอปหลังครบ 7 วัน (บัญชีหนี้ปิดเมื่ออีกฝ่ายเข้าร่วม) หรือเจ้าของกดปิดเอง ถ้าชวนด้วยอีเมล Google จะส่งอีเมลแจ้งให้ผู้ถูกเชิญ</li>
 <li><b>Gemini (ไม่บังคับ):</b> ถ้าคุณใส่ API key ของ Google Gemini เอง ข้อความหรือเสียงที่ใช้บันทึกด่วน พร้อมชื่อหมวดและกระเป๋าของคุณ จะถูกส่งไปให้ Google ประมวลผลตามข้อกำหนดของ Gemini API key เก็บในเครื่องคุณเท่านั้น</li>
 <li><b>ฟีดแบ็ก:</b> ข้อความที่คุณส่งผ่านปุ่มฟีดแบ็กจะส่งเข้า Google Form ของผู้พัฒนา พร้อมเลขเวอร์ชันแอปและรุ่นเครื่อง ไม่มีชื่อหรืออีเมลของคุณ</li>
 <li>นอกจากนี้ เราไม่แบ่งปันข้อมูลของคุณให้ใคร</li>
@@ -61,7 +61,7 @@ footer{text-align:center;color:#5b6690;font-size:13px;padding:20px}</style></hea
 </ul>
 <h2>4. Sharing</h2>
 <ul>
-<li><b>Shared accounts:</b> when you create or join one, its file (entries, slips, chat, members’ emails and nicknames) is shared through Google Drive only with the invited email addresses. Google emails the invitees about the share.</li>
+<li><b>Shared accounts:</b> when you create or join one, its file (entries, slips, chat, members’ emails and nicknames) is shared through Google Drive with that account’s members. If you invite by link or QR, anyone with the link can open and edit the file until the link closes. The owner’s app closes it the next time it is opened after 7 days (for debt accounts, once the other person has joined), or the owner can close it at any time. If you invite by email, Google emails the invitee.</li>
 <li><b>Gemini (optional):</b> if you add your own Google Gemini API key, the text or voice you use for quick entry, plus your category and wallet names, is sent to Google for processing under the Gemini API terms. The key is stored only on your device.</li>
 <li><b>Feedback:</b> messages you send with the feedback button go to the developer’s Google Form with the app version and device model, without your name or email.</li>
 <li>We do not share your data with anyone else.</li>
@@ -92,7 +92,7 @@ footer{text-align:center;color:#5b6690;font-size:13px;padding:20px}</style></hea
 </ul>
 <h2>4. 数据共享</h2>
 <ul>
-<li><b>共享账户：</b>创建或加入共享账户时，该账户的文件（记录、凭证、聊天、成员邮箱和昵称）会通过 Google 云端硬盘只共享给受邀的邮箱，Google 会发邮件通知受邀者。</li>
+<li><b>共享账户：</b>创建或加入共享账户时，该账户的文件（记录、凭证、聊天、成员邮箱和昵称）会通过 Google 云端硬盘共享给该账户的成员。通过链接或二维码邀请时，在链接关闭之前，任何拥有链接的人都可以打开和编辑该文件。满 7 天后（借贷账户在对方加入后），所有者的应用会在下次打开时关闭链接，所有者也可随时手动关闭。通过邮箱邀请时，Google 会发邮件通知受邀者。</li>
 <li><b>Gemini（可选）：</b>如果你填写自己的 Google Gemini API 密钥，快速记账时的文字或语音以及你的分类和钱包名称会发送给 Google 处理，适用 Gemini API 条款。密钥只保存在你的设备上。</li>
 <li><b>反馈：</b>通过反馈按钮发送的内容会提交到开发者的 Google 表单，附带应用版本和设备型号，不含你的姓名或邮箱。</li>
 <li>除此之外，我们不会与任何人共享你的数据。</li>
