@@ -548,9 +548,10 @@ function balances(){
 /* ---------- เงินออม ลงทุน และให้ยืม ----------
    กระเป๋าประเภท ออม/ลงทุน: เงินเข้า = เงินต้น (โอนเข้า หรือรายรับที่ลงกระเป๋านี้ตรงๆ), เงินออก = ถอนเงินต้น
    รายรับหมวดดอกเบี้ย/ปันผลที่ลงกระเป๋านี้ = ผลตอบแทน แยกจากเงินต้น
-   ปรับยอดไม่นับ (เช่น ราคาหุ้นขึ้นลง) */
+   ปรับยอดในกระเป๋าเหล่านี้ = แก้เงินต้นยกมา (เงินที่มีอยู่ก่อนแล้ว) ไม่ใช่รายรับรายจ่าย และไม่ใช่เงินที่เพิ่งออม */
 const SAVE_TYPES = { 'ออม': /^(ออม|savings?|储蓄|存钱|存款)$/i, 'ลงทุน': /^(ลงทุน|investments?|投资)$/i }; // รุ่นก่อนเก็บชื่อประเภทตามภาษาของแอป
 const saveType = w => Object.keys(SAVE_TYPES).find(k => SAVE_TYPES[k].test(s(w && w.type).trim())) || '';
+const isOldMoney = t => t.type === T_ADJ && !!saveType([...S.wallets.values()].find(w => w.name === t.wallet));
 const isRet = t => t.type === T_INC && RET_RE.test(t.cat);
 // รวมยอดของรายการชุดหนึ่ง: save/invest = เงินต้น, ret = ผลตอบแทน, saved = เงินต้น + ผลตอบแทน
 // left = รายรับ − รายจ่าย − ออม/ลงทุน − ให้ยืม + ได้คืน (ขาดทุนไม่เกี่ยว เพราะหักจากเงินที่ออมไปแล้ว)
@@ -570,6 +571,27 @@ function flows(ts){
   f.ret = Math.round((f.saveRet + f.investRet) * 100) / 100; f.saved = f.save + f.invest + f.ret;
   f.usable = f.inc - f.saved - f.lend + f.back; f.left = f.usable - f.exp;
   return f;
+}
+// ตัวเลขของกระเป๋าแต่ละใบบนการ์ดหน้าแรก (เดือนนี้ = เดือนปัจจุบัน)
+// mi/mx/dx/tr = รับ จ่าย จ่ายวันนี้ โอนเข้าสุทธิ, op = ยอดยกมา, pr = เงินต้น, add = เงินต้นที่ใส่เพิ่มเดือนนี้, rt/rm = กำไรดอกเบี้ยหักขาดทุน ทั้งหมด/เดือนนี้
+function walletFigs(){
+  const td = today(), mo = td.slice(0, 7);
+  const m = new Map(walletList().map(w => [w.name, { kind: saveType(w), mi: 0, mx: 0, dx: 0, tr: 0, op: w.opening || 0, pr: w.opening || 0, add: 0, rt: 0, rm: 0 }]));
+  liveTx().forEach(t => {
+    const now = t.date.startsWith(mo), p = m.get(t.wallet), a = t.amount;
+    const principal = (o, v) => { if (!o) return; o.pr += v; if (now) o.add += v; };
+    const ret = v => { p.rt += v; if (now) p.rm += v; };
+    if (t.type === T_TRF) { const q = m.get(t.toWallet); principal(p, -a); principal(q, a); if (now) { if (p) p.tr -= a; if (q) q.tr += a; } return; }
+    if (!p) return;
+    if (t.type === T_INC) { if (now) p.mi += a; if (isRet(t)) ret(a); else principal(p, a); }
+    else if (t.type === T_EXP) { if (now) p.mx += a; if (t.date === td) p.dx += a; principal(p, -a); }
+    else if (t.type === T_LEND) principal(p, -a);
+    else if (t.type === T_BACK) principal(p, a);
+    else if (t.type === T_LOSS) ret(-a);
+    else if (t.type === T_ADJ && p.kind) { p.op += a; p.pr += a; }
+  });
+  m.forEach(p => { for (const k in p) if (k !== 'kind') p[k] = Math.round(p[k] * 100) / 100; p.net = Math.round((p.mi - p.mx) * 100) / 100; });
+  return m;
 }
 // ใครยืมไปเท่าไร คืนแล้วเท่าไร (skip = ไม่นับรายการที่กำลังแก้)
 function loans(skip){
@@ -1315,6 +1337,9 @@ function renderHistory(){
 /* ---------- UI: หน้าแรก ---------- */
 // การ์ดใบสุดท้าย (เมนูแบบปุ่มบวกกลาง): สร้างกระเป๋า สลับลำดับ และเข้าหน้ากระเป๋าทั้งหมด
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+// ลูกตาข้างยอดเงิน: ซ่อน/แสดงตัวเลขของการ์ดใบนั้น (id = รหัสที่ใช้กับ cardKey)
+const eyeBtn = (id, off) => `<button type="button" class="ceye" data-eye="${esc(id)}" aria-pressed="${!!off}" aria-label="${off ? 'แสดงตัวเลข' : 'ซ่อนตัวเลข'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>${off ? '<path d="m4 3 16 18"/>' : ''}</svg></button>`;
+function toggleEye(id){ const c = cardStore(id); localStorage.setItem(cardKey(id), JSON.stringify({ ...c, hide: !c.hide })); renderHome(); }
 const HOME_ADD = `<div class="hslide hadd"><button type="button" class="haddmain" data-wact="add"><b>+</b><span>สร้างกระเป๋าใหม่</span></button><div class="haddrow"><button type="button" data-wact="order">⇅ สลับลำดับ</button><button type="button" data-go="wallets">จัดการกระเป๋า</button></div></div>`;
 // ข้อความท้ายแถว "รายการประจำ" ในตั้งค่า: รอยืนยันกี่รายการ หรือตั้งไว้กี่รายการ
 const recNote = () => { const w = waitingTx().length, n = [...S.rec.values()].filter(r => !r.off).length; return w ? 'รอยืนยัน ' + w : n ? n + ' รายการ' : ''; };
@@ -1343,32 +1368,29 @@ const shIcon = (id, debt) => shCfg(id).icon || (debt ? 'fe:handshake' : 'fe:peop
 function shTile(x){
   const w = shGet(x.id), c = shCalc(w), u = unread(w) + newTx(w).length, debt = c.kind === SK_DEBT, cf = shCfg(x.id), f = shFigs(w, c), figs = shShow(cf, c.kind);
   const pct = f.all > 0 ? Math.min(100, Math.max(0, f.paid / f.all * 100)) : 0;
-  return `<div class="hshw"><button type="button" data-shopen="${esc(x.id)}" class="shc ${debt ? 'shc-debt' : 'shc-pool'}${u ? ' dot' : ''}${cf.theme ? ' shc-own' + cardBg(esc(cf.theme)) : ''}">${cardFx(cf.fx)}
-    <span class="shtop"><i class="hic">${iconHtml(shIcon(x.id, debt))}</i><span><span class="snm"><small>${esc(cf.label || x.name)}</small><em>${debt ? 'บัญชีหนี้' : 'กองกลาง'}</em></span><span class="sbal"><small>${debt ? 'เหลืออีก' : 'มีอยู่ตอนนี้'}</small><b>${cf.hide ? '฿ ••••' : esc(baht(c.bal))}</b></span></span></span>
+  return `<div class="hshw"><div class="shc ${debt ? 'shc-debt' : 'shc-pool'}${u ? ' dot' : ''}${cf.theme ? ' shc-own' + cardBg(esc(cf.theme)) : ''}"><button type="button" class="shopen" data-shopen="${esc(x.id)}" aria-label="เปิดบัญชี ${esc(x.name)}"></button>${cardFx(cf.fx)}
+    <span class="shtop"><i class="hic">${iconHtml(shIcon(x.id, debt))}</i><span><span class="snm"><small>${esc(cf.label || x.name)}</small><em>${debt ? 'บัญชีหนี้' : 'กองกลาง'}</em></span><span class="sbal"><small>${debt ? 'เหลืออีก' : 'มีอยู่ตอนนี้'}</small><b>${cf.hide ? '฿ ••••' : esc(baht(c.bal))}</b>${eyeBtn('sh-' + x.id, cf.hide)}</span></span></span>
     ${debt && f.all > 0 ? `<span class="sprog"><span class="strk"><i style="width:${pct.toFixed(1)}%"></i></span><small>จ่ายแล้ว ${Math.floor(pct)}%</small></span>` : ''}
-    ${figs.length ? `<span class="sfig" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<span><small>${SH_FIGS[c.kind][k]}</small><b>${cf.hide && k !== 'last' && k !== 'wait' ? '••••' : esc(shFigText(k, f[k]))}</b></span>`).join('')}</span>` : ''}</button><button type="button" class="cgear" data-shset="${esc(x.id)}" aria-label="ปรับแต่งการ์ด ${esc(x.name)}">${GEAR}</button></div>`;
+    ${figs.length ? `<span class="sfig" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<span><small>${SH_FIGS[c.kind][k]}</small><b>${cf.hide && k !== 'last' && k !== 'wait' ? '••••' : esc(shFigText(k, f[k]))}</b></span>`).join('')}</span>` : ''}</div><button type="button" class="cgear" data-shset="${esc(x.id)}" aria-label="ปรับแต่งการ์ด ${esc(x.name)}">${GEAR}</button></div>`;
 }
 function renderHome(){
-  const mo = today().slice(0, 7), ws = walletList(), b = balances();
+  const ws = walletList(), b = balances();
   $('bookBtn').innerHTML = `<span>${esc(curBook().name)}</span><i>▾</i>`;
   if (!ws.length) { $('homeCar').innerHTML = '<div class="hero"><span>ยังไม่มีกระเป๋า</span><button type="button" class="hwal" data-go="wallets"><span>เพิ่มกระเป๋า</span><i>›</i></button></div>'; $('homeDots').innerHTML = ''; }
   else {
     let idx = ws.findIndex(w => w.id === S.homeWal); if (idx < 0) { idx = 0; S.homeWal = ws[0].id; }
     const addCard = navCenter(), onAdd = addCard && !!S.homeAdd, pos = onAdd ? ws.length : idx, last = ws.length - (addCard ? 0 : 1);
-    const per = new Map(ws.map(w => [w.name, { mi: 0, mx: 0, dx: 0, sv: 0 }]));
-    liveTx().forEach(t => { if (!t.date.startsWith(mo)) return; if (t.type === T_TRF && per.has(t.toWallet)) per.get(t.toWallet).sv += t.amount; const p = per.get(t.wallet); if (!p) return;
-      if (t.type === T_TRF) p.sv -= t.amount;
-      if (t.type === T_INC) p.mi += t.amount; if (t.type === T_EXP) { p.mx += t.amount; if (t.date === today()) p.dx += t.amount; } });
+    const per = walletFigs();
     const sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id))).join('|') + (addCard ? '|+' : '');
     const car = $('homeCar');
     if (car.dataset.sig !== sig) {
       car.dataset.sig = sig;
       car.innerHTML = ws.map(w => { const v = b.get(w.name) || 0, p = per.get(w.name), cf = cardCfg(w.id);
-        const val = { sv: p.sv, mi: p.mi, mx: p.mx, dx: p.dx, net: p.mi - p.mx, op: w.opening || 0 };
-        const figs = cf.show.filter(k => CARD_FIGS[k]).slice(0, 3);
+        const st = saveType(w), names = figNames(st), figs = figShow(cf, st), num_ = (v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v));
+        const fig = k => k === 'pc' ? (p.pr > 0 ? (p.rt > 0 ? '+' : '') + nf.format(Math.round(p.rt / p.pr * 1000) / 10) + '%' : '–') : k === 'rt' || k === 'rm' ? signed(p[k]) : baht(p[k]);
         return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
-          <span>${wicHtml(w)}${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}">${cf.hide ? '฿ ••••' : esc((v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v)))}</strong>
-          ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CARD_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(baht(val[k]))}</b></div>`).join('')}</div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
+          <span>${wicHtml(w)}${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && num_.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(num_)}</b>${eyeBtn(w.id, cf.hide)}</strong>
+          ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${names[k]}</small><b>${cf.hide ? '••••' : esc(fig(k))}</b></div>`).join('')}</div>` : ''}${st ? `<div class="hret"><button type="button" data-ret="${esc(w.name)}" data-pl="gain">${iconHtml('li:trending-up')}<span>${st === 'ออม' ? 'บันทึกดอกเบี้ย' : 'บันทึกกำไร'}</span></button><button type="button" data-ret="${esc(w.name)}" data-pl="loss">${iconHtml('li:trending-down')}<span>บันทึกขาดทุน</span></button></div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
       requestAnimationFrame(() => { car.scrollLeft = pos * car.clientWidth; });
     }
     { const th = cardCfg(ws[idx].id).theme || 'navy'; document.body.dataset.tint = isHex(th) ? 'custom' : th;
@@ -1382,7 +1404,7 @@ function renderHome(){
   $('homeShared').innerHTML = (sh.length ? `<div class="hshared${sh.length > 1 ? ' many' : ''}">${sh.map(shTile).join('')}</div>` : '');
   if (shPos) $('homeShared').querySelector('.hshared').scrollLeft = shPos;
   const ow = owing();
-  $('homeLoans').innerHTML = retBtn(walletList().find(w => w.id === S.homeWal)) + (ow.length ? `<button type="button" class="loanrow" ${ow.length === 1 ? `data-loan="${esc(ow[0].name)}"` : 'data-loans="1"'}><i class="ic" style="${tint('#6b4fd8')}">${iconHtml('li:hand-coins')}</i><span class="mid"><b>ให้ยืม ยังไม่ได้คืน</b><small data-raw>${esc(ow.map(o => o.name).join(', '))}</small></span><b>${esc(baht(sumLeft(ow)))}</b><em>›</em></button>` : '');
+  $('homeLoans').innerHTML = (ow.length ? `<button type="button" class="loanrow" ${ow.length === 1 ? `data-loan="${esc(ow[0].name)}"` : 'data-loans="1"'}><i class="ic" style="${tint('#6b4fd8')}">${iconHtml('li:hand-coins')}</i><span class="mid"><b>ให้ยืม ยังไม่ได้คืน</b><small data-raw>${esc(ow.map(o => o.name).join(', '))}</small></span><b>${esc(baht(sumLeft(ow)))}</b><em>›</em></button>` : '');
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
   $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
   const recent = liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
@@ -1459,7 +1481,14 @@ function renderAsk(){
   };
 }
 /* ---------- ปรับแต่งการ์ดกระเป๋า (เก็บในเครื่อง) ---------- */
-const CARD_FIGS = { mi: 'เดือนนี้รับ', mx: 'เดือนนี้จ่าย', dx: 'วันนี้จ่าย', net: 'เดือนนี้คงเหลือ', sv: 'เดือนนี้โอนเข้า', op: 'ยอดยกมา' };
+const CARD_FIGS = { mi: 'เดือนนี้รับ', mx: 'เดือนนี้จ่าย', dx: 'วันนี้จ่าย', net: 'เดือนนี้คงเหลือ', tr: 'เดือนนี้โอนเข้า', op: 'ยอดยกมา' };
+// กระเป๋าออม/ลงทุนใช้ตัวเลขอีกชุด เก็บแยกใน cardCfg.showS (3 ตัวแรก = ค่าเริ่มต้น)
+const SAVE_FIGS = {
+  'ออม': { pr: 'เงินต้น', rt: 'ดอกเบี้ยสะสม', add: 'เดือนนี้ออมเพิ่ม', rm: 'ดอกเบี้ยเดือนนี้', op: 'ยอดยกมา' },
+  'ลงทุน': { pr: 'เงินต้น', rt: 'กำไร/ขาดทุน', add: 'เดือนนี้ลงเพิ่ม', rm: 'กำไรเดือนนี้', pc: 'กำไรคิดเป็น %', op: 'ยอดยกมา' }
+};
+const figNames = st => SAVE_FIGS[st] || CARD_FIGS;
+const figShow = (c, st) => (st ? c.showS || Object.keys(SAVE_FIGS[st]).slice(0, 3) : c.show.map(k => k === 'sv' ? 'tr' : k)).filter(k => figNames(st)[k]).slice(0, 3); // sv = ชื่อเดิมก่อน 0.24
 // เอฟเฟกต์เทศกาลบนบัตร แยกจากสี ใช้กับสีไหนก็ได้ (cardCfg/shCfg .fx)
 const CARD_FX = { xmas: ['คริสต์มาส', ['tr','fall s1','fall s2','la','lb','rg']], ny: ['ปีใหม่', ['sk','fall cf','b1','b2','b3']] };
 const cardFx = fx => CARD_FX[fx] ? `<i class="cfx" aria-hidden="true">${CARD_FX[fx][1].map(k => `<i class="${k}"></i>`).join('')}</i>` : '';
@@ -1469,7 +1498,7 @@ const CARD_PETS = ['cat-face','dog-face','rabbit-face','bear','panda','fox','tig
 const petDefault = id => CARD_PETS[[...String(id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8];
 const cardPet = (id, c) => c.pet === 'none' ? '' : (CARD_PETS.includes(c.pet) || FEST_PETS.includes(c.pet) ? c.pet : petDefault(id));
 const cardStore = id => { try { return JSON.parse(localStorage.getItem(cardKey(id)) || 'null') || {}; } catch { return {}; } };
-const cardCfg = id => ({ theme: 'navy', show: saveType(S.wallets.get(id)) ? ['sv','mi','mx'] : ['mi','mx','dx'], hide: false, label: '', ...cardStore(id) });
+const cardCfg = id => ({ theme: 'navy', show: ['mi','mx','dx'], hide: false, label: '', ...cardStore(id) });
 // ธีมบัตร = เอฟเฟกต์ (ปกติ/คริสต์มาส/ปีใหม่) + สีเดียวที่ใช้ร่วมกัน เลือกได้ใต้ช่องธีม
 const fxCls = (theme, auto) => theme ? cardBg(esc(theme)) : ' ' + auto;
 // สีบัตร: hex ที่เลือกเอง หรือชื่อสีสำเร็จรูปรุ่นก่อน 0.20 (navy, ocean, ... ใน app.css) ที่ไม่มีให้เลือกแล้วแต่บัตรเดิมยังใช้อยู่
@@ -1513,13 +1542,13 @@ function shCardDialog(id){
 function cardDialog(id){
   const w = S.wallets.get(id); if (!w) return; const c = cardCfg(id);
   dialog(`<h3>ปรับแต่งการ์ด “${esc(w.name)}”</h3>
-    ${walletTypeField(w.type)}
     ${fxRadios(c.fx, c.theme)}
     <label class="chk"><input type="checkbox" name="wicon"${c.noIcon ? '' : ' checked'}> แสดงไอคอนหน้าชื่อกระเป๋า</label>
     <details class="cpdet" id="wicDet"${c.noIcon ? ' hidden' : ''}><summary><i class="wic" id="wicPrev">${iconHtml(walletIcon(w))}</i> เปลี่ยนไอคอนหน้าชื่อ</summary>${pickerHtml(walletIcon(w), isHex(c.theme) ? c.theme : '#3b6fd8')}</details>
     <div><span class="lbl2">ตัวน้องบนการ์ด</span><div class="pets"><label class="pet"><input type="radio" name="pet" value="none"${cardPet(id, c) ? '' : ' checked'}><span class="pnone">ไม่มี</span></label>${[...FEST_PETS, ...CARD_PETS].map(k => `<label class="pet"><input type="radio" name="pet" value="${k}"${cardPet(id, c) === k ? ' checked' : ''}><img src="icons/fe/${k}.webp" alt="${k}" width="44" height="44"></label>`).join('')}</div></div>
     <label><span>ข้อความบนการ์ด (เว้นว่าง = ชื่อกระเป๋า)</span><input name="label" maxlength="30" value="${esc(c.label)}"></label>
-    <div><span class="lbl2">ตัวเลขที่จะโชว์ (เลือกได้สูงสุด 3)</span>${figChecks(CARD_FIGS, c.show)}</div>
+    ${walletTypeField(w.type)}
+    <div><span class="lbl2">ตัวเลขที่จะโชว์ (เลือกได้สูงสุด 3)</span><div id="cardFigs"></div></div>
     <label class="chk"><input type="checkbox" name="hide"${c.hide ? ' checked' : ''}> ซ่อนตัวเลข (เวลาเปิดแอปต่อหน้าคนอื่น)</label>
     ${walletList().length > 1 ? '<button class="btn ghost wide" value="order" formnovalidate>⇅ เรียงลำดับบัตร</button>' : ''}
     <div class="dact"><button class="btn" value="reset" formnovalidate>ค่าเริ่มต้น</button><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, (v, f) => {
@@ -1527,12 +1556,14 @@ function cardDialog(id){
     if (v === 'order') return orderWalletsDialog();
     if (v !== 'ok') return;
     const icon = f.icon.value.trim();
-    const show = pickedFigs(f);
-    localStorage.setItem(cardKey(id), JSON.stringify({ theme: f.theme.value, fx: pickedFx(f), show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '', icon: icon === walletIconAuto(w) ? '' : icon, noIcon: !f.wicon.checked }));
+    const show = { show: c.show, showS: c.showS, [saveType({ type: f.type.value }) ? 'showS' : 'show']: pickedFigs(f) };
+    localStorage.setItem(cardKey(id), JSON.stringify({ theme: f.theme.value, fx: pickedFx(f), ...show, hide: f.hide.checked, label: f.label.value.trim(), pet: (f.querySelector('[name=pet]:checked') || {}).value || '', icon: icon === walletIconAuto(w) ? '' : icon, noIcon: !f.wicon.checked }));
     if (f.type.value !== w.type) saveObj('wallets', { ...w, type: f.type.value });
     renderAll(); toast('บันทึกแล้ว');
   });
-  const f = $('dlgForm'); bindIconDetails(f); bindTheme(f); bindWalletType(f);
+  const f = $('dlgForm'); bindIconDetails(f); bindTheme(f);
+  // เปลี่ยนประเภทแล้ว ตัวเลขที่เลือกได้เปลี่ยนตาม
+  bindWalletType(f, () => { const st = saveType({ type: f.type.value }); $('cardFigs').innerHTML = figChecks(figNames(st), figShow(c, st)); });
   f.wicon.onchange = () => { $('wicDet').hidden = !f.wicon.checked; };
   bindFigs(f);
 }
@@ -1613,7 +1644,7 @@ function walletTypeField(cur){
   const c = saveType({ type: cur }) || cur || '', list = !c || WALLET_TYPES.includes(c) ? WALLET_TYPES : [c, ...WALLET_TYPES];
   return `<label><span>ประเภท</span><select name="type">${list.map(x => `<option value="${esc(x === c ? cur : x)}"${x === c ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><p class="typehint" id="typeHint"></p>`;
 }
-function bindWalletType(f){ const set = () => { const h = TYPE_HINT[saveType({ type: f.type.value })] || 'กระเป๋าใช้จ่ายทั่วไป เงินที่โอนเข้าไม่นับเป็นเงินออม'; $('typeHint').textContent = h; }; f.type.onchange = set; set(); }
+function bindWalletType(f, onSet){ const set = () => { const h = TYPE_HINT[saveType({ type: f.type.value })] || 'กระเป๋าใช้จ่ายทั่วไป เงินที่โอนเข้าไม่นับเป็นเงินออม'; $('typeHint').textContent = h; if (onSet) onSet(); }; f.type.onchange = set; set(); }
 // fromTrf = เปิดจากหน้าโอน: ตั้งต้นเป็นกระเป๋าออม แล้วเลือกเป็นปลายทางให้เลย
 function addWalletDialog(fromTrf){
   dialog(`<h3>เพิ่มกระเป๋า</h3>
@@ -1634,28 +1665,32 @@ function addWalletDialog(fromTrf){
   });
   bindWalletType($('dlgForm'));
 }
+// ใส่ยอดจริงอย่างเดียว แอปคิดส่วนต่างให้ (กระเป๋าออม/ลงทุน: ส่วนต่างแก้เงินต้นยกมา ดู isOldMoney)
 function adjustDialog(wid){
-  const w = S.wallets.get(wid); if (!w) return; const cur = balances().get(w.name) || 0;
-  dialog(`<h3>ปรับยอด ${esc(w.name)}</h3><p>ในแอปตอนนี้ ${esc(baht(cur))} ใส่ยอดจริงจากบัญชีหรือเงินในกระเป๋า แอปจะบันทึกส่วนต่างเป็นรายการ “ปรับยอด”</p>
+  const w = S.wallets.get(wid); if (!w) return; const cur = balances().get(w.name) || 0, type = saveType(w);
+  const diffOf = f => { const raw = f.real.value.trim(), neg = /^[-−]/.test(raw), v = raw ? parseAmount(raw.replace(/^[-−]/,'')) : NaN; return Math.round(((neg ? -v : v) - cur) * 100) / 100; };
+  dialog(`<h3>ปรับยอด ${esc(w.name)}</h3><p>ในแอปตอนนี้ ${esc(baht(cur))}</p>
     <label><span>ยอดจริงตอนนี้</span><input name="real" inputmode="decimal" required placeholder="${esc(String(cur))}"></label>
+    <p class="adjdiff" id="adjDiff" aria-live="polite"></p>
+    ${type ? `<p>แก้เป็นเงินที่มีอยู่ก่อนแล้ว ไม่นับเป็นรายรับหรือรายจ่าย</p><p>ถ้าเพิ่งเก็บเพิ่มให้ใช้ “โอน” ถ้าได้${type === 'ออม' ? 'ดอกเบี้ย' : 'กำไร'}หรือขาดทุนให้ใช้ปุ่มบนการ์ด</p>` : '<p>ไม่นับเป็นรายรับหรือรายจ่าย</p>'}
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">ปรับยอด</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
-    const raw = f.real.value.trim(); const neg = raw.startsWith('-') || raw.startsWith('−');
-    const real = parseAmount(raw.replace(/^[-−]/,'')) * (neg ? -1 : 1);
-    if (!isFinite(real)) { toast('ตัวเลขไม่ถูกต้อง'); return; }
-    const diff = Math.round((real - cur) * 100) / 100;
+    const diff = diffOf(f);
+    if (!isFinite(diff)) { toast('ตัวเลขไม่ถูกต้อง'); return; }
     if (!diff) { toast('ยอดตรงกันแล้ว'); return; }
     await saveObj('tx', { id: uid(), date: today(), type: T_ADJ, amount: diff, cat: '', wallet: w.name, toWallet: '', note: 'ปรับยอดให้ตรงบัญชีจริง', status: 'บันทึกแล้ว', recId: '', createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false });
     renderAll(); toast('ปรับยอดแล้ว ส่วนต่าง ' + baht(diff));
   });
+  const f = $('dlgForm'), show = () => { const d = diffOf(f); $('adjDiff').innerHTML = !isFinite(d) ? 'แอปคิดส่วนต่างให้เอง' : d ? `<span>แอปจะปรับให้</span> <b>${esc(signed(d))}</b>` : 'ยอดตรงกันแล้ว'; };
+  f.real.oninput = show; show();
 }
 // บันทึกกำไร ดอกเบี้ย หรือขาดทุนที่เกิดขึ้นจริงของกระเป๋าออม/ลงทุน (tx = แก้รายการขาดทุนเดิม)
 const RET_BTN = { 'ออม': 'บันทึกดอกเบี้ย / ขาดทุน', 'ลงทุน': 'บันทึกกำไร / ขาดทุน' };
 const retBtn = w => saveType(w) ? `<button type="button" class="retbtn" data-ret="${esc(w.name)}">${iconHtml('li:trending-up')}<span>${RET_BTN[saveType(w)]}</span></button>` : '';
-function retDialog(name, tx){
+function retDialog(name, tx, pl){
   const w = walletList().find(x => x.name === name), inv = saveType(w) !== 'ออม', gain = inv ? 'กำไร / ปันผล' : 'ดอกเบี้ย';
   dialog(`<h3>${tx ? 'แก้รายการขาดทุน' : inv ? 'กำไร / ขาดทุน' : 'ดอกเบี้ย / ขาดทุน'} <span data-raw>${esc(name)}</span></h3>
-    ${tx ? '' : `<div class="seg retseg"><label><input type="radio" name="pl" value="gain" checked><span>${gain}</span></label><label><input type="radio" name="pl" value="loss"><span>ขาดทุน</span></label></div>`}
+    ${tx ? '' : `<div class="seg retseg"><label><input type="radio" name="pl" value="gain"${pl === 'loss' ? '' : ' checked'}><span>${gain}</span></label><label><input type="radio" name="pl" value="loss"${pl === 'loss' ? ' checked' : ''}><span>ขาดทุน</span></label></div>`}
     <label><span>จำนวนเงิน</span><input name="amt" inputmode="decimal" required placeholder="0" value="${tx ? esc(String(tx.amount)) : ''}"></label>
     <label><span>วันที่</span><input type="date" name="date" required max="${today()}" value="${tx ? esc(tx.date) : today()}"></label>
     <label><span>โน้ต</span><input name="note" maxlength="120" value="${tx ? esc(tx.note) : ''}"></label>
@@ -1668,7 +1703,7 @@ function retDialog(name, tx){
     const cat = loss ? '' : (catList(T_INC).find(c => RET_RE.test(c.name)) || { name: 'ดอกเบี้ย/ปันผล' }).name;
     const base = tx ? { ...S.tx.get(tx.id) } : { id: uid(), createdAt: now, status: ST_OK, recId: '', deleted: false, toWallet: '', time: now.slice(11, 16) };
     await saveObj('tx', { ...base, date, type: loss ? T_LOSS : T_INC, amount, cat, wallet: name, note: f.note.value.trim(), updatedAt: now });
-    renderAll(); toast(tx ? 'แก้ไขแล้ว' : (loss ? 'บันทึกขาดทุน ' : inv ? 'บันทึกกำไร ' : 'บันทึกดอกเบี้ย ') + baht(amount));
+    renderAll(); toast(tx ? 'แก้ไขแล้ว' : (loss ? 'บันทึกขาดทุนแล้ว ' : inv ? 'บันทึกกำไรแล้ว ' : 'บันทึกดอกเบี้ยแล้ว ') + baht(amount));
   });
   const f = $('dlgForm'), hint = () => { $('retHint').textContent = (tx || f.pl.value === 'loss' ? 'ยอดกระเป๋านี้จะลดลง แต่ไม่นับเป็นรายจ่าย ' : 'นับเป็นรายรับและผลตอบแทน แยกจากเงินต้นที่ใส่ไป ') + (inv ? 'บันทึกเมื่อขายแล้วหรือได้เงินจริง ราคาที่ขึ้นลงทุกวันยังไม่ต้องบันทึก' : ''); };
   f.querySelectorAll('[name=pl]').forEach(x => { x.onchange = hint; }); hint();
@@ -2759,7 +2794,7 @@ const headCell = (cls, name, v, sub = '') => `<div><span><i class="${cls}"></i>$
 const headSub = (cls, name, v) => `<em>${cls ? `<i class="${cls}"></i>` : ''}<span>${name}</span> ${esc(v)}</em>`;
 const signed = v => (v > 0 ? '+' : '') + baht(v);
 // เงินออมและลงทุนสะสมทั้งปี (หรือตั้งแต่เริ่ม): จุดแรก = ยอดยกมาก่อนเดือนแรก แล้วยอดสิ้นเดือนของแต่ละเดือน
-// ออม = ยอดในกระเป๋า, ลงทุน = เงินต้น + กำไร − ขาดทุนที่บันทึก ไม่รวมปรับยอด (ราคาขึ้นลงไม่นับ)
+// เงินต้น + ดอกเบี้ย/กำไร − ขาดทุนที่บันทึก ส่วนปรับยอดนับเป็นยอดยกมา (มีมาก่อนจุดแรก)
 let growData = [], growN = 12;
 function renderGrow(){
   const all = !sumSpan(), y = S.month.slice(0, 4), now = today().slice(0, 7), ws = walletList().filter(saveType), kinds = Object.keys(SAVE_TYPES).filter(k => ws.some(w => saveType(w) === k));
@@ -2770,12 +2805,13 @@ function renderGrow(){
   growN = ms.length; const at = new Map(ms.map((m, i) => [m, i + 1]));
   const kindOf = new Map(ws.map(w => [w.name, saveType(w)])), zero = () => ({ 'ออม': 0, 'ลงทุน': 0, 'ออมRet': 0, 'ลงทุนRet': 0 }), base = zero(), step = Array.from({ length: growN + 1 }, zero);
   ws.forEach(w => { base[saveType(w)] += w.opening || 0; });
-  liveTx().forEach(t => { const m = t.date.slice(0, 7); if (m > ms[growN - 1]) return;
+  liveTx().forEach(t => { const m = t.date.slice(0, 7);
+    if (isOldMoney(t)) { const k = kindOf.get(t.wallet); if (k) base[k] += t.amount; return; } // เหมือนยอดยกมา: มีมาก่อนจุดแรกของกราฟ
+    if (m > ms[growN - 1]) return;
     if (isRet(t) || t.type === T_LOSS) { const k = kindOf.get(t.wallet); if (k) step[at.get(m) || 0][k + 'Ret'] += t.type === T_LOSS ? -t.amount : t.amount; }
     const o = step[at.get(m) || 0], add = (n, v) => { const k = kindOf.get(n); if (k) o[k] += v; };
     if (t.type === T_INC || t.type === T_BACK) add(t.wallet, t.amount); else if (t.type === T_EXP || t.type === T_LEND || t.type === T_LOSS) add(t.wallet, -t.amount);
-    else if (t.type === T_TRF) { add(t.wallet, -t.amount); add(t.toWallet, t.amount); }
-    else if (t.type === T_ADJ && kindOf.get(t.wallet) === 'ออม') add(t.wallet, t.amount); });
+    else if (t.type === T_TRF) { add(t.wallet, -t.amount); add(t.toWallet, t.amount); } });
   growData = [];
   for (let i = 0; i <= growN; i++) { const m = i ? ms[i - 1] : ''; if (i > 1 && m > now && !step.slice(i).some(o => kinds.some(k => o[k]))) break; // เดือนที่ยังมาไม่ถึงไม่ต้องลากเส้น
     for (const k in base) base[k] = Math.round((base[k] + step[i][k]) * 100) / 100; growData.push({ m, ...base }); }
@@ -2834,7 +2870,9 @@ function flowHtml(F){
   const ow = owing(), rows = flowRows(F).map(([k, v, sum]) => {
     const pct = !sum && F.inc > 0 && v < 0 ? (-v / F.inc * 100).toFixed(1).replace(/\.0$/, '') + '%' : '';
     return `<div class="frow${sum ? ' ' + sum : ''}"><span>${k}</span><small>${pct ? `<span>${pct}</span> <span>ของรายรับ</span>` : ''}</small><b>${esc((!sum && v > 0 ? '+' : '') + baht(v))}</b></div>`; }).join('');
-  return rows + (ow.length ? `<button type="button" class="frow fowe" data-loans="1"><span>ให้ยืม ยังไม่ได้คืนตอนนี้</span><small></small><b>${esc(baht(sumLeft(ow)))} ›</b></button>` : '');
+  // เงินเก็บทั้งหมดที่มีอยู่จริงตอนนี้ (รวมเงินเดิมก่อนใช้แอป) ไม่ขึ้นกับช่วงที่เลือก
+  const b = balances(), kept = Object.keys(SAVE_TYPES).map(k => [k, walletList().filter(w => saveType(w) === k).reduce((a, w) => a + (b.get(w.name) || 0), 0)]).filter(x => Math.abs(x[1]) >= .005);
+  return rows + kept.map(([k, v]) => `<div class="frow kept"><span>${k === 'ออม' ? 'เงินออมที่มีตอนนี้' : 'เงินลงทุนที่มีตอนนี้'}</span><small></small><b class="svc">${esc(baht(v))}</b></div>`).join('') + (ow.length ? `<button type="button" class="frow fowe" data-loans="1"><span>ให้ยืม ยังไม่ได้คืนตอนนี้</span><small></small><b>${esc(baht(sumLeft(ow)))} ›</b></button>` : '');
 }
 function renderSummary(){
   const R = sumRange(), whole = R.n > 1, all = !R.n;
@@ -2849,6 +2887,7 @@ function renderSummary(){
   const F = flows(ts), ec = new Map(), ic = new Map(), wc = new Map();
   const addm = (m,k,v) => m.set(k, (m.get(k)||0) + v);
   ts.forEach(t => {
+    if (isOldMoney(t)) return; // เงินเดิม ไม่ใช่เงินเข้าของช่วงนี้
     if (t.type === T_EXP) { addm(ec, t.cat, t.amount); addm(wc, t.wallet, -t.amount); }
     else if (t.type === T_INC) { addm(ic, t.cat, t.amount); addm(wc, t.wallet, t.amount); }
     else if (t.type === T_TRF) { addm(wc, t.wallet, -t.amount); addm(wc, t.toWallet, t.amount); }
@@ -2927,7 +2966,7 @@ function buildReport(pr){
     else if (t.type === T_LEND || t.type === T_LOSS) wadd(t.wallet, 0, t.amount);
     else if (t.type === T_BACK) wadd(t.wallet, t.amount, 0);
     else if (t.type === T_TRF) { wadd(t.wallet, 0, t.amount); wadd(t.toWallet, t.amount, 0); }
-    else if (t.type === T_ADJ) { if (t.amount > 0) wadd(t.wallet, t.amount, 0); else wadd(t.wallet, 0, -t.amount); } });
+    else if (t.type === T_ADJ && !isOldMoney(t)) { if (t.amount > 0) wadd(t.wallet, t.amount, 0); else wadd(t.wallet, 0, -t.amount); } });
   const sorted = m => [...m].sort((a, b) => b[1] - a[1]);
   return { pr, ts, F, inc: F.inc, exp: F.exp, owe: owing(), ec: sorted(ec), ic: sorted(ic), wl: [...wl].sort((a, b) => a[0].localeCompare(b[0], 'th')), mo: [...mo].sort((a, b) => a[0].localeCompare(b[0])).map(([m, l]) => { const f = flows(l); return [monthLabel(m), f.inc, f.exp, f.saved, Math.round((f.lend - f.back) * 100) / 100, f.left]; }) };
 }
@@ -3066,6 +3105,8 @@ function showView(v, from){
 let dlgCb = null;
 function dialog(html, cb){
   const d = $('dlg'); $('dlgForm').innerHTML = html; dlgCb = cb; d.returnValue = '';
+  // ถ้าช่องแรกเป็นรายการเลือก iPhone จะเปิดรายการนั้นเอง จึงโฟกัสที่หัวข้อแทน
+  const f1 = d.querySelector('input:not([type=hidden]),select,textarea,button,summary'), h = d.querySelector('h3'); if (h && f1 && f1.matches('select')) { h.tabIndex = -1; h.setAttribute('autofocus', ''); }
   d.showModal(); document.documentElement.classList.add('modal'); $('dlgForm').scrollTop = 0;
   const first = d.querySelector('input'); if (first && matchMedia('(hover: hover)').matches) setTimeout(() => first.focus(), 50); // มือถือไม่เด้งคีย์บอร์ดเอง
 }
@@ -3073,8 +3114,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.23.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.24.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.24.0', '27 ธ.ค. 2569', ['กดฟันเฟืองบนการ์ดแล้วเข้าหน้าปรับแต่งเลย ไม่มีรายการเลือกประเภทเด้งขึ้นมาเอง', 'การ์ดออมและลงทุนโชว์เงินต้น ดอกเบี้ยหรือกำไร/ขาดทุน และเงินที่ใส่เพิ่มเดือนนี้ เลือกตัวเลขเองได้ที่ฟันเฟือง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนได้จากปุ่มบนการ์ดหน้าแรก', 'รูปลูกตาข้างยอดเงิน แตะเพื่อซ่อนหรือแสดงตัวเลข ทั้งการ์ดกระเป๋าและบัญชี 2 คน', 'ปรับยอดกระเป๋าออมและลงทุน ใส่แค่ยอดจริง แอปคิดส่วนต่างให้และนับเป็นเงินที่มีอยู่ก่อนแล้ว ไม่เป็นรายรับ รวมถึงรายการที่เคยปรับไว้', 'หน้าสรุปบอกเงินออมและเงินลงทุนที่มีตอนนี้']],
   ['0.23.0', '27 ธ.ค. 2569', ['แยกเงินออมและลงทุนออกจากรายจ่าย: โอนเข้ากระเป๋าประเภทออมหรือลงทุน แล้วหน้าสรุปนับเป็นยอดออมให้เอง', 'ให้ยืมและได้คืน อยู่ในปุ่ม “โอน” ใส่ชื่อคน ดูได้ว่าใครยังค้างเท่าไร ไม่นับเป็นรายรับรายจ่าย', 'หน้าสรุปบอกรายรับจริง เงินที่ใช้ได้จริง และออมไปกี่ % ของรายรับ', 'กราฟแท่ง 12 เดือน แยก 4 สี รายรับ รายจ่าย ออม ลงทุน แตะเดือนเพื่อดูตัวเลข', 'แท่งรายรับบอกส่วนที่ให้ยืม (สีเขียวอ่อน) และเงินที่ได้คืน (สีเขียวเข้ม) แยกจากรายรับจริง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนของกระเป๋าออมและลงทุนได้ แยกจากเงินต้น และขาดทุนไม่นับเป็นรายจ่าย', 'หน้าสรุปเพิ่มช่อง “ทั้งหมด” ดูยอดรวมตั้งแต่รายการแรก พร้อมกราฟรายปี', 'กราฟเงินออมและลงทุนสะสมทั้งปี แยกคนละเส้น เริ่มจากยอดที่ยกมา', 'ตั้งงบรายปีได้ในหน้าสรุปแบบทั้งปี หมวดที่ไม่ได้ตั้งใช้งบเดือน × 12 ให้เอง', 'สร้างกระเป๋าใหม่ได้จากหน้าโอน และเปลี่ยนประเภทกระเป๋าเดิมได้ที่ฟันเฟืองบนบัตร']],
   ['0.22.0', '26 ธ.ค. 2569', ['หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม', 'แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ', 'ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป มีหน้าต่างถามยืนยันก่อนลบ และกลุ่มที่ลบเอากลับมาได้', 'โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ', 'ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด', 'ปุ่ม “จัดกลุ่ม” ในหน้าสรุปเห็นชัดขึ้น และเปิดจากหน้าตั้งค่าได้ด้วย', 'หน้าตั้งค่าจัดหมวดใหม่ให้หาง่ายขึ้น เพิ่มจัดการกระเป๋าและรายการประจำ / ล่วงหน้า', 'แบบปุ่มบวกตรงกลาง: รายการประจำย้ายจากหน้าแรกไปอยู่ในตั้งค่า']],
   ['0.21.0', '25 ธ.ค. 2569', ['ชวนคนเข้าบัญชีร่วมง่ายขึ้น: ส่ง QR หรือลิงก์ได้เลย ไม่ต้องใส่อีเมลและไม่ต้องรอกดอนุญาต', 'คนถูกชวนเข้าสู่ระบบ Google แล้วเข้าร่วมต่อได้ทันที ไม่ต้องผ่านอีเมลหรือหน้า Google Sheet', 'ลิงก์ที่ส่งใน LINE เปิดใน Safari หรือ Chrome ให้เอง', 'ลิงก์เชิญปิดเองเมื่อครบ 7 วัน บัญชีหนี้ปิดทันทีที่อีกฝ่ายเข้าร่วม']],
@@ -3418,13 +3460,14 @@ function bind(){
     const ln = e.target.closest('[data-loan]'); if (ln) return loanDialog(ln.dataset.loan);
     if (e.target.closest('[data-loans]')) { showView('wallets', S.view); renderBanners(); $('loanHead').scrollIntoView(); return; }
     if (e.target.closest('[data-newgoal]')) return goalDialog(null);
+    const ey = e.target.closest('[data-eye]'); if (ey) return toggleEye(ey.dataset.eye);
     const so = e.target.closest('[data-shopen]'); if (so) return openShared(so.dataset.shopen);
     const mb = e.target.closest('[data-month]'); if (mb) return setMonth(addMonths(S.month, mb.dataset.month * (mb.closest('#v-summary') ? sumSpan() : 1)));
     const ml = e.target.closest('.monthlbl'); if (ml) return periodDialog(ml.id === 'sumLbl' && sumSpan() === 12);
     const sk = e.target.closest('[data-sk]'); if (sk) { S.sumKind = sk.dataset.sk; return renderSummary(); }
     const dy = e.target.closest('[data-day]'); if (dy) { S.histDay = S.histDay === dy.dataset.day ? '' : dy.dataset.day; return renderHistory(); }
     const gl = e.target.closest('[data-goal]'); if (gl) return goalDialog(gl.dataset.goal);
-    const rb = e.target.closest('[data-ret]'); if (rb) return retDialog(rb.dataset.ret);
+    const rb = e.target.closest('[data-ret]'); if (rb) return retDialog(rb.dataset.ret, null, rb.dataset.pl);
     const adj = e.target.closest('[data-adj]'); if (adj) return adjustDialog(adj.dataset.adj);
     const wd = e.target.closest('[data-wdel]'); if (wd) return deleteWalletDialog(wd.dataset.wdel);
     const ge = e.target.closest('[data-gedit]'); if (ge) return groupDialog(ge.dataset.gedit);
