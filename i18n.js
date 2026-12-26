@@ -1384,6 +1384,11 @@ Object.assign(DICT.zh, {
 });
 // 0.22: ช่วงเวลาในหน้าสรุปและปุ่มลบ
 Object.assign(DICT.en, {
+  "ลบเป้าหมาย": "Delete goal",
+  "เงินในกระเป๋าไม่เปลี่ยน": "The money in your wallet does not change",
+  "รายการเก่ายังอยู่ครบและยังนับในสรุป": "Old entries stay and still count in the summary",
+  "รายการที่ใช้หมวดนี้ รายการเก่ายังอยู่ครบและยังนับในสรุป": "entries use this category. They stay and still count in the summary",
+  "หมวดข้างในยังอยู่ครบ แค่แสดงแยกกัน เอากลุ่มกลับมาทีหลังได้": "Its categories stay and just show separately. You can bring the group back later",
   "กระเป๋าและรายการ": "Wallets & entries",
   "หมวดหมู่และงบ": "Categories & budget",
   "หน้าจอและภาษา": "Display & language",
@@ -1413,11 +1418,16 @@ Object.assign(DICT.en, {
   "แตะหมวดเพื่อเปลี่ยนไอคอนและสี ใช้ลูกศรเพื่อเรียงลำดับ ลบหมวดแล้วรายการเก่ายังอยู่ครบ": "Tap a category to change its icon and color. Use the arrows to reorder. Deleting a category keeps its old entries",
   "หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม": "The summary can show a month or the whole year; the ring chart and all totals follow",
   "แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ": "Tap the month name to jump to any month and year, in Summary and History",
-  "ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป กลุ่มที่ลบเอากลับมาได้": "Delete buttons at the end of each row for categories and summary groups. Deleted groups can be brought back",
+  "ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป มีหน้าต่างถามยืนยันก่อนลบ และกลุ่มที่ลบเอากลับมาได้": "Delete buttons at the end of each row for categories and summary groups. The app asks before deleting, and deleted groups can be brought back",
   "โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ": "Dark mode: category tiles are bright pastels like in light mode, no longer blackish",
   "ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด": "While picking an icon and color, a preview of the category tile stays pinned at the top"
 });
 Object.assign(DICT.zh, {
+  "ลบเป้าหมาย": "\u5220\u9664\u76ee\u6807",
+  "เงินในกระเป๋าไม่เปลี่ยน": "钱包中的钱不会改变",
+  "รายการเก่ายังอยู่ครบและยังนับในสรุป": "旧记录会保留并继续计入汇总",
+  "รายการที่ใช้หมวดนี้ รายการเก่ายังอยู่ครบและยังนับในสรุป": "条记录使用此分类，它们会保留并继续计入汇总",
+  "หมวดข้างในยังอยู่ครบ แค่แสดงแยกกัน เอากลุ่มกลับมาทีหลังได้": "其中的分类仍保留，只是分开显示，之后可恢复分组",
   "กระเป๋าและรายการ": "钱包与记录",
   "หมวดหมู่และงบ": "分类与预算",
   "หน้าจอและภาษา": "显示与语言",
@@ -1447,7 +1457,7 @@ Object.assign(DICT.zh, {
   "แตะหมวดเพื่อเปลี่ยนไอคอนและสี ใช้ลูกศรเพื่อเรียงลำดับ ลบหมวดแล้วรายการเก่ายังอยู่ครบ": "点按分类可更改图标和颜色，用箭头排序。删除分类后旧记录仍保留",
   "หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม": "汇总页可查看单月或全年，环形图和所有总额随之变化",
   "แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ": "点按月份名称即可跳到任意年月，汇总和历史页都可用",
-  "ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป กลุ่มที่ลบเอากลับมาได้": "分类和汇总分组的每行末尾都有删除按钮，删除的分组可以恢复",
+  "ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป มีหน้าต่างถามยืนยันก่อนลบ และกลุ่มที่ลบเอากลับมาได้": "分类和汇总分组的每行末尾都有删除按钮，删除前会先确认，删除的分组可以恢复",
   "โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ": "深色模式：分类格子与浅色模式一样明亮，不再发黑",
   "ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด": "选择图标和颜色时，分类格子的预览始终固定在顶部"
 });

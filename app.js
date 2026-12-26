@@ -480,6 +480,7 @@ function groupDialog(key){
     openGroups.add(k); renderAll(); toast('บันทึกแล้ว');
   });
   const f = $('dlgForm'); bindPicker(f); bindColorPicker(f, pvTint); f.name.oninput = () => pvName(f.name.value);
+  if (key) confirmDel(() => askDelGroup(key));
 }
 function groupsDialog(){
   dialog(`<h3>กลุ่มในหน้าสรุป</h3><p>แตะกลุ่มเพื่อเปลี่ยนชื่อ ไอคอน สี หรือหมวดในกลุ่ม ลบกลุ่มแล้วหมวดข้างในยังอยู่ครบ แค่แสดงแยกกัน</p>
@@ -492,19 +493,27 @@ function groupsDialog(){
   draw();
   $('glist').onclick = async e => {
     const d = e.target.closest('[data-del]'), b = e.target.closest('[data-gback]');
-    if (d && armDel(d)) await removeGroup(d.dataset.del); else if (b) await restoreGroup(S.cats.get(b.dataset.gback)); else return;
+    if (d) { if (!await askDelGroup(d.dataset.del)) return; await removeGroup(d.dataset.del); } else if (b) await restoreGroup(S.cats.get(b.dataset.gback)); else return;
     draw(); renderAll();
   };
 }
-// ปุ่มลบท้ายแถว: แตะครั้งแรกถาม "ลบ?" แตะซ้ำจึงลบจริง ไม่แตะซ้ำใน 3 วิ กลับเป็นปุ่มเดิม
+// ปุ่มลบท้ายแถว: ถามยืนยันก่อนเสมอ (askDelete)
 const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 const delBtn = id => `<button type="button" class="rdel" data-del="${esc(id)}" aria-label="ลบ">${TRASH}</button>`;
-function armDel(b){
-  if (b.classList.contains('arm')) return true;
-  b.classList.add('arm'); b.textContent = 'ลบ?';
-  setTimeout(() => { if (b.isConnected) { b.classList.remove('arm'); b.innerHTML = TRASH; } }, 3000);
-  return false;
+// หน้าต่างยืนยันลบ เปิดซ้อนบนหน้าต่างเดิมได้ กดยกเลิกแล้วกลับมาที่เดิม
+function askDelete(title, text){
+  return new Promise(done => {
+    const d = document.createElement('dialog'); d.className = 'ask';
+    d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div></form>`;
+    d.addEventListener('close', () => { d.remove(); done(d.returnValue === 'yes'); });
+    document.body.append(d); d.showModal();
+  });
 }
+const askDelCat = c => { const n = [...S.tx.values()].filter(t => !t.deleted && t.cat === c.name && t.type === c.type).length;
+  return askDelete(`ลบหมวด “${I18.T(c.name)}”?`, n ? `มี ${n} รายการที่ใช้หมวดนี้ รายการเก่ายังอยู่ครบและยังนับในสรุป` : 'ยังไม่มีรายการที่ใช้หมวดนี้'); };
+const askDelGroup = key => askDelete(`ลบกลุ่ม “${I18.T(groupName(key))}”?`, 'หมวดข้างในยังอยู่ครบ แค่แสดงแยกกัน เอากลุ่มกลับมาทีหลังได้');
+// ปุ่มลบในหน้าต่างแก้ไข: ถามก่อน ถ้ายกเลิก หน้าต่างเดิมและสิ่งที่แก้ไว้ยังอยู่
+const confirmDel = ask => { $('dlgForm').querySelector('[value=del]').onclick = async e => { e.preventDefault(); if (await ask()) $('dlg').close('del'); }; };
 function groupField(c){
   const g = (c && c.group) || '', names = groupKeys(), ag = c && guessGroup(c.name), au = ag && !groupGone(ag) ? ag : '';
   return `<label><span>รวมกลุ่มในหน้าสรุป</span><select name="grp"><option value="">อัตโนมัติ${au ? ' (' + esc(groupName(au)) + ')' : ''}</option>${names.map(n => `<option value="${esc(n)}"${g === n ? ' selected' : ''}>${esc(groupName(n))}</option>`).join('')}<option value="${NO_GROUP}"${g === NO_GROUP ? ' selected' : ''}>ไม่รวมกลุ่ม</option><option value="${NEW_GROUP}">+ ตั้งกลุ่มใหม่</option></select></label>
@@ -1171,6 +1180,7 @@ function goalDialog(id){
     await saveObj('goals', { id: g ? g.id : uid(), name, target, wallet: f.wallet.value, due: f.due.value || '', hidden: false });
     renderAll(); toast('บันทึกเป้าหมายแล้ว');
   });
+  if (g) confirmDel(() => askDelete(`ลบเป้าหมาย “${g.name}”?`, 'เงินในกระเป๋าไม่เปลี่ยน'));
 }
 async function deleteTx(id){
   const t = S.tx.get(id); if (!t) return;
@@ -1653,7 +1663,7 @@ function editCatDialog(id){
     await reviveGroup(groupVal(f));
     await saveObj('cats', { ...c, icon: f.icon.value.trim(), color: f.color.value || c.color, group: groupVal(f) }); renderAll(); toast('บันทึกแล้ว');
   });
-  const f = $('dlgForm'); bindGroup(f); bindPicker(f);
+  const f = $('dlgForm'); bindGroup(f); bindPicker(f); confirmDel(() => askDelCat(c));
   bindColorPicker(f, pvTint);
 }
 const removeCat = async c => { await saveObj('cats', { ...c, hidden: true }); if (S.cat === c.name && S.type === c.type) S.cat = ''; };
@@ -1666,7 +1676,7 @@ function manageCatsDialog(){
   const draw = () => { const l = list(); $('mcats').innerHTML = l.map((c, i) => `<div class="mcat"><button class="mname" value="ec:${esc(c.id)}" formnovalidate><i class="ic" style="${tint(c.color||'#5a6390')}">${catIcon(c.name, c.type)}</i><span>${esc(c.name)}</span></button><button type="button" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="ขึ้น">↑</button><button type="button" data-mv="${i}" data-d="1" ${i < l.length - 1 ? '' : 'disabled'} aria-label="ลง">↓</button>${delBtn(c.id)}</div>`).join('') || '<div class="empty">ยังไม่มีหมวด</div>'; };
   draw();
   $('mcats').onclick = async e => {
-    const d = e.target.closest('[data-del]'); if (d) { if (armDel(d)) { await removeCat(S.cats.get(d.dataset.del)); draw(); renderAll(); } return; }
+    const d = e.target.closest('[data-del]'); if (d) { const c = S.cats.get(d.dataset.del); if (await askDelCat(c)) { await removeCat(c); draw(); renderAll(); } return; }
     const mv = e.target.closest('[data-mv]'); if (!mv) return;
     const l = list(), i = +mv.dataset.mv, j = i + (+mv.dataset.d); if (!l[j]) return;
     l.forEach((c, k) => c._o = k + 1); [l[i]._o, l[j]._o] = [l[j]._o, l[i]._o];
@@ -2797,7 +2807,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.22.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.22.0', '26 ธ.ค. 2569', ['หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม', 'แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ', 'ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป กลุ่มที่ลบเอากลับมาได้', 'โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ', 'ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด', 'ปุ่ม “จัดกลุ่ม” ในหน้าสรุปเห็นชัดขึ้น และเปิดจากหน้าตั้งค่าได้ด้วย', 'หน้าตั้งค่าจัดหมวดใหม่ให้หาง่ายขึ้น เพิ่มจัดการกระเป๋าและรายการประจำ / ล่วงหน้า', 'แบบปุ่มบวกตรงกลาง: รายการประจำย้ายจากหน้าแรกไปอยู่ในตั้งค่า']],
+  ['0.22.0', '26 ธ.ค. 2569', ['หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม', 'แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ', 'ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป มีหน้าต่างถามยืนยันก่อนลบ และกลุ่มที่ลบเอากลับมาได้', 'โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ', 'ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด', 'ปุ่ม “จัดกลุ่ม” ในหน้าสรุปเห็นชัดขึ้น และเปิดจากหน้าตั้งค่าได้ด้วย', 'หน้าตั้งค่าจัดหมวดใหม่ให้หาง่ายขึ้น เพิ่มจัดการกระเป๋าและรายการประจำ / ล่วงหน้า', 'แบบปุ่มบวกตรงกลาง: รายการประจำย้ายจากหน้าแรกไปอยู่ในตั้งค่า']],
   ['0.21.0', '25 ธ.ค. 2569', ['ชวนคนเข้าบัญชีร่วมง่ายขึ้น: ส่ง QR หรือลิงก์ได้เลย ไม่ต้องใส่อีเมลและไม่ต้องรอกดอนุญาต', 'คนถูกชวนเข้าสู่ระบบ Google แล้วเข้าร่วมต่อได้ทันที ไม่ต้องผ่านอีเมลหรือหน้า Google Sheet', 'ลิงก์ที่ส่งใน LINE เปิดใน Safari หรือ Chrome ให้เอง', 'ลิงก์เชิญปิดเองเมื่อครบ 7 วัน บัญชีหนี้ปิดทันทีที่อีกฝ่ายเข้าร่วม']],
   ['0.20.0', '25 ธ.ค. 2569', ['หิมะตกหน้าหนาว พร้อมกองหิมะบนเมนูล่าง หายไปเองเมื่อหมดหน้าหนาว (พ.ย.–ก.พ.)', 'เปิดปิดหิมะได้ในตั้งค่า หรือเลือกเปิดตลอดทั้งปี', 'ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเลือกสีเองได้', 'ไอคอนและตัวน้องบนการ์ดชุดคริสต์มาส/ปีใหม่ เช่น ซานตา ตุ๊กตาหิมะ กวาง พลุ']],
   ['0.19.0', '24 ธ.ค. 2569', ['แถบบนสุดของแอปไม่เบลอตัวหนังสือแล้ว (แอปที่เพิ่มไว้หน้าโฮมของ iPhone ต้องลบไอคอนแล้วเพิ่มใหม่หนึ่งครั้ง)', 'การ์ดบัญชีร่วมที่หน้าแรกแบบใหม่: บัญชีหนี้มีแถบบอกว่าจ่ายไปแล้วเท่าไร กองกลางบอกว่าคุณใส่ไปเท่าไร เปลี่ยนสี ไอคอน และตัวเลขที่โชว์ได้ที่ฟันเฟือง เลื่อนซ้ายขวาได้เมื่อมีหลายบัญชี', 'เลือกสีแบบใหม่: ตารางสีครบทุกเฉด แถบปรับอ่อนเข้ม และปุ่มบวกสำหรับสเปกตรัมกับแถบเลื่อน', 'ช่องหมวดใช้สีตรงตามที่เลือก รวมถึงสีเข้ม', 'แถวสีเส้นของไอคอนมินิมอลเลื่อนซ้ายขวาได้แล้ว','สรุปรวมหมวดย่อยเป็นกลุ่มใหญ่ให้เอง เช่น อาหารและเครื่องดื่ม แตะเพื่อดูยอดย่อย เปลี่ยนชื่อ ไอคอน สี และหมวดในกลุ่มได้','โหมดมืดเปลี่ยนจากสีน้ำเงินเป็นสีดำ','เลือกชุดไอคอนเริ่มต้นได้ 2 แบบ: ไอคอนปกติ หรือมินิมอล เปลี่ยนได้ในตั้งค่า']],

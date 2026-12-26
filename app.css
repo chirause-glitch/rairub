@@ -940,7 +940,7 @@ dialog .th.card-custom.light span{color:#0b1433;text-shadow:none}
 .mcat .mname .ic{flex:none}
 .rdel{border:0;border-radius:10px;min-height:44px;padding:0;display:grid;place-items:center;background:color-mix(in srgb,var(--r) 13%,var(--card));color:var(--exp);font-size:14px;font-weight:700}
 .rdel svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.rdel.arm{background:var(--r);color:#fff}
+dialog.ask form{gap:14px}dialog.ask .dact .btn{flex:1}
 .gback{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px}
 .gback small{flex-basis:100%;color:var(--mut)}
 .gback button{border:1.5px dashed var(--line);border-radius:12px;background:none;color:inherit;min-height:44px;padding:0 12px;font-size:14px}
