@@ -745,10 +745,6 @@ html:not([lang=th]) .cat{font-size:12px}
 .hdots .dplus{font-size:16px;line-height:1;color:var(--mut)}
 .hdots .dplus::after,.hdots .dplus.on::after{display:none}
 .hdots .dplus.on{color:var(--ink);font-weight:800}
-.hsh-rec{background:linear-gradient(135deg,light-dark(#e8efff,#1a1a1c),light-dark(#dbe5ff,#202023))}
-.hsh-rec em{background:light-dark(#c6d6ff,#333337);color:light-dark(#274690,#e5e5ea)}
-[data-theme=sepia] .hsh-rec{background:linear-gradient(135deg,#f3ead9,#eadfca)}
-[data-theme=sepia] .hsh-rec em{background:#dccdb1;color:#544536}
 .navcenter #shBack{display:none}
 .hgoals{margin-top:8px}
 .hgoals .sechead{margin-top:0}.hgoals .sechead .sub{margin:4px 0}
@@ -795,7 +791,6 @@ html:not([lang=th]) .cat{font-size:12px}
 .homehero .wic svg.li[style]:not([style*="#ffffff"]),.wside button.on svg.li[style]:not([style*="#ffffff"]),.wgrid button.on svg.li[style]:not([style*="#ffffff"]){background:#fff;border-radius:6px;padding:2px}
 .wside button:not(.on) svg.li[style*="#ffffff"],.wgrid button:not(.on) svg.li[style*="#ffffff"],.wal>.wic svg.li[style*="#ffffff"],#wicPrev svg.li[style*="#ffffff"]{color:inherit!important}
 /* 0.19: การ์ดบัญชีร่วม หน้าตาคนละแบบกับการ์ดกระเป๋า: หนี้ = ใบเสร็จมีรอยปรุและแถบจ่ายแล้ว กองกลาง = คลื่นน้ำกับฟองลอยขึ้น */
-.hrec{margin-bottom:10px}.hrec .hsh{width:100%;color:var(--ink)}
 .hshared{gap:10px;scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
 .hshared::-webkit-scrollbar{display:none}
 .hshw{position:relative;display:flex;flex:0 0 100%;scroll-snap-align:start}

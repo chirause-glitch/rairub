@@ -1221,11 +1221,8 @@ function renderHistory(){
 // การ์ดใบสุดท้าย (เมนูแบบปุ่มบวกกลาง): สร้างกระเป๋า สลับลำดับ และเข้าหน้ากระเป๋าทั้งหมด
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 const HOME_ADD = `<div class="hslide hadd"><button type="button" class="haddmain" data-wact="add"><b>+</b><span>สร้างกระเป๋าใหม่</span></button><div class="haddrow"><button type="button" data-wact="order">⇅ สลับลำดับ</button><button type="button" data-go="wallets">จัดการกระเป๋า</button></div></div>`;
-// ปุ่ม "ประจำ" ใต้การ์ด: จำนวนที่ตั้งไว้ และงวดที่รอยืนยันหรืองวดถัดไป
-function recTile(){
-  const n = [...S.rec.values()].filter(r => !r.off).length, w = waitingTx().length, up = w ? null : upcoming(31)[0];
-  return `<button type="button" class="hsh hsh-rec${w ? ' dot' : ''}" data-go="rec"><img src="icons/fe/calendar.webp" alt="" width="40" height="40"><span><small>รายการประจำ</small><b>${n ? n + ' รายการ' : 'ตั้งรายการ'}</b><em>${w ? 'รอยืนยัน ' + w : up ? 'ถัดไป ' + dm(+up.d.slice(8), +up.d.slice(5, 7)) : 'รายเดือน / ล่วงหน้า'}</em></span></button>`;
-}
+// ข้อความท้ายแถว "รายการประจำ" ในตั้งค่า: รอยืนยันกี่รายการ หรือตั้งไว้กี่รายการ
+const recNote = () => { const w = waitingTx().length, n = [...S.rec.values()].filter(r => !r.off).length; return w ? 'รอยืนยัน ' + w : n ? n + ' รายการ' : ''; };
 // การ์ดบัญชีร่วมที่หน้าแรก: แตะเพื่อเปิด ฟันเฟืองเพื่อเปลี่ยนสี ไอคอน ข้อความ
 const shCfg = id => ({ theme: '', icon: '', label: '', hide: false, show: null, ...cardStore('sh-' + id) });
 // ตัวเลขย่อยบนการ์ด แยกตามชนิดบัญชี (ตัวใหญ่บนการ์ดคือยอดคงเหลืออยู่แล้ว)
@@ -1286,7 +1283,7 @@ function renderHome(){
   const sh = [...S.shared.values()].filter(x => !x.hidden);
   // วาดใหม่แล้วคงตำแหน่งที่เลื่อนไว้
   const shPos = ($('homeShared').querySelector('.hshared') || {}).scrollLeft || 0;
-  $('homeShared').innerHTML = (navCenter() ? `<div class="hrec">${recTile()}</div>` : '') + (sh.length ? `<div class="hshared${sh.length > 1 ? ' many' : ''}">${sh.map(shTile).join('')}</div>` : '');
+  $('homeShared').innerHTML = (sh.length ? `<div class="hshared${sh.length > 1 ? ' many' : ''}">${sh.map(shTile).join('')}</div>` : '');
   if (shPos) $('homeShared').querySelector('.hshared').scrollLeft = shPos;
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
   $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
@@ -2759,7 +2756,7 @@ function renderAll(){ renderHome(); renderEntry(); renderHistory(); renderWallet
 // ปุ่มไมค์และปุ่มกล้องในแอป: ปิดไว้ก่อนเพราะบางเครื่อง (เช่น Android) ใช้ไม่ได้ เปลี่ยนเป็น true เพื่อเปิดกลับ
 const SHOW_MIC = false, SHOW_SCAN = false;
 // ตำแหน่งปุ่มบวก: 'float' = ลอยมุมขวา เมนู 6 ช่อง, 'center' = ปุ่มใหญ่กลางเมนู เหลือ 4 ช่อง
-// แบบ center: "กระเป๋า" และ "ประจำ" ออกจากเมนู เปิดจากหน้าแรกแทน (การ์ดใบสุดท้าย และปุ่มใต้การ์ด)
+// แบบ center: "กระเป๋า" และ "ประจำ" ออกจากเมนู เปิดจากตั้งค่าแทน กระเป๋าเปิดจากการ์ดใบสุดท้ายในหน้าแรกได้ด้วย
 const FROM_HOME = ['wallets', 'rec', 'shared'];
 const navCenter = () => localStorage.getItem('navMode') === 'center';
 function applyNav(){
@@ -2773,13 +2770,16 @@ function applyTheme(v){
   Snow.refresh();
 }
 const TITLES = { home: 'หน้าแรก', entry: 'บันทึกรายการ', history: 'ประวัติ', wallets: 'กระเป๋า', summary: 'สรุป', rec: 'รายการประจำ', settings: 'ตั้งค่า' };
-function showView(v){
-  S.view = v;
+// หน้าที่เปิดจากตั้งค่า (กระเป๋า ประจำ) กดกลับแล้วกลับมาตั้งค่า ไม่ใช่หน้าแรก
+const backTarget = v => { const f = S.viewFrom; return !f ? '' : f.v === v ? f.from : v === 'shared' && f.v === 'wallets' ? 'wallets' : ''; };
+function showView(v, from){
+  if (from) S.viewFrom = { v, from }; else if (v !== 'entry' && !backTarget(v)) S.viewFrom = null;
+  S.view = v; const back = backTarget(v);
   if (v === 'settings') renderSettings();
   ['home','entry','history','wallets','summary','rec','shared','settings'].forEach(k => $('v-'+k).hidden = k !== v);
-  const c = navCenter(); $('fab').hidden = c || (v !== 'home' && v !== 'history'); $('btnBack').hidden = !(v === 'entry' || (c && FROM_HOME.includes(v))); $('tabs').hidden = v === 'entry';
+  const c = navCenter(); $('fab').hidden = c || (v !== 'home' && v !== 'history'); $('btnBack').hidden = !(v === 'entry' || back || (c && FROM_HOME.includes(v))); $('tabs').hidden = v === 'entry';
   document.body.classList.toggle('entrymode', v === 'entry');
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === (c && FROM_HOME.includes(v) ? 'home' : v === 'shared' ? 'wallets' : v)));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === (c && back ? 'settings' : c && FROM_HOME.includes(v) ? 'home' : v === 'shared' ? 'wallets' : v)));
   $('viewTitle').textContent = TITLES[v] || '';
   setChatPoll(); Snow.refresh();
 }
@@ -2797,7 +2797,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.22.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.22.0', '26 ธ.ค. 2569', ['หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม', 'แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ', 'ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป กลุ่มที่ลบเอากลับมาได้', 'โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ', 'ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด', 'ปุ่ม “จัดกลุ่ม” ในหน้าสรุปเห็นชัดขึ้น และเปิดจากหน้าตั้งค่าได้ด้วย']],
+  ['0.22.0', '26 ธ.ค. 2569', ['หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม', 'แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ', 'ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป กลุ่มที่ลบเอากลับมาได้', 'โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ', 'ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด', 'ปุ่ม “จัดกลุ่ม” ในหน้าสรุปเห็นชัดขึ้น และเปิดจากหน้าตั้งค่าได้ด้วย', 'หน้าตั้งค่าจัดหมวดใหม่ให้หาง่ายขึ้น เพิ่มจัดการกระเป๋าและรายการประจำ / ล่วงหน้า', 'แบบปุ่มบวกตรงกลาง: รายการประจำย้ายจากหน้าแรกไปอยู่ในตั้งค่า']],
   ['0.21.0', '25 ธ.ค. 2569', ['ชวนคนเข้าบัญชีร่วมง่ายขึ้น: ส่ง QR หรือลิงก์ได้เลย ไม่ต้องใส่อีเมลและไม่ต้องรอกดอนุญาต', 'คนถูกชวนเข้าสู่ระบบ Google แล้วเข้าร่วมต่อได้ทันที ไม่ต้องผ่านอีเมลหรือหน้า Google Sheet', 'ลิงก์ที่ส่งใน LINE เปิดใน Safari หรือ Chrome ให้เอง', 'ลิงก์เชิญปิดเองเมื่อครบ 7 วัน บัญชีหนี้ปิดทันทีที่อีกฝ่ายเข้าร่วม']],
   ['0.20.0', '25 ธ.ค. 2569', ['หิมะตกหน้าหนาว พร้อมกองหิมะบนเมนูล่าง หายไปเองเมื่อหมดหน้าหนาว (พ.ย.–ก.พ.)', 'เปิดปิดหิมะได้ในตั้งค่า หรือเลือกเปิดตลอดทั้งปี', 'ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเลือกสีเองได้', 'ไอคอนและตัวน้องบนการ์ดชุดคริสต์มาส/ปีใหม่ เช่น ซานตา ตุ๊กตาหิมะ กวาง พลุ']],
   ['0.19.0', '24 ธ.ค. 2569', ['แถบบนสุดของแอปไม่เบลอตัวหนังสือแล้ว (แอปที่เพิ่มไว้หน้าโฮมของ iPhone ต้องลบไอคอนแล้วเพิ่มใหม่หนึ่งครั้ง)', 'การ์ดบัญชีร่วมที่หน้าแรกแบบใหม่: บัญชีหนี้มีแถบบอกว่าจ่ายไปแล้วเท่าไร กองกลางบอกว่าคุณใส่ไปเท่าไร เปลี่ยนสี ไอคอน และตัวเลขที่โชว์ได้ที่ฟันเฟือง เลื่อนซ้ายขวาได้เมื่อมีหลายบัญชี', 'เลือกสีแบบใหม่: ตารางสีครบทุกเฉด แถบปรับอ่อนเข้ม และปุ่มบวกสำหรับสเปกตรัมกับแถบเลื่อน', 'ช่องหมวดใช้สีตรงตามที่เลือก รวมถึงสีเข้ม', 'แถวสีเส้นของไอคอนมินิมอลเลื่อนซ้ายขวาได้แล้ว','สรุปรวมหมวดย่อยเป็นกลุ่มใหญ่ให้เอง เช่น อาหารและเครื่องดื่ม แตะเพื่อดูยอดย่อย เปลี่ยนชื่อ ไอคอน สี และหมวดในกลุ่มได้','โหมดมืดเปลี่ยนจากสีน้ำเงินเป็นสีดำ','เลือกชุดไอคอนเริ่มต้นได้ 2 แบบ: ไอคอนปกติ หรือมินิมอล เปลี่ยนได้ในตั้งค่า']],
@@ -2961,7 +2961,7 @@ async function switchBook(id){
 // ลิงก์เปิดชีต: ระบุบัญชี Google ที่ใช้ในแอป (authuser) ถ้าเบราว์เซอร์ล็อกอินไว้หลายบัญชี Google จะเปิดด้วยบัญชีที่ถูก ไม่ขึ้นหน้าขอสิทธิ์
 const sheetUrl = id => 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/edit' + (S.email ? '?authuser=' + encodeURIComponent(S.email) : '');
 // หน้าตั้งค่า (แท็บล่างสุด) รวมทุกอย่างที่เคยอยู่ในเมนู ⋯ จัดเป็นกลุ่ม
-const SET_IC = { icons: '🎨', theme: '🌓', snow: '❄️', nav: '➕', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', groups: '🗂️', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
+const SET_IC = { icons: '🎨', theme: '🌓', snow: '❄️', nav: '➕', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', groups: '🗂️', wallets: '👛', rec: '🔁', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
 const setRow = (k, label, val) => `<button type="button" class="srow" data-set="${k}"><span class="sic">${SET_IC[k] || ''}</span><span class="slab">${label}</span>${val ? `<span class="sval">${val}</span>` : ''}<span class="schev">›</span></button>`;
 const setLink = (k, label, href) => `<a class="srow" href="${esc(href)}" target="_blank" rel="noopener"><span class="sic">${SET_IC[k]}</span><span class="slab">${label}</span><span class="schev">↗</span></a>`;
 async function renderSettings(){
@@ -2979,25 +2979,29 @@ async function renderSettings(){
       ${setRow('sync', 'ซิงค์ตอนนี้')}
       ${setRow('book', 'สมุดบัญชี', esc(bookName))}
       ${url ? setLink('sheet', 'เปิด Google Sheet', url) : ''}</div>` : ''}
-    <h4 class="shead">การบันทึก</h4><div class="sgroup">
+    <h4 class="shead">กระเป๋าและรายการ</h4><div class="sgroup">
+      ${setRow('wallets', 'จัดการกระเป๋า', walletList().length + ' ใบ')}
+      ${setRow('rec', 'รายการประจำ / ล่วงหน้า', recNote())}</div>
+    <h4 class="shead">หมวดหมู่และงบ</h4><div class="sgroup">
       ${setRow('cats', 'หมวดหมู่')}
       ${setRow('groups', 'จัดกลุ่มในหน้าสรุป', groupKeys().length + ' กลุ่ม')}
       ${setRow('budget', 'งบประมาณรายเดือน')}
-      ${setRow('gemini', 'ผู้ช่วย AI (Gemini)', geminiOn() ? 'เปิดอยู่' : 'ไม่บังคับ')}</div>
-    <h4 class="shead">ข้อมูล</h4><div class="sgroup">
+      ${setRow('icons', 'ชุดไอคอนหมวด', iconPreset() === 'li' ? 'มินิมอล' : 'ไอคอนปกติ')}</div>
+    <h4 class="shead">หน้าจอและภาษา</h4><div class="sgroup">
+      <label class="srow"><span class="sic">${SET_IC.theme}</span><span class="slab">ธีม</span><select id="themeSel">${[['', 'ตามเครื่อง'], ['light', 'สว่าง'], ['sepia', 'ถนอมสายตา'], ['dark', 'มืด']].map(([k, v]) => `<option value="${k}"${k === (localStorage.getItem('theme') || '') ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="srow"><span class="sic">${SET_IC.lang}</span><span class="slab">ภาษา</span><select id="langSel">${Object.entries(I18.LANGS).map(([k, v]) => `<option value="${k}"${k === I18.LANG ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="srow"><span class="sic">${SET_IC.snow}</span><span class="slab">หิมะตก</span><select id="snowSel">${[['', 'เฉพาะหน้าหนาว (พ.ย.–ก.พ.)'], ['on', 'เปิดตลอด'], ['off', 'ปิดหิมะ']].map(([k, v]) => `<option value="${k}"${k === Snow.mode() ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <div class="srow snav"><span class="sic">${SET_IC.nav}</span><span class="slab">ตำแหน่งปุ่มบวก</span></div>
+      <div class="navpick" id="navPick" role="group" aria-label="ตำแหน่งปุ่มบวก">${[['float', 'ลอยมุมขวา', 6], ['center', 'ใหญ่ตรงกลาง', 4]].map(([k, n, m]) => `<button type="button" data-nav="${k}" class="${(k === 'center') === navCenter() ? 'on' : ''}" aria-pressed="${(k === 'center') === navCenter()}"><span class="npv ${k}"><b>+</b>${'<i></i>'.repeat(m)}</span>${n}</button>`).join('')}</div></div>
+    <h4 class="shead">ตัวช่วย</h4><div class="sgroup">
+      ${setRow('gemini', 'ผู้ช่วย AI (Gemini)', geminiOn() ? 'เปิดอยู่' : 'ไม่บังคับ')}
+      ${'Notification' in window && Notification.permission !== 'granted' && g ? setRow('notif', 'เปิดแจ้งเตือนบนเครื่อง') : ''}</div>
+    <h4 class="shead">ข้อมูลและการสำรอง</h4><div class="sgroup">
       ${setRow('export', 'ส่งออก Excel / PDF')}
       ${g ? `${setRow('backup', 'สำรองข้อมูลตอนนี้', bkLast ? esc(bkLast) : '')}
       ${setRow('restore', 'กู้คืนข้อมูลสำรอง')}
       <label class="srow"><span class="sic">${SET_IC.auto}</span><span class="slab">สำรองอัตโนมัติวันละครั้ง</span><input type="checkbox" class="sw" id="autoBk" ${bkAuto ? 'checked' : ''}></label>` : ''}</div>
-    <h4 class="shead">หน้าตา</h4><div class="sgroup">
-      <label class="srow"><span class="sic">${SET_IC.theme}</span><span class="slab">ธีม</span><select id="themeSel">${[['', 'ตามเครื่อง'], ['light', 'สว่าง'], ['sepia', 'ถนอมสายตา'], ['dark', 'มืด']].map(([k, v]) => `<option value="${k}"${k === (localStorage.getItem('theme') || '') ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="srow"><span class="sic">${SET_IC.snow}</span><span class="slab">หิมะตก</span><select id="snowSel">${[['', 'เฉพาะหน้าหนาว (พ.ย.–ก.พ.)'], ['on', 'เปิดตลอด'], ['off', 'ปิดหิมะ']].map(([k, v]) => `<option value="${k}"${k === Snow.mode() ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      ${setRow('icons', 'ชุดไอคอนหมวด', iconPreset() === 'li' ? 'มินิมอล' : 'ไอคอนปกติ')}
-      <div class="srow snav"><span class="sic">${SET_IC.nav}</span><span class="slab">ตำแหน่งปุ่มบวก</span></div>
-      <div class="navpick" id="navPick" role="group" aria-label="ตำแหน่งปุ่มบวก">${[['float', 'ลอยมุมขวา', 6], ['center', 'ใหญ่ตรงกลาง', 4]].map(([k, n, m]) => `<button type="button" data-nav="${k}" class="${(k === 'center') === navCenter() ? 'on' : ''}" aria-pressed="${(k === 'center') === navCenter()}"><span class="npv ${k}"><b>+</b>${'<i></i>'.repeat(m)}</span>${n}</button>`).join('')}</div></div>
-    <h4 class="shead">แอป</h4><div class="sgroup">
-      <label class="srow"><span class="sic">${SET_IC.lang}</span><span class="slab">ภาษา</span><select id="langSel">${Object.entries(I18.LANGS).map(([k, v]) => `<option value="${k}"${k === I18.LANG ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      ${'Notification' in window && Notification.permission !== 'granted' && g ? setRow('notif', 'เปิดแจ้งเตือนบนเครื่อง') : ''}
+    <h4 class="shead">เกี่ยวกับและช่วยเหลือ</h4><div class="sgroup">
       ${setRow('news', 'มีอะไรใหม่', APP_VERSION)}
       ${feedbackForm() ? setRow('feedback', 'ส่งฟีดแบ็ก / แจ้งปัญหา') : ''}
       ${setLink('about', 'เกี่ยวกับแอป', 'about.html?lang=' + I18.LANG)}
@@ -3015,6 +3019,7 @@ function settingsAction(v){
   if (v === 'news') changelogDialog();
   if (v === 'feedback') feedbackDialog();
   if (v === 'gemini') geminiDialog();
+  if (v === 'wallets' || v === 'rec') { showView(v, 'settings'); renderAll(); window.scrollTo(0,0); }
   if (v === 'cats') manageCatsDialog();
   if (v === 'icons') iconPresetDialog(false);
   if (v === 'budget') budgetDialog();
@@ -3117,7 +3122,7 @@ function bind(){
   $('homeDots').onclick = e => { const d = e.target.closest('[data-hw]'); if (d) homeGo(+d.dataset.hw); };
   $('bookBtn').onclick = bookDialog;
   window.addEventListener('resize', () => { const car = $('homeCar'); car.dataset.sig = ''; if (S.view === 'home') renderHome(); });
-  $('btnBack').onclick = () => { if (S.view !== 'entry') { showView('home'); renderHome(); renderBanners(); window.scrollTo(0,0); return; } if (S.editing) resetForm(); closeEntry(); };
+  $('btnBack').onclick = () => { if (S.view !== 'entry') { showView(backTarget(S.view) || 'home'); renderAll(); window.scrollTo(0,0); return; } if (S.editing) resetForm(); closeEntry(); };
   document.addEventListener('click', e => {
     const it = e.target.closest('[data-tx]'); if (it) return startEdit(it.dataset.tx);
     const ak = e.target.closest('[data-ask]'); if (ak) { runAsk({ text: ak.dataset.ask }); return; }
