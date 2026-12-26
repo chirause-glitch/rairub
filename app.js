@@ -548,10 +548,10 @@ function balances(){
 /* ---------- เงินออม ลงทุน และให้ยืม ----------
    กระเป๋าประเภท ออม/ลงทุน: เงินเข้า = เงินต้น (โอนเข้า หรือรายรับที่ลงกระเป๋านี้ตรงๆ), เงินออก = ถอนเงินต้น
    รายรับหมวดดอกเบี้ย/ปันผลที่ลงกระเป๋านี้ = ผลตอบแทน แยกจากเงินต้น
-   ปรับยอดไม่นับ (เช่น ราคาหุ้นขึ้นลง) ยกเว้นที่เลือกว่าเป็น "เงินที่มีอยู่ก่อนแล้ว" (หมวด = ADJ_OLD): เป็นเงินต้นยกมา ไม่ใช่รายรับ */
-const ADJ_OLD = 'เงินที่มีอยู่ก่อนแล้ว', isOldMoney = t => t.type === T_ADJ && t.cat === ADJ_OLD;
+   ปรับยอดในกระเป๋าเหล่านี้ = แก้เงินต้นยกมา (เงินที่มีอยู่ก่อนแล้ว) ไม่ใช่รายรับรายจ่าย และไม่ใช่เงินที่เพิ่งออม */
 const SAVE_TYPES = { 'ออม': /^(ออม|savings?|储蓄|存钱|存款)$/i, 'ลงทุน': /^(ลงทุน|investments?|投资)$/i }; // รุ่นก่อนเก็บชื่อประเภทตามภาษาของแอป
 const saveType = w => Object.keys(SAVE_TYPES).find(k => SAVE_TYPES[k].test(s(w && w.type).trim())) || '';
+const isOldMoney = t => t.type === T_ADJ && !!saveType([...S.wallets.values()].find(w => w.name === t.wallet));
 const isRet = t => t.type === T_INC && RET_RE.test(t.cat);
 // รวมยอดของรายการชุดหนึ่ง: save/invest = เงินต้น, ret = ผลตอบแทน, saved = เงินต้น + ผลตอบแทน
 // left = รายรับ − รายจ่าย − ออม/ลงทุน − ให้ยืม + ได้คืน (ขาดทุนไม่เกี่ยว เพราะหักจากเงินที่ออมไปแล้ว)
@@ -573,10 +573,10 @@ function flows(ts){
   return f;
 }
 // ตัวเลขของกระเป๋าแต่ละใบบนการ์ดหน้าแรก (เดือนนี้ = เดือนปัจจุบัน)
-// mi/mx/dx/tr = รับ จ่าย จ่ายวันนี้ โอนเข้าสุทธิ, op = ยอดยกมา, pr = เงินต้น, add = เงินต้นที่ใส่เพิ่มเดือนนี้, rt/rm = กำไรดอกเบี้ยหักขาดทุน ทั้งหมด/เดือนนี้, ad = ปรับยอดที่ไม่นับเป็นเงินต้น
+// mi/mx/dx/tr = รับ จ่าย จ่ายวันนี้ โอนเข้าสุทธิ, op = ยอดยกมา, pr = เงินต้น, add = เงินต้นที่ใส่เพิ่มเดือนนี้, rt/rm = กำไรดอกเบี้ยหักขาดทุน ทั้งหมด/เดือนนี้
 function walletFigs(){
   const td = today(), mo = td.slice(0, 7);
-  const m = new Map(walletList().map(w => [w.name, { kind: saveType(w), mi: 0, mx: 0, dx: 0, tr: 0, op: w.opening || 0, pr: w.opening || 0, add: 0, rt: 0, rm: 0, ad: 0 }]));
+  const m = new Map(walletList().map(w => [w.name, { kind: saveType(w), mi: 0, mx: 0, dx: 0, tr: 0, op: w.opening || 0, pr: w.opening || 0, add: 0, rt: 0, rm: 0 }]));
   liveTx().forEach(t => {
     const now = t.date.startsWith(mo), p = m.get(t.wallet), a = t.amount;
     const principal = (o, v) => { if (!o) return; o.pr += v; if (now) o.add += v; };
@@ -588,8 +588,7 @@ function walletFigs(){
     else if (t.type === T_LEND) principal(p, -a);
     else if (t.type === T_BACK) principal(p, a);
     else if (t.type === T_LOSS) ret(-a);
-    else if (isOldMoney(t)) { p.op += a; p.pr += a; }
-    else if (t.type === T_ADJ) { p.ad += a; if (p.kind === 'ออม') p.pr += a; }
+    else if (t.type === T_ADJ && p.kind) { p.op += a; p.pr += a; }
   });
   m.forEach(p => { for (const k in p) if (k !== 'kind') p[k] = Math.round(p[k] * 100) / 100; p.net = Math.round((p.mi - p.mx) * 100) / 100; });
   return m;
@@ -678,9 +677,9 @@ function pressKey(k){
 }
 function itemHtml(t, pend){
   const isTrf = t.type === T_TRF, isAdj = t.type === T_ADJ, loan = isLoan(t.type), loss = t.type === T_LOSS;
-  const title = loan ? '' : isTrf ? `โอน ${t.wallet} → ${t.toWallet}` : isAdj ? (isOldMoney(t) ? ADJ_OLD : 'ปรับยอด') : loss ? 'ขาดทุน' : t.cat || '(ไม่มีหมวด)';
+  const title = loan ? '' : isTrf ? `โอน ${t.wallet} → ${t.toWallet}` : isAdj ? 'ปรับยอด' : loss ? 'ขาดทุน' : t.cat || '(ไม่มีหมวด)';
   const color = loan ? '#6b4fd8' : isTrf ? '#2aa7ad' : isAdj ? '#5a6390' : loss ? '#8b2be2' : catColor(t.cat, t.type);
-  const sign = t.type === T_INC || (isAdj && t.amount > 0 && !isOldMoney(t)) ? 'inc' : isTrf || loan || isOldMoney(t) ? '' : 'exp';
+  const sign = t.type === T_INC || (isAdj && t.amount > 0) ? 'inc' : isTrf || loan ? '' : 'exp';
   const amt = isAdj ? baht(t.amount) : (t.type === T_INC ? '+' : t.type === T_EXP || loss ? '−' : '') + '฿' + nf.format(t.amount);
   const sub = [isTrf || isAdj ? '' : t.wallet, t.note, isAdj ? t.wallet : ''].filter(Boolean).join(' · ');
   return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="${tint(color)}">${loan?iconHtml(t.type===T_LEND?'li:hand-coins':'li:undo-2'):isTrf?'⇄':isAdj?'±':loss?iconHtml('li:trending-down'):catIcon(t.cat, t.type)}</i><span class="mid"><b>${loan ? `${t.type} · <span data-raw>${esc(t.cat)}</span>` : esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small></span><span class="amt ${sign}">${esc(amt)}</span></button>`;
@@ -691,7 +690,7 @@ function resetForm(){
 }
 function startEdit(id){
   const t = S.tx.get(id); if (!t) return;
-  if (t.type === T_ADJ) { editAdj(t); return; }
+  if (t.type === T_ADJ) { askDeleteAdj(t); return; }
   if (t.type === T_LOSS) return retDialog(t.wallet, t);
   if ($('dlg').open) $('dlg').close();
   S.editing = id; S.type = t.type; S.cat = isLoan(t.type) ? '' : t.cat; S.person = isLoan(t.type) ? t.cat : ''; S.wallet = t.wallet; S.toWallet = t.toWallet;
@@ -1295,23 +1294,9 @@ async function deleteTx(id){
   await saveObj('tx', { ...t, deleted: true, updatedAt: nowStamp() });
   resetForm(); renderAll(); if (S.view === 'entry') closeEntry(); toast('ลบแล้ว');
 }
-// กระเป๋าออม/ลงทุน: เลือกว่าส่วนต่างเป็นเงินเก็บเดิม (เงินต้นยกมา) หรือแค่ปรับให้ตรง
-const adjKindField = (type, old) => `<div class="adjk"><span class="lbl2">ส่วนต่างนี้คืออะไร</span>
-  <label class="chk"><input type="radio" name="kind" value="old"${old ? ' checked' : ''}><span>${ADJ_OLD}<small>นับเป็นเงินต้นยกมา ขึ้นในกราฟสะสมของหน้าสรุป ไม่นับเป็นรายรับ</small></span></label>
-  <label class="chk"><input type="radio" name="kind" value="fix"${old ? '' : ' checked'}><span>แค่ปรับให้ตรง<small>${type === 'ลงทุน' ? 'เช่น ราคาขึ้นลง ยอดกระเป๋าเปลี่ยน แต่เงินต้นและกราฟไม่เปลี่ยน' : 'เช่น จดตกหล่น ยอดเปลี่ยนตั้งแต่วันที่ปรับ'}</small></span></label></div>`;
-const adjNote = old => old ? '' : 'ปรับยอดให้ตรงบัญชีจริง';
-// แตะรายการปรับยอดเดิม: เปลี่ยนชนิดหรือลบ
-function editAdj(t){
-  const type = saveType([...S.wallets.values()].find(w => w.name === t.wallet)), old = isOldMoney(t);
-  dialog(`<h3>${type ? 'รายการปรับยอด' : 'ลบรายการปรับยอด?'}</h3><p><span data-raw>${esc(t.wallet)}</span> ${esc(baht(t.amount))} วันที่ ${esc(dayLabel(t.date))}</p>
-    ${type ? adjKindField(type, old) : ''}
-    <div class="dact">${type ? '<button class="btn danger" value="del">ลบ</button><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button>' : '<button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="del">ลบ</button>'}</div>`, async (v, f) => {
-    if (v === 'del') return deleteTx(t.id);
-    if (v !== 'ok') return;
-    const toOld = f.kind.value === 'old'; if (toOld === old) return;
-    await saveObj('tx', { ...S.tx.get(t.id), cat: toOld ? ADJ_OLD : '', note: t.note === adjNote(old) ? adjNote(toOld) : t.note, updatedAt: nowStamp() });
-    renderAll(); toast('แก้ไขแล้ว');
-  });
+function askDeleteAdj(t){
+  dialog(`<h3>ลบรายการปรับยอด?</h3><p>${esc(t.wallet)} ${esc(baht(t.amount))} วันที่ ${esc(dayLabel(t.date))}</p>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v => { if (v === 'yes') deleteTx(t.id); });
 }
 
 /* ---------- UI: ประวัติ ---------- */
@@ -1402,7 +1387,7 @@ function renderHome(){
       car.dataset.sig = sig;
       car.innerHTML = ws.map(w => { const v = b.get(w.name) || 0, p = per.get(w.name), cf = cardCfg(w.id);
         const st = saveType(w), names = figNames(st), figs = figShow(cf, st), num_ = (v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v));
-        const fig = k => k === 'pc' ? (p.pr > 0 ? (p.rt > 0 ? '+' : '') + nf.format(Math.round(p.rt / p.pr * 1000) / 10) + '%' : '–') : k === 'rt' || k === 'rm' || k === 'ad' ? signed(p[k]) : baht(p[k]);
+        const fig = k => k === 'pc' ? (p.pr > 0 ? (p.rt > 0 ? '+' : '') + nf.format(Math.round(p.rt / p.pr * 1000) / 10) + '%' : '–') : k === 'rt' || k === 'rm' ? signed(p[k]) : baht(p[k]);
         return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
           <span>${wicHtml(w)}${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && num_.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(num_)}</b>${eyeBtn(w.id, cf.hide)}</strong>
           ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${names[k]}</small><b>${cf.hide ? '••••' : esc(fig(k))}</b></div>`).join('')}</div>` : ''}${st ? `<div class="hret"><button type="button" data-ret="${esc(w.name)}" data-pl="gain">${iconHtml('li:trending-up')}<span>${st === 'ออม' ? 'บันทึกดอกเบี้ย' : 'บันทึกกำไร'}</span></button><button type="button" data-ret="${esc(w.name)}" data-pl="loss">${iconHtml('li:trending-down')}<span>บันทึกขาดทุน</span></button></div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
@@ -1500,7 +1485,7 @@ const CARD_FIGS = { mi: 'เดือนนี้รับ', mx: 'เดือ�
 // กระเป๋าออม/ลงทุนใช้ตัวเลขอีกชุด เก็บแยกใน cardCfg.showS (3 ตัวแรก = ค่าเริ่มต้น)
 const SAVE_FIGS = {
   'ออม': { pr: 'เงินต้น', rt: 'ดอกเบี้ยสะสม', add: 'เดือนนี้ออมเพิ่ม', rm: 'ดอกเบี้ยเดือนนี้', op: 'ยอดยกมา' },
-  'ลงทุน': { pr: 'เงินต้น', rt: 'กำไร/ขาดทุน', add: 'เดือนนี้ลงเพิ่ม', rm: 'กำไรเดือนนี้', pc: 'กำไรคิดเป็น %', ad: 'ส่วนต่างที่ปรับยอด', op: 'ยอดยกมา' }
+  'ลงทุน': { pr: 'เงินต้น', rt: 'กำไร/ขาดทุน', add: 'เดือนนี้ลงเพิ่ม', rm: 'กำไรเดือนนี้', pc: 'กำไรคิดเป็น %', op: 'ยอดยกมา' }
 };
 const figNames = st => SAVE_FIGS[st] || CARD_FIGS;
 const figShow = (c, st) => (st ? c.showS || Object.keys(SAVE_FIGS[st]).slice(0, 3) : c.show.map(k => k === 'sv' ? 'tr' : k)).filter(k => figNames(st)[k]).slice(0, 3); // sv = ชื่อเดิมก่อน 0.24
@@ -1680,26 +1665,24 @@ function addWalletDialog(fromTrf){
   });
   bindWalletType($('dlgForm'));
 }
+// ใส่ยอดจริงอย่างเดียว แอปคิดส่วนต่างให้ (กระเป๋าออม/ลงทุน: ส่วนต่างแก้เงินต้นยกมา ดู isOldMoney)
 function adjustDialog(wid){
   const w = S.wallets.get(wid); if (!w) return; const cur = balances().get(w.name) || 0, type = saveType(w);
-  // กระเป๋าออม/ลงทุนที่ยังไม่เคยมีรายการ: เงินที่ใส่ครั้งแรกมักเป็นเงินเก็บเดิม
-  const mine = liveTx().filter(t => t.wallet === w.name || t.toWallet === w.name), fresh = !w.opening && !mine.length;
-  const past = type ? sortTx(mine.filter(t => t.type === T_ADJ && !isOldMoney(t))).slice(0, 5) : [];
-  dialog(`<h3>ปรับยอด ${esc(w.name)}</h3><p>ในแอปตอนนี้ ${esc(baht(cur))} ใส่ยอดจริงจากบัญชีหรือเงินในกระเป๋า แอปจะบันทึกส่วนต่างเป็นรายการ “ปรับยอด”</p>
+  const diffOf = f => { const raw = f.real.value.trim(), neg = /^[-−]/.test(raw), v = raw ? parseAmount(raw.replace(/^[-−]/,'')) : NaN; return Math.round(((neg ? -v : v) - cur) * 100) / 100; };
+  dialog(`<h3>ปรับยอด ${esc(w.name)}</h3><p>ในแอปตอนนี้ ${esc(baht(cur))}</p>
     <label><span>ยอดจริงตอนนี้</span><input name="real" inputmode="decimal" required placeholder="${esc(String(cur))}"></label>
-    ${type ? adjKindField(type, fresh) + '<p>ถ้าเพิ่งเก็บเงินเพิ่ม ให้บันทึกแบบ “โอน” แทน จะได้นับเป็นเงินออมของเดือนนี้</p>' : ''}
-    <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">ปรับยอด</button></div>
-    ${past.length ? `<div class="adjpast"><span class="lbl2">ที่เคยปรับไว้ แตะเพื่อเปลี่ยนเป็น “${ADJ_OLD}”</span>${past.map(t => `<button class="btn" value="adj:${esc(t.id)}" formnovalidate><span>${esc(dayLabel(t.date))}</span><b>${esc(signed(t.amount))}</b></button>`).join('')}</div>` : ''}`, async (v, f) => {
-    if (s(v).startsWith('adj:')) return editAdj(S.tx.get(v.slice(4)));
+    <p class="adjdiff" id="adjDiff" aria-live="polite"></p>
+    ${type ? `<p>แก้เป็นเงินที่มีอยู่ก่อนแล้ว ไม่นับเป็นรายรับหรือรายจ่าย</p><p>ถ้าเพิ่งเก็บเพิ่มให้ใช้ “โอน” ถ้าได้${type === 'ออม' ? 'ดอกเบี้ย' : 'กำไร'}หรือขาดทุนให้ใช้ปุ่มบนการ์ด</p>` : '<p>ไม่นับเป็นรายรับหรือรายจ่าย</p>'}
+    <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">ปรับยอด</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
-    const raw = f.real.value.trim(); const neg = raw.startsWith('-') || raw.startsWith('−');
-    const real = parseAmount(raw.replace(/^[-−]/,'')) * (neg ? -1 : 1);
-    if (!isFinite(real)) { toast('ตัวเลขไม่ถูกต้อง'); return; }
-    const diff = Math.round((real - cur) * 100) / 100, old = !!type && f.kind.value === 'old';
+    const diff = diffOf(f);
+    if (!isFinite(diff)) { toast('ตัวเลขไม่ถูกต้อง'); return; }
     if (!diff) { toast('ยอดตรงกันแล้ว'); return; }
-    await saveObj('tx', { id: uid(), date: today(), type: T_ADJ, amount: diff, cat: old ? ADJ_OLD : '', wallet: w.name, toWallet: '', note: adjNote(old), status: 'บันทึกแล้ว', recId: '', createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false });
-    renderAll(); toast((old ? 'บันทึกเป็นเงินต้นยกมาแล้ว ' : 'ปรับยอดแล้ว ส่วนต่าง ') + baht(diff));
+    await saveObj('tx', { id: uid(), date: today(), type: T_ADJ, amount: diff, cat: '', wallet: w.name, toWallet: '', note: 'ปรับยอดให้ตรงบัญชีจริง', status: 'บันทึกแล้ว', recId: '', createdAt: nowStamp(), updatedAt: nowStamp(), deleted: false });
+    renderAll(); toast('ปรับยอดแล้ว ส่วนต่าง ' + baht(diff));
   });
+  const f = $('dlgForm'), show = () => { const d = diffOf(f); $('adjDiff').innerHTML = !isFinite(d) ? 'แอปคิดส่วนต่างให้เอง' : d ? `<span>แอปจะปรับให้</span> <b>${esc(signed(d))}</b>` : 'ยอดตรงกันแล้ว'; };
+  f.real.oninput = show; show();
 }
 // บันทึกกำไร ดอกเบี้ย หรือขาดทุนที่เกิดขึ้นจริงของกระเป๋าออม/ลงทุน (tx = แก้รายการขาดทุนเดิม)
 const RET_BTN = { 'ออม': 'บันทึกดอกเบี้ย / ขาดทุน', 'ลงทุน': 'บันทึกกำไร / ขาดทุน' };
@@ -2811,7 +2794,7 @@ const headCell = (cls, name, v, sub = '') => `<div><span><i class="${cls}"></i>$
 const headSub = (cls, name, v) => `<em>${cls ? `<i class="${cls}"></i>` : ''}<span>${name}</span> ${esc(v)}</em>`;
 const signed = v => (v > 0 ? '+' : '') + baht(v);
 // เงินออมและลงทุนสะสมทั้งปี (หรือตั้งแต่เริ่ม): จุดแรก = ยอดยกมาก่อนเดือนแรก แล้วยอดสิ้นเดือนของแต่ละเดือน
-// ออม = ยอดในกระเป๋า, ลงทุน = เงินต้น + กำไร − ขาดทุนที่บันทึก ไม่รวมปรับยอด (ราคาขึ้นลงไม่นับ)
+// เงินต้น + ดอกเบี้ย/กำไร − ขาดทุนที่บันทึก ส่วนปรับยอดนับเป็นยอดยกมา (มีมาก่อนจุดแรก)
 let growData = [], growN = 12;
 function renderGrow(){
   const all = !sumSpan(), y = S.month.slice(0, 4), now = today().slice(0, 7), ws = walletList().filter(saveType), kinds = Object.keys(SAVE_TYPES).filter(k => ws.some(w => saveType(w) === k));
@@ -2828,8 +2811,7 @@ function renderGrow(){
     if (isRet(t) || t.type === T_LOSS) { const k = kindOf.get(t.wallet); if (k) step[at.get(m) || 0][k + 'Ret'] += t.type === T_LOSS ? -t.amount : t.amount; }
     const o = step[at.get(m) || 0], add = (n, v) => { const k = kindOf.get(n); if (k) o[k] += v; };
     if (t.type === T_INC || t.type === T_BACK) add(t.wallet, t.amount); else if (t.type === T_EXP || t.type === T_LEND || t.type === T_LOSS) add(t.wallet, -t.amount);
-    else if (t.type === T_TRF) { add(t.wallet, -t.amount); add(t.toWallet, t.amount); }
-    else if (t.type === T_ADJ && kindOf.get(t.wallet) === 'ออม') add(t.wallet, t.amount); });
+    else if (t.type === T_TRF) { add(t.wallet, -t.amount); add(t.toWallet, t.amount); } });
   growData = [];
   for (let i = 0; i <= growN; i++) { const m = i ? ms[i - 1] : ''; if (i > 1 && m > now && !step.slice(i).some(o => kinds.some(k => o[k]))) break; // เดือนที่ยังมาไม่ถึงไม่ต้องลากเส้น
     for (const k in base) base[k] = Math.round((base[k] + step[i][k]) * 100) / 100; growData.push({ m, ...base }); }
@@ -3134,7 +3116,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.24.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.24.0', '27 ธ.ค. 2569', ['กดฟันเฟืองบนการ์ดแล้วเข้าหน้าปรับแต่งเลย ไม่มีรายการเลือกประเภทเด้งขึ้นมาเอง', 'การ์ดออมและลงทุนโชว์เงินต้น ดอกเบี้ยหรือกำไร/ขาดทุน และเงินที่ใส่เพิ่มเดือนนี้ เลือกตัวเลขเองได้ที่ฟันเฟือง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนได้จากปุ่มบนการ์ดหน้าแรก', 'รูปลูกตาข้างยอดเงิน แตะเพื่อซ่อนหรือแสดงตัวเลข ทั้งการ์ดกระเป๋าและบัญชี 2 คน', 'ปรับยอดกระเป๋าออมและลงทุน เลือกได้ว่าเป็น “เงินที่มีอยู่ก่อนแล้ว” ให้นับเป็นเงินต้นยกมาโดยไม่เป็นรายรับ รายการที่เคยปรับไว้แตะเพื่อเปลี่ยนได้', 'หน้าสรุปบอกเงินออมและเงินลงทุนที่มีตอนนี้']],
+  ['0.24.0', '27 ธ.ค. 2569', ['กดฟันเฟืองบนการ์ดแล้วเข้าหน้าปรับแต่งเลย ไม่มีรายการเลือกประเภทเด้งขึ้นมาเอง', 'การ์ดออมและลงทุนโชว์เงินต้น ดอกเบี้ยหรือกำไร/ขาดทุน และเงินที่ใส่เพิ่มเดือนนี้ เลือกตัวเลขเองได้ที่ฟันเฟือง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนได้จากปุ่มบนการ์ดหน้าแรก', 'รูปลูกตาข้างยอดเงิน แตะเพื่อซ่อนหรือแสดงตัวเลข ทั้งการ์ดกระเป๋าและบัญชี 2 คน', 'ปรับยอดกระเป๋าออมและลงทุน ใส่แค่ยอดจริง แอปคิดส่วนต่างให้และนับเป็นเงินที่มีอยู่ก่อนแล้ว ไม่เป็นรายรับ รวมถึงรายการที่เคยปรับไว้', 'หน้าสรุปบอกเงินออมและเงินลงทุนที่มีตอนนี้']],
   ['0.23.0', '27 ธ.ค. 2569', ['แยกเงินออมและลงทุนออกจากรายจ่าย: โอนเข้ากระเป๋าประเภทออมหรือลงทุน แล้วหน้าสรุปนับเป็นยอดออมให้เอง', 'ให้ยืมและได้คืน อยู่ในปุ่ม “โอน” ใส่ชื่อคน ดูได้ว่าใครยังค้างเท่าไร ไม่นับเป็นรายรับรายจ่าย', 'หน้าสรุปบอกรายรับจริง เงินที่ใช้ได้จริง และออมไปกี่ % ของรายรับ', 'กราฟแท่ง 12 เดือน แยก 4 สี รายรับ รายจ่าย ออม ลงทุน แตะเดือนเพื่อดูตัวเลข', 'แท่งรายรับบอกส่วนที่ให้ยืม (สีเขียวอ่อน) และเงินที่ได้คืน (สีเขียวเข้ม) แยกจากรายรับจริง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนของกระเป๋าออมและลงทุนได้ แยกจากเงินต้น และขาดทุนไม่นับเป็นรายจ่าย', 'หน้าสรุปเพิ่มช่อง “ทั้งหมด” ดูยอดรวมตั้งแต่รายการแรก พร้อมกราฟรายปี', 'กราฟเงินออมและลงทุนสะสมทั้งปี แยกคนละเส้น เริ่มจากยอดที่ยกมา', 'ตั้งงบรายปีได้ในหน้าสรุปแบบทั้งปี หมวดที่ไม่ได้ตั้งใช้งบเดือน × 12 ให้เอง', 'สร้างกระเป๋าใหม่ได้จากหน้าโอน และเปลี่ยนประเภทกระเป๋าเดิมได้ที่ฟันเฟืองบนบัตร']],
   ['0.22.0', '26 ธ.ค. 2569', ['หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม', 'แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ', 'ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป มีหน้าต่างถามยืนยันก่อนลบ และกลุ่มที่ลบเอากลับมาได้', 'โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ', 'ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด', 'ปุ่ม “จัดกลุ่ม” ในหน้าสรุปเห็นชัดขึ้น และเปิดจากหน้าตั้งค่าได้ด้วย', 'หน้าตั้งค่าจัดหมวดใหม่ให้หาง่ายขึ้น เพิ่มจัดการกระเป๋าและรายการประจำ / ล่วงหน้า', 'แบบปุ่มบวกตรงกลาง: รายการประจำย้ายจากหน้าแรกไปอยู่ในตั้งค่า']],
   ['0.21.0', '25 ธ.ค. 2569', ['ชวนคนเข้าบัญชีร่วมง่ายขึ้น: ส่ง QR หรือลิงก์ได้เลย ไม่ต้องใส่อีเมลและไม่ต้องรอกดอนุญาต', 'คนถูกชวนเข้าสู่ระบบ Google แล้วเข้าร่วมต่อได้ทันที ไม่ต้องผ่านอีเมลหรือหน้า Google Sheet', 'ลิงก์ที่ส่งใน LINE เปิดใน Safari หรือ Chrome ให้เอง', 'ลิงก์เชิญปิดเองเมื่อครบ 7 วัน บัญชีหนี้ปิดทันทีที่อีกฝ่ายเข้าร่วม']],

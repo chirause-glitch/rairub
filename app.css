@@ -1030,7 +1030,7 @@ dialog .kpis div{background:var(--bg)}
 .hret svg{flex:none;width:18px;height:18px}.homehero .hret span{font-size:14px;opacity:1}
 .shc .shopen{position:absolute;inset:0;z-index:1;border:0;border-radius:inherit;background:none;cursor:pointer}
 .shc .sbal{align-items:center}.shc .ceye{position:relative;z-index:2;height:36px;margin:-8px 0 -8px -4px}.shc .ceye svg{width:19px;height:19px}
-.adjk{display:grid;gap:8px}.adjpast{display:grid;gap:6px;margin-top:14px}.adjpast .btn{display:flex;justify-content:space-between;align-items:center}
+.adjdiff{font-size:15px}.adjdiff b{font-size:18px;color:var(--ink)}
 dialog h3:focus{outline:none}
 /* การ์ดสูงเท่ากันทุกใบ: ให้ตัวเลขย่อยชิดล่าง ไม่เหลือที่ว่างใต้ตัวเลข */
 .homehero.hslide{display:flex;flex-direction:column}.homehero.hslide>.hk{margin-top:auto;padding-top:12px}
