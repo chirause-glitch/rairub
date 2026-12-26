@@ -283,14 +283,6 @@ dialog label span{display:block;font-size:13px;color:var(--mut);margin-bottom:4p
 .crow .fill{height:100%;border-radius:4px}
 .crow small{text-align:right;color:var(--mut);font-size:12px}
 .netchart{padding:10px 8px}
-.netchart svg{width:100%;height:auto;display:block;touch-action:pan-y}
-.netchart .zero{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4}
-.netchart .ln{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.netchart .pt{stroke:var(--card);stroke-width:2}
-.netchart .pt.pos{fill:var(--inc)}.netchart .pt.neg{fill:var(--exp)}
-.netchart .cross{stroke:var(--mut);stroke-width:1}
-.netchart .ax{font-size:10px;fill:var(--mut)}
-.netread{text-align:center;font-size:14px;color:var(--mut);padding-top:2px}
 .emo{display:flex;flex-wrap:wrap;gap:4px}
 .emo button{border:0;background:var(--chip);border-radius:10px;width:40px;height:40px;font-size:20px}
 .slipstat{padding:8px 10px;border-radius:10px;background:var(--chip)}
@@ -957,7 +949,7 @@ dialog.ask form{gap:14px}dialog.ask .dact .btn{flex:1}
 #v-summary .subrow .linkbtn{background:var(--chip);color:var(--ink);text-decoration:none;border-radius:12px;padding:0 14px;min-height:40px}
 #sumSeg button.on{background:var(--pri);color:var(--pri-ink)}
 /* 0.23: ออม ลงทุน ให้ยืม */
-:root{--sv:light-dark(#2f6fe0,#5b8ff0);--iv:light-dark(#c2620c,#d9782a)}
+:root{--sv:light-dark(#2b6cff,#4f86ff);--iv:light-dark(#e8710a,#e07a1f);--np:light-dark(#0fa36b,#1fae78);--nn:light-dark(#e5484d,#ee5a5f)}
 .svc{color:var(--sv)}
 .kpis.four{grid-template-columns:repeat(2,minmax(0,1fr))}
 .flow{margin-top:8px}
@@ -967,11 +959,6 @@ dialog.ask form{gap:14px}dialog.ask .dact .btn{flex:1}
 .frow.sum b{font-size:16px}
 .fowe{border:0;border-top:1px solid var(--line);background:none;color:inherit;min-height:44px;align-items:center}
 .fowe:first-child{border-top:0}
-.netchart .ln.sv{stroke:var(--sv)}
-.netchart .svpt{fill:var(--sv);stroke:var(--card);stroke-width:2}
-.netleg{display:flex;justify-content:center;gap:16px;font-size:12px;color:var(--mut);padding-bottom:4px}
-.netleg i{display:inline-block;width:16px;height:3px;border-radius:2px;background:var(--ink);margin-right:6px;vertical-align:3px}
-.netleg i.sv{background:var(--sv)}
 #trfSeg button{min-height:38px;font-size:14px}
 #trfSeg button.on{background:var(--card)}
 .trf .lbl{margin-top:4px}
@@ -988,6 +975,21 @@ dialog.ask form{gap:14px}dialog.ask .dact .btn{flex:1}
 .loantx{max-height:40vh;overflow-y:auto;background:var(--bg)}
 dialog .kpis div{background:var(--bg)}
 #loanHead{scroll-margin-top:76px}
-.netchart .ln.iv{stroke:var(--iv)}.netleg i.iv{background:var(--iv)}
-.netchart .svpt,.netchart .ivpt{stroke:var(--card);stroke-width:2}.netchart .ivpt{fill:var(--iv)}
 .grownote{text-align:center;margin:4px 0 2px}
+.netchart{padding:14px 10px 10px}
+.netchart svg{width:100%;height:auto;display:block;touch-action:pan-y}
+.netchart .grid{stroke:var(--line);stroke-width:1;opacity:.55}.netchart .grid.base{opacity:1;stroke-width:1.5}
+.netchart .ax{font-size:9.5px;fill:var(--mut)}
+.chead{display:flex;flex-wrap:wrap;gap:2px 22px;padding:0 6px 10px}
+.chead small{flex-basis:100%;font-size:13px;color:var(--mut)}
+.chead span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+.chead b{display:block;font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums}
+.chead i{width:10px;height:10px;border-radius:4px;background:var(--sv)}.chead i.iv{background:var(--iv)}.chead i.pos{background:var(--np)}.chead i.neg{background:var(--nn)}
+.netchart .b-pos{fill:var(--np)}.netchart .b-neg{fill:var(--nn)}.netchart .b-sv{fill:var(--sv)}
+.netchart .mcol{cursor:pointer}.netchart .mcol .hit{fill:transparent}
+.netchart .mcol.on .hit{fill:color-mix(in srgb,var(--sv) 11%,transparent)}.netchart .mcol.on .ax{fill:var(--ink);font-weight:700}
+.netchart .cur{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.netchart .cur.sv{stroke:var(--sv)}.netchart .cur.iv{stroke:var(--iv)}
+.s-sv{stop-color:var(--sv)}.s-iv{stop-color:var(--iv)}
+.netchart .cross{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
+.netchart .gpt{stroke:var(--card);stroke-width:2.5}.netchart .gpt.sv{fill:var(--sv)}.netchart .gpt.iv{fill:var(--iv)}
+.brow{flex-wrap:wrap}.brow .bwarn{flex-basis:100%;grid-column:1/-1;font-size:12px;color:var(--exp);text-align:right}.brow .bwarn:empty{display:none}
