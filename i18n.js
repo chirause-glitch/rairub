@@ -1614,6 +1614,30 @@ Object.assign(DICT.zh, {
   "งบเดือน": "月预算",
   "มากกว่างบปี": "超过年度预算"
 });
+Object.assign(DICT.en, {
+  "กราฟแท่ง 12 เดือน แยกรายรับ รายจ่าย และออม/ลงทุน แตะเดือนเพื่อดูตัวเลข": "A 12-month bar chart with income, expenses and savings/investments. Tap a month for its numbers",
+  "หน้าสรุปเพิ่มช่อง “ทั้งหมด” ดูยอดรวมตั้งแต่รายการแรก พร้อมกราฟรายปี": "Summary has a new “All” view: totals since your first entry, with a yearly chart",
+  "รายรับ รายจ่าย และเงินออม 12 เดือน": "Income, expenses and savings, 12 months",
+  "รายรับและรายจ่าย 12 เดือน": "Income and expenses, 12 months",
+  "รายรับ รายจ่าย และเงินออม รายปี": "Income, expenses and savings by year",
+  "รายรับและรายจ่าย รายปี": "Income and expenses by year",
+  "เงินออมและลงทุนสะสมทั้งหมด": "Savings and investments to date"
+});
+Object.assign(DICT.zh, {
+  "กราฟแท่ง 12 เดือน แยกรายรับ รายจ่าย และออม/ลงทุน แตะเดือนเพื่อดูตัวเลข": "12个月柱形图：收入、支出、储蓄/投资，点按月份查看数字",
+  "หน้าสรุปเพิ่มช่อง “ทั้งหมด” ดูยอดรวมตั้งแต่รายการแรก พร้อมกราฟรายปี": "汇总页新增“全部”视图：自首笔记录起的总计及年度图表",
+  "รายรับ รายจ่าย และเงินออม 12 เดือน": "近12个月收入、支出与储蓄",
+  "รายรับและรายจ่าย 12 เดือน": "近12个月收入与支出",
+  "รายรับ รายจ่าย และเงินออม รายปี": "各年收入、支出与储蓄",
+  "รายรับและรายจ่าย รายปี": "各年收入与支出",
+  "เงินออมและลงทุนสะสมทั้งหมด": "储蓄与投资累计"
+});
+Object.assign(DICT.en, {
+  "แท่งรายรับบอกส่วนที่ให้ยืม (สีอ่อน) และเงินที่ได้คืน (สีเหลือง) แยกจากรายรับจริง": "The income bar shows money lent (light) and money repaid (yellow) apart from actual income"
+});
+Object.assign(DICT.zh, {
+  "แท่งรายรับบอกส่วนที่ให้ยืม (สีอ่อน) และเงินที่ได้คืน (สีเหลือง) แยกจากรายรับจริง": "收入柱区分借出部分（浅色）和收回部分（黄色），与实际收入分开"
+});
 const dict = DICT[LANG] || null;
 const TH = /[฀-๿]/;
 const RUN = /[฀-๿][฀-๿A-Za-z –—\/()…“”.,!?:%0-9-]*[฀-๿A-Za-z)…”]|[฀-๿]/g;

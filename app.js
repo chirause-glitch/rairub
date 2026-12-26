@@ -2639,14 +2639,19 @@ function donut(map, type){
     : `<details class="cgrp" data-grp="${esc(o.key)}"${openGroups.has(o.key) ? ' open' : ''}><summary class="crow">${row(o, o.name, o.v, `<div class="csub">${o.subs.map(([k]) => `<span>${esc(k)}</span>`).join('')}</div>`)}</summary>${o.subs.map(([k, v]) => `<div class="crow">${row({ icon: catIconKey(k, type), color: catColor(k, type) }, k, v)}</div>`).join('')}<button type="button" class="gedit" data-gedit="${esc(o.key)}">แก้ชื่อ ไอคอน และสีของกลุ่ม</button></details>`).join('');
   return `<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="สัดส่วนตามหมวด"><g transform="rotate(-90 60 60)">${segs}</g><text x="60" y="56" text-anchor="middle" class="dl">รวม</text><text x="60" y="72" text-anchor="middle" class="dv">${esc(nf.format(Math.round(tot)))}</text></svg><ul>${legend}</ul></div>${rows}`;
 }
-// ช่วงเวลาของหน้าสรุป [ชื่อ, ป้าย, จำนวนเดือน] อยากมีไตรมาสก็เพิ่ม ['quarter', 'ไตรมาส', 3] แถวเดียว
-const SUM_KINDS = [['month', 'รายเดือน', 1], ['year', 'ทั้งปี', 12]];
+// ช่วงเวลาของหน้าสรุป [ชื่อ, ป้าย, จำนวนเดือน] อยากมีไตรมาสก็เพิ่ม ['quarter', 'ไตรมาส', 3] แถวเดียว (0 = ทั้งหมดตั้งแต่รายการแรก)
+const SUM_KINDS = [['month', 'รายเดือน', 1], ['year', 'ทั้งปี', 12], ['all', 'ทั้งหมด', 0]];
 const sumSpan = () => (SUM_KINDS.find(k => k[0] === S.sumKind) || SUM_KINDS[0])[2];
 const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
 const yearLabel = y => (YO ? 'ปี ' : '') + (+y + YO);
 // เดือนแรกถึงเดือนสุดท้ายของช่วงที่มีเดือนที่เลือกอยู่
+function allRange(){
+  const now = today().slice(0, 7), ms = liveTx().map(t => t.date.slice(0, 7)).sort(), first = ms[0] || now, last = ms[ms.length - 1] || now;
+  return { from: first < now ? first : now, to: last > now ? last : now };
+}
 function sumRange(){
-  const n = sumSpan(), from = addMonths(S.month, -((+S.month.slice(5) - 1) % n)), to = addMonths(from, n - 1);
+  const n = sumSpan(); if (!n) { const a = allRange(); return { n, ...a, label: monthLabel(a.from) + (a.from === a.to ? '' : ' – ' + monthLabel(a.to)) }; }
+  const from = addMonths(S.month, -((+S.month.slice(5) - 1) % n)), to = addMonths(from, n - 1);
   return { n, from, to, label: n === 1 ? monthLabel(from) : n === 12 ? yearLabel(from.slice(0, 4)) : monthLabel(from) + ' – ' + monthLabel(to) };
 }
 const setMonth = ym => { S.month = ym; renderHistory(); renderSummary(); };
@@ -2664,21 +2669,20 @@ function periodDialog(byYear){
   draw();
   $('mpick').onclick = e => { const b = e.target.closest('[data-yv]'); if (!b) return; if (byYear) base += 12 * b.dataset.yv; else y += +b.dataset.yv; draw(); };
 }
-// กราฟแท่งยอดสุทธิรายเดือน (รับ − จ่าย) คู่กับเงินออม/ลงทุน (มีเมื่อช่วงนั้นมีการออม) 12 เดือนจนถึงเดือนสุดท้ายของช่วงที่เลือก (ทั้งปี = ม.ค. ถึง ธ.ค.)
+// กราฟแท่ง รายรับ รายจ่าย ออม/ลงทุน (แท่งออมมีเมื่อช่วงนั้นมีการออม): 12 เดือนจนถึงเดือนสุดท้ายของช่วงที่เลือก หรือรายปีเมื่อดูทั้งหมด (12 ปีล่าสุด)
 let netData = [];
 function renderNet(){
-  const { to } = sumRange(), now = today().slice(0, 7), months = Array.from({ length: 12 }, (_, i) => addMonths(to, i - 11));
-  const by = new Map(months.map(k => [k, []])); liveTx().forEach(t => { const l = by.get(t.date.slice(0, 7)); if (l) l.push(t); });
-  netData = months.map(k => { const f = flows(by.get(k)); return [k, Math.round((f.inc - f.exp) * 100) / 100, f.saved]; });
-  const hasSave = netData.some(d => d[2]);
-  while (netData.length > 1 && netData[netData.length - 1][0] > now && !netData[netData.length - 1][1] && !netData[netData.length - 1][2]) netData.pop(); // เดือนที่ยังมาไม่ถึงไม่ต้องลากเส้นเป็น 0
-  const vals = netData.flatMap(d => [d[1], d[2]]), Q = chartScale(vals), slot = (CW - CL - CR) / 12, bw = hasSave ? 9.5 : 14;
-  const x0 = i => CL + slot * i + (slot - (hasSave ? bw * 2 + 1.5 : bw)) / 2;
-  $('netTitle').textContent = hasSave ? 'ยอดสุทธิและเงินออม 12 เดือน' : 'ยอดสุทธิ 12 เดือน (รับ − จ่าย)';
-  $('netChart').innerHTML = `<div class="chead" id="netRead"></div><svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${hasSave ? 'ยอดสุทธิและเงินออม 12 เดือน' : 'ยอดสุทธิรายเดือน 12 เดือน'}">${Q.grid}
-    ${months.map((m, i) => { const d = netData[i];
-      return `<g class="mcol"><rect x="${(CL + slot * i + 1).toFixed(1)}" y="${CT - 6}" width="${(slot - 2).toFixed(1)}" height="${CH - CT + 4}" rx="7" class="hit"/>${d ? barPath(x0(i), bw, Q.Y(0), Q.Y(d[1]), d[1] < 0 ? 'b-neg' : 'b-pos') + (hasSave ? barPath(x0(i) + bw + 1.5, bw, Q.Y(0), Q.Y(d[2]), 'b-sv') : '') : ''}<text x="${(CL + slot * (i + .5)).toFixed(1)}" y="${CH - 6}" text-anchor="middle" class="ax">${TH_MONTHS[+m.slice(5) - 1]}</text></g>`; }).join('')}</svg>`;
-  netRead(netData.length - 1);
+  const R = sumRange(), byYear = !R.n, len = byYear ? 4 : 7, yTo = +R.to.slice(0, 4);
+  const keys = byYear ? Array.from({ length: Math.min(12, yTo - R.from.slice(0, 4) + 1) }, (_, i, n = Math.min(12, yTo - R.from.slice(0, 4) + 1)) => String(yTo - n + 1 + i)) : Array.from({ length: 12 }, (_, i) => addMonths(R.to, i - 11));
+  const by = new Map(keys.map(k => [k, []])); liveTx().forEach(t => { const l = by.get(t.date.slice(0, len)); if (l) l.push(t); });
+  netData = keys.map(k => ({ k, ...flows(by.get(k)) }));
+  const kinds = [['inc', 'b-pos'], ['exp', 'b-neg'], ...(netData.some(d => d.saved) ? [['saved', 'b-sv']] : [])], nk = kinds.length;
+  const Q = chartScale(netData.flatMap(d => [...kinds.map(([k]) => d[k]), d.inc + d.back, d.inc - d.lend])), slot = (CW - CL - CR) / keys.length, gap = 1, bw = Math.min(18, (slot - 4.5) / nk - gap), x0 = i => CL + slot * (i + .5) - (nk * (bw + gap) - gap) / 2;
+  const title = (nk > 2 ? 'รายรับ รายจ่าย และเงินออม ' : 'รายรับและรายจ่าย ') + (byYear ? 'รายปี' : '12 เดือน');
+  $('netTitle').textContent = title;
+  $('netChart').innerHTML = `<div class="chead three" id="netRead"></div><svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${title}">${Q.grid}
+    ${netData.map((d, i) => `<g class="mcol"><rect x="${(CL + slot * i + 1).toFixed(1)}" y="${CT - 6}" width="${(slot - 2).toFixed(1)}" height="${CH - CT + 4}" rx="7" class="hit"/>${incBar(d, x0(i), bw, Q.Y)}${kinds.slice(1).map(([k, c], j) => barPath(x0(i) + (j + 1) * (bw + gap), bw, Q.Y(0), Q.Y(d[k]), c)).join('')}<text x="${(CL + slot * (i + .5)).toFixed(1)}" y="${CH - 6}" text-anchor="middle" class="ax">${byYear ? +d.k + YO : TH_MONTHS[+d.k.slice(5) - 1]}</text></g>`).join('')}</svg>`;
+  const now = today().slice(0, len), at = keys.indexOf(now); netRead(at < 0 ? keys.length - 1 : at);
 }
 // ส่วนที่ใช้ร่วมกันของกราฟหน้าสรุป: ขนาด เส้นระดับ และรูปแท่ง
 const CW = 340, CH = 190, CL = 30, CR = 6, CT = 14, CB = 24;
@@ -2691,40 +2695,53 @@ function chartScale(vals){
     grid += `<line x1="${CL}" x2="${CW - CR}" y1="${y}" y2="${y}" class="grid${k ? '' : ' base'}"/><text x="${CL - 6}" y="${(+y + 3).toFixed(1)}" text-anchor="end" class="ax">${shortNum(v)}</text>`; }
   return { Y, grid };
 }
+// แท่งรายรับ: สูงเท่ารายรับจริงเสมอ ส่วนบนสีอ่อน = ให้ยืมไป, ต่อยอดอีกสี = ได้คืน (ไม่ใช่รายรับ)
+// ให้ยืมมากกว่ารายรับของช่วงนั้น: ส่วนที่เกินอยู่ใต้เส้นศูนย์
+function incBar(d, x, w, Y){
+  const cut = Math.min(d.inc, d.lend), solid = d.inc - cut, over = d.lend - cut;
+  const segs = [[0, solid, 'b-pos'], [solid, d.inc, 'b-lend'], [d.inc, d.inc + d.back, 'b-back']].filter(s => s[1] > s[0]);
+  return segs.map(([a, b, c], i) => barPath(x, w, Y(a) - (i ? 1 : 0), Math.min(Y(b), Y(a) - (i ? 1.5 : 0)), c, i < segs.length - 1 ? 0 : 3)).join('') + (over > 0 ? barPath(x, w, Y(0), Y(-over), 'b-lend') : '');
+}
 // แท่งมนเฉพาะปลาย ฐานติดเส้นศูนย์ (ใช้ได้ทั้งค่าบวกและลบ)
-function barPath(x, w, y0, y1, cls){
-  const h = Math.abs(y1 - y0); if (h < .2) return ''; const r = Math.min(4, w / 2, h), s = y1 < y0 ? 1 : -1, f = n => n.toFixed(2);
+function barPath(x, w, y0, y1, cls, round = 3){
+  const h = Math.abs(y1 - y0); if (h < .2) return ''; const r = Math.min(round, w / 2, h), s = y1 < y0 ? 1 : -1, f = n => n.toFixed(2);
   return `<path class="${cls}" d="M${f(x)} ${f(y0)}V${f(y1 + s * r)}Q${f(x)} ${f(y1)} ${f(x + r)} ${f(y1)}H${f(x + w - r)}Q${f(x + w)} ${f(y1)} ${f(x + w)} ${f(y1 + s * r)}V${f(y0)}Z"/>`;
 }
 const headCell = (cls, name, v) => `<div><span><i class="${cls}"></i>${name}</span><b>${esc(v)}</b></div>`;
-// เงินออมและลงทุนสะสมทั้งปี: จุดแรก = ยอดยกมาก่อนเดือน ม.ค. แล้วยอดสิ้นเดือนของแต่ละเดือน
+// เงินออมและลงทุนสะสมทั้งปี (หรือตั้งแต่เริ่ม): จุดแรก = ยอดยกมาก่อนเดือนแรก แล้วยอดสิ้นเดือนของแต่ละเดือน
 // ออม = ยอดในกระเป๋า, ลงทุน = เงินที่ใส่ไป ไม่รวมปรับยอด (ราคาขึ้นลงไม่นับ)
-let growData = [];
+let growData = [], growN = 12;
 function renderGrow(){
-  const y = S.month.slice(0, 4), now = today().slice(0, 7), ws = walletList().filter(saveType), kinds = Object.keys(SAVE_TYPES).filter(k => ws.some(w => saveType(w) === k));
-  $('growTitle').textContent = 'เงินออมและลงทุนสะสม ' + yearLabel(y);
+  const all = !sumSpan(), y = S.month.slice(0, 4), now = today().slice(0, 7), ws = walletList().filter(saveType), kinds = Object.keys(SAVE_TYPES).filter(k => ws.some(w => saveType(w) === k));
+  $('growTitle').textContent = all ? 'เงินออมและลงทุนสะสมทั้งหมด' : 'เงินออมและลงทุนสะสม ' + yearLabel(y);
   if (!kinds.length) { growData = []; $('growChart').innerHTML = '<div class="empty">ยังไม่มีกระเป๋าออมหรือลงทุน สร้างกระเป๋าแล้วเลือกประเภท “ออม” หรือ “ลงทุน” หรือเปลี่ยนประเภทกระเป๋าเดิมที่ฟันเฟืองบนบัตร</div>'; return; }
-  const kindOf = new Map(ws.map(w => [w.name, saveType(w)])), base = { 'ออม': 0, 'ลงทุน': 0 }, step = Array.from({ length: 13 }, () => ({ 'ออม': 0, 'ลงทุน': 0 }));
+  // เดือนในกราฟ: ทั้งปี = 12 เดือน, ทั้งหมด = ตั้งแต่รายการแรกถึงเดือนนี้ (ย้อนหลังไม่เกิน 50 ปี กันวันที่พิมพ์ผิด)
+  const ms = []; if (all) { for (let m = now, a = allRange().from; m >= a && ms.length < 600; m = addMonths(m, -1)) ms.unshift(m); } else for (let i = 1; i <= 12; i++) ms.push(y + '-' + pad(i));
+  growN = ms.length; const at = new Map(ms.map((m, i) => [m, i + 1]));
+  const kindOf = new Map(ws.map(w => [w.name, saveType(w)])), base = { 'ออม': 0, 'ลงทุน': 0 }, step = Array.from({ length: growN + 1 }, () => ({ 'ออม': 0, 'ลงทุน': 0 }));
   ws.forEach(w => { base[saveType(w)] += w.opening || 0; });
-  liveTx().forEach(t => { const m = t.date.slice(0, 7); if (m > y + '-12') return;
-    const o = step[m < y + '-01' ? 0 : +m.slice(5)], add = (n, v) => { const k = kindOf.get(n); if (k) o[k] += v; };
+  liveTx().forEach(t => { const m = t.date.slice(0, 7); if (m > ms[growN - 1]) return;
+    const o = step[at.get(m) || 0], add = (n, v) => { const k = kindOf.get(n); if (k) o[k] += v; };
     if (t.type === T_INC || t.type === T_BACK) add(t.wallet, t.amount); else if (t.type === T_EXP || t.type === T_LEND) add(t.wallet, -t.amount);
     else if (t.type === T_TRF) { add(t.wallet, -t.amount); add(t.toWallet, t.amount); }
     else if (t.type === T_ADJ && kindOf.get(t.wallet) === 'ออม') add(t.wallet, t.amount); });
   growData = [];
-  for (let i = 0; i <= 12; i++) { const m = y + '-' + pad(i); if (i > 1 && m > now && !step.slice(i).some(o => kinds.some(k => o[k]))) break; // เดือนที่ยังมาไม่ถึงไม่ต้องลากเส้น
-    kinds.forEach(k => { base[k] = Math.round((base[k] + step[i][k]) * 100) / 100; }); growData.push({ m: i ? m : '', ...base }); }
+  for (let i = 0; i <= growN; i++) { const m = i ? ms[i - 1] : ''; if (i > 1 && m > now && !step.slice(i).some(o => kinds.some(k => o[k]))) break; // เดือนที่ยังมาไม่ถึงไม่ต้องลากเส้น
+    kinds.forEach(k => { base[k] = Math.round((base[k] + step[i][k]) * 100) / 100; }); growData.push({ m, ...base }); }
+  // ป้ายแกนเวลาไม่เกิน 7 ป้าย ถ้านานกว่า 2 ปีบอกเป็นปี
+  const every = Math.ceil(growN / 6), ticks = growN <= 6 ? ms.map((_, i) => i + 1) : Array.from({ length: Math.floor(growN / every) }, (_, i) => growN - i * every).reverse(), long = growN > 24;
+  const tickLbl = i => { const [yy, mm] = ms[i - 1].split('-'), sh = String(+yy + YO).slice(-2); return long ? TH_MONTHS[+mm - 1] + ' ' + sh : TH_MONTHS[+mm - 1]; };
   const Q = chartScale(growData.flatMap(d => kinds.map(k => d[k]))), y0 = Q.Y(0), cls = k => k === 'ออม' ? 'sv' : 'iv';
   $('growChart').innerHTML = `<div class="chead" id="growRead"></div><svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="เงินออมและลงทุนสะสม"><defs>${kinds.map(k => `<linearGradient id="g-${cls(k)}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s-${cls(k)}" stop-opacity=".38"/><stop offset="1" class="s-${cls(k)}" stop-opacity=".03"/></linearGradient>`).join('')}</defs>${Q.grid}
     ${kinds.map(k => { const d = smoothPath(growData.map((o, i) => [growX(i), Q.Y(o[k])])), end = growX(growData.length - 1).toFixed(1);
       return `<path d="${d}L${end} ${y0.toFixed(1)}L${growX(0)} ${y0.toFixed(1)}Z" fill="url(#g-${cls(k)})"/><path d="${d}" class="cur ${cls(k)}"/>`; }).join('')}
     <line class="cross" y1="${CT}" y2="${CH - CB}"/>${kinds.map(k => `<circle r="5.5" class="gpt ${cls(k)}" data-k="${k}"/>`).join('')}
-    ${growData.length ? [0, 2, 4, 6, 8, 10, 12].map(i => `<text x="${growX(i).toFixed(1)}" y="${CH - 6}" text-anchor="${i === 12 ? 'end' : i ? 'middle' : 'start'}" class="ax">${i ? TH_MONTHS[i - 1] : 'ยกมา'}</text>`).join('') : ''}
+    ${growData.length ? [...(growX(ticks[0]) - growX(0) > 34 ? [0] : []), ...ticks].map(i => `<text x="${growX(i).toFixed(1)}" y="${CH - 6}" text-anchor="${i === growN ? 'end' : i ? 'middle' : 'start'}" class="ax">${i ? tickLbl(i) : 'ยกมา'}</text>`).join('') : ''}
   </svg>${kinds.includes('ลงทุน') ? '<p class="small muted grownote">ลงทุน = เงินที่ใส่ไป ไม่ใช่มูลค่าในตลาด</p>' : ''}`;
   growY = Q.Y; growRead(growData.length - 1);
 }
 let growY = null;
-const growX = i => CL + 6 + i * (CW - CL - CR - 12) / 12;
+const growX = i => CL + 6 + i * (CW - CL - CR - 12) / growN;
 // เส้นโค้งแบบ monotone: ไม่โค้งเลยจุดจริง และช่วงที่ยอดเท่าเดิมเป็นเส้นตรงแบน
 function smoothPath(p){
   const f = n => n.toFixed(2), n = p.length, d = [], m = []; let out = `M${f(p[0][0])} ${f(p[0][1])}`;
@@ -2743,7 +2760,8 @@ const pickX = (box, e) => { const g = box.querySelector('svg'); if (!g) return n
 function growPick(e){ const x = pickX($('growChart'), e); if (x != null) growRead(Math.round((x - growX(0)) / (growX(1) - growX(0)))); }
 function netRead(i){
   const d = netData[i]; if (!d) return;
-  $('netRead').innerHTML = `<small>${esc(monthLabel(d[0]))}</small>` + headCell(d[1] < 0 ? 'neg' : 'pos', 'รับ − จ่าย', (d[1] > 0 ? '+' : '') + baht(d[1])) + (netData.some(x => x[2]) ? headCell('sv', 'ออม/ลงทุน', baht(d[2])) : '');
+  const net = Math.round((d.inc - d.exp) * 100) / 100, loan = netData.some(x => x.lend || x.back);
+  $('netRead').innerHTML = `<small>${esc(d.k.length === 4 ? yearLabel(d.k) : monthLabel(d.k))} · <span>รับ − จ่าย</span> <b class="${net < 0 ? 'exp' : 'inc'}">${esc((net > 0 ? '+' : '') + baht(net))}</b></small>` + headCell('pos', loan ? 'รายรับจริง' : 'รายรับ', baht(d.inc)) + headCell('neg', 'รายจ่าย', baht(d.exp)) + (netData.some(x => x.saved) ? headCell('sv', 'ออม/ลงทุน', baht(d.saved)) : '') + (loan ? headCell('lend', 'ให้ยืม', baht(d.lend)) + headCell('back', 'ได้คืน', baht(d.back)) : '');
   $('netChart').querySelectorAll('.mcol').forEach((g, k) => g.classList.toggle('on', k === i));
 }
 // เงินไปไหนบ้าง: เริ่มจากรายรับจริง หักออม/ลงทุนและให้ยืม เหลือเงินที่ใช้ได้ แล้วหักรายจ่าย (% คิดจากรายรับจริงเสมอ)
@@ -2763,11 +2781,13 @@ function flowHtml(F){
   return rows + (ow.length ? `<button type="button" class="frow fowe" data-loans="1"><span>ให้ยืม ยังไม่ได้คืนตอนนี้</span><small></small><b>${esc(baht(sumLeft(ow)))} ›</b></button>` : '');
 }
 function renderSummary(){
-  const R = sumRange(), whole = R.n > 1;
+  const R = sumRange(), whole = R.n > 1, all = !R.n;
   $('sumLbl').textContent = R.label;
   $('sumSeg').innerHTML = SUM_KINDS.map(([k, n, c]) => `<button type="button" data-sk="${k}" class="${c === R.n ? 'on' : ''}" aria-pressed="${c === R.n}">${n}</button>`).join('');
   $('sumSeg').style.gridTemplateColumns = `repeat(${SUM_KINDS.length},1fr)`;
   $('v-summary').querySelectorAll('[data-month]').forEach(b => b.setAttribute('aria-label', b.dataset.month < 0 ? (whole ? 'ปีก่อน' : 'เดือนก่อน') : (whole ? 'ปีถัดไป' : 'เดือนถัดไป')));
+  $('v-summary').classList.toggle('sumall', all); $('sumLbl').disabled = all; // ทั้งหมด: ไม่มีช่วงให้เลื่อน และไม่มีงบ (งบตั้งเป็นเดือนหรือปี)
+  $('budgetSec').hidden = all;
   $('budgetTitle').textContent = whole ? 'งบประมาณทั้งปี' : 'งบประมาณเดือนนี้';
   const ts = liveTx().filter(t => { const m = t.date.slice(0, 7); return m >= R.from && m <= R.to; });
   const F = flows(ts), ec = new Map(), ic = new Map(), wc = new Map();
@@ -2836,6 +2856,7 @@ function periodOf(kind, f){
   if (kind === 'month') { const m = f.month.value || S.month; const [y, mm] = m.split('-').map(Number); return { from: m + '-01', to: m + '-' + pad(daysIn(y, mm - 1)), label: monthLabel(m), key: m }; }
   if (kind === 'quarter') { const y = +f.year.value, q = +f.quarter.value; const m1 = (q - 1) * 3 + 1; return { from: y + '-' + pad(m1) + '-01', to: y + '-' + pad(m1 + 2) + '-' + pad(daysIn(y, m1 + 1)), label: 'ไตรมาส ' + q + '/' + (y + YO), key: y + '-Q' + q }; }
   if (kind === 'year') { const y = +f.year.value; return { from: y + '-01-01', to: y + '-12-31', label: 'ปี ' + (y + YO), key: String(y) }; }
+  if (kind === 'all') { const a = allRange(); return { from: a.from + '-01', to: a.to + '-31', label: monthLabel(a.from) + ' – ' + monthLabel(a.to), key: 'all' }; }
   const a = f.from.value || today(), b = f.to.value || today(); const [from, to] = a <= b ? [a, b] : [b, a];
   return { from, to, label: dayLabel(from) + ' – ' + dayLabel(to), key: from + '_' + to };
 }
@@ -2904,7 +2925,7 @@ function exportDialog(){
   const y = +S.month.slice(0, 4), q = Math.floor((+S.month.slice(5) - 1) / 3) + 1;
   const years = []; for (let i = y + 1; i >= y - 5; i--) years.push(i);
   dialog(`<h3>ส่งออกไฟล์</h3>
-    <label><span>ช่วงเวลา</span><select name="kind"><option value="month">รายเดือน</option><option value="quarter">รายไตรมาส</option><option value="year">รายปี</option><option value="custom">เลือกช่วงเอง</option></select></label>
+    <label><span>ช่วงเวลา</span><select name="kind"><option value="month">รายเดือน</option><option value="quarter">รายไตรมาส</option><option value="year">รายปี</option><option value="all">ทั้งหมด</option><option value="custom">เลือกช่วงเอง</option></select></label>
     <label data-k="month"><span>เดือน</span><input type="month" name="month" value="${esc(S.month)}"></label>
     <div class="g2" data-k="yq"><label><span>ปี</span><select name="year">${years.map(v => `<option value="${v}"${v === y ? ' selected' : ''}>${v + YO}</option>`).join('')}</select></label>
     <label data-k="q"><span>ไตรมาส</span><select name="quarter">${[1,2,3,4].map(v => `<option value="${v}"${v === q ? ' selected' : ''}>Q${v}</option>`).join('')}</select></label></div>
@@ -2997,7 +3018,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.23.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.23.0', '27 ธ.ค. 2569', ['แยกเงินออมและลงทุนออกจากรายจ่าย: โอนเข้ากระเป๋าประเภทออมหรือลงทุน แล้วหน้าสรุปนับเป็นยอดออมให้เอง', 'ให้ยืมและได้คืน อยู่ในปุ่ม “โอน” ใส่ชื่อคน ดูได้ว่าใครยังค้างเท่าไร ไม่นับเป็นรายรับรายจ่าย', 'หน้าสรุปบอกรายรับจริง เงินที่ใช้ได้จริง และออมไปกี่ % ของรายรับ', 'กราฟ 12 เดือนแบบใหม่เป็นแท่งสี มีแท่งเงินออมคู่กับยอดสุทธิ แตะเดือนเพื่อดูตัวเลข', 'กราฟเงินออมและลงทุนสะสมทั้งปี แยกคนละเส้น เริ่มจากยอดที่ยกมา', 'ตั้งงบรายปีได้ในหน้าสรุปแบบทั้งปี หมวดที่ไม่ได้ตั้งใช้งบเดือน × 12 ให้เอง', 'สร้างกระเป๋าใหม่ได้จากหน้าโอน และเปลี่ยนประเภทกระเป๋าเดิมได้ที่ฟันเฟืองบนบัตร']],
+  ['0.23.0', '27 ธ.ค. 2569', ['แยกเงินออมและลงทุนออกจากรายจ่าย: โอนเข้ากระเป๋าประเภทออมหรือลงทุน แล้วหน้าสรุปนับเป็นยอดออมให้เอง', 'ให้ยืมและได้คืน อยู่ในปุ่ม “โอน” ใส่ชื่อคน ดูได้ว่าใครยังค้างเท่าไร ไม่นับเป็นรายรับรายจ่าย', 'หน้าสรุปบอกรายรับจริง เงินที่ใช้ได้จริง และออมไปกี่ % ของรายรับ', 'กราฟแท่ง 12 เดือน แยกรายรับ รายจ่าย และออม/ลงทุน แตะเดือนเพื่อดูตัวเลข', 'แท่งรายรับบอกส่วนที่ให้ยืม (สีอ่อน) และเงินที่ได้คืน (สีเหลือง) แยกจากรายรับจริง', 'หน้าสรุปเพิ่มช่อง “ทั้งหมด” ดูยอดรวมตั้งแต่รายการแรก พร้อมกราฟรายปี', 'กราฟเงินออมและลงทุนสะสมทั้งปี แยกคนละเส้น เริ่มจากยอดที่ยกมา', 'ตั้งงบรายปีได้ในหน้าสรุปแบบทั้งปี หมวดที่ไม่ได้ตั้งใช้งบเดือน × 12 ให้เอง', 'สร้างกระเป๋าใหม่ได้จากหน้าโอน และเปลี่ยนประเภทกระเป๋าเดิมได้ที่ฟันเฟืองบนบัตร']],
   ['0.22.0', '26 ธ.ค. 2569', ['หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม', 'แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ', 'ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป มีหน้าต่างถามยืนยันก่อนลบ และกลุ่มที่ลบเอากลับมาได้', 'โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ', 'ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด', 'ปุ่ม “จัดกลุ่ม” ในหน้าสรุปเห็นชัดขึ้น และเปิดจากหน้าตั้งค่าได้ด้วย', 'หน้าตั้งค่าจัดหมวดใหม่ให้หาง่ายขึ้น เพิ่มจัดการกระเป๋าและรายการประจำ / ล่วงหน้า', 'แบบปุ่มบวกตรงกลาง: รายการประจำย้ายจากหน้าแรกไปอยู่ในตั้งค่า']],
   ['0.21.0', '25 ธ.ค. 2569', ['ชวนคนเข้าบัญชีร่วมง่ายขึ้น: ส่ง QR หรือลิงก์ได้เลย ไม่ต้องใส่อีเมลและไม่ต้องรอกดอนุญาต', 'คนถูกชวนเข้าสู่ระบบ Google แล้วเข้าร่วมต่อได้ทันที ไม่ต้องผ่านอีเมลหรือหน้า Google Sheet', 'ลิงก์ที่ส่งใน LINE เปิดใน Safari หรือ Chrome ให้เอง', 'ลิงก์เชิญปิดเองเมื่อครบ 7 วัน บัญชีหนี้ปิดทันทีที่อีกฝ่ายเข้าร่วม']],
   ['0.20.0', '25 ธ.ค. 2569', ['หิมะตกหน้าหนาว พร้อมกองหิมะบนเมนูล่าง หายไปเองเมื่อหมดหน้าหนาว (พ.ย.–ก.พ.)', 'เปิดปิดหิมะได้ในตั้งค่า หรือเลือกเปิดตลอดทั้งปี', 'ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเลือกสีเองได้', 'ไอคอนและตัวน้องบนการ์ดชุดคริสต์มาส/ปีใหม่ เช่น ซานตา ตุ๊กตาหิมะ กวาง พลุ']],
@@ -3397,7 +3418,7 @@ async function enterLocal(){
   enterApp();
   if (fresh && !localStorage.getItem('iconAsked') && !pendingJoin() && !$('dlg').open) iconPresetDialog(true);
 }
-function netPick(e){ const x = pickX($('netChart'), e); if (x != null) netRead(Math.max(0, Math.min(11, Math.floor((x - CL) / ((CW - CL - CR) / 12))))); }
+function netPick(e){ const x = pickX($('netChart'), e); if (x != null) netRead(Math.max(0, Math.min(netData.length - 1, Math.floor((x - CL) / ((CW - CL - CR) / netData.length))))); }
 function enterApp(){
   $('login').hidden = true; $('app').hidden = false;
   resetForm(); const backTo = sessionStorage.getItem('reopen'); sessionStorage.removeItem('reopen'); showView(backTo === 'settings' ? 'settings' : 'home'); renderAll(); if (S.mode === 'demo') runRecurring(); scheduleSync(0);

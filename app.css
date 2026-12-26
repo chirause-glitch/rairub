@@ -993,3 +993,10 @@ dialog .kpis div{background:var(--bg)}
 .netchart .cross{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
 .netchart .gpt{stroke:var(--card);stroke-width:2.5}.netchart .gpt.sv{fill:var(--sv)}.netchart .gpt.iv{fill:var(--iv)}
 .brow{flex-wrap:wrap}.brow .bwarn{flex-basis:100%;grid-column:1/-1;font-size:12px;color:var(--exp);text-align:right}.brow .bwarn:empty{display:none}
+.chead.three{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:4px 18px}.chead.three small{grid-column:1/-1}
+.chead.three b{font-size:17px}.chead small b{display:inline;font-size:inherit!important}
+.sumall .monthbar .iconbtn{visibility:hidden}.sumall .monthlbl{opacity:1;color:inherit}.sumall .monthlbl::after{display:none}
+.chead small span,.chead small b,.chead.three small b{display:inline;font-size:13px}
+:root{--ln:color-mix(in srgb,var(--np) 32%,var(--card));--bk:light-dark(#ffb300,#ffc233)}
+.netchart .b-lend{fill:var(--ln);stroke:var(--np);stroke-width:.7}.netchart .b-back{fill:var(--bk)}
+.chead i.lend{background:var(--ln);box-shadow:inset 0 0 0 1.5px var(--np)}.chead i.back{background:var(--bk)}
