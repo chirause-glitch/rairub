@@ -949,8 +949,8 @@ dialog.ask form{gap:14px}dialog.ask .dact .btn{flex:1}
 #v-summary .subrow .linkbtn{background:var(--chip);color:var(--ink);text-decoration:none;border-radius:12px;padding:0 14px;min-height:40px}
 #sumSeg button.on{background:var(--pri);color:var(--pri-ink)}
 /* 0.23: ออม ลงทุน ให้ยืม */
-:root{--sv:light-dark(#2b6cff,#4f86ff);--iv:light-dark(#e8710a,#e07a1f);--np:light-dark(#0fa36b,#1fae78);--nn:light-dark(#e5484d,#ee5a5f)}
-.svc{color:var(--sv)}
+:root{--sv:light-dark(#1e90ff,#4f9bff);--iv:light-dark(#8b2be2,#9b3cf0);--np:light-dark(#12b76a,#25c98a);--nn:light-dark(#d92d3a,#e5484d)}
+.svc{color:light-dark(#1463d8,#4f9bff)}
 .kpis.four{grid-template-columns:repeat(2,minmax(0,1fr))}
 .flow{margin-top:8px}
 .frow{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:8px;align-items:baseline;width:100%;padding:8px 0;font-size:14px;text-align:left}
@@ -993,10 +993,27 @@ dialog .kpis div{background:var(--bg)}
 .netchart .cross{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
 .netchart .gpt{stroke:var(--card);stroke-width:2.5}.netchart .gpt.sv{fill:var(--sv)}.netchart .gpt.iv{fill:var(--iv)}
 .brow{flex-wrap:wrap}.brow .bwarn{flex-basis:100%;grid-column:1/-1;font-size:12px;color:var(--exp);text-align:right}.brow .bwarn:empty{display:none}
-.chead.three{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:4px 18px}.chead.three small{grid-column:1/-1}
+.chead.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}.chead.three small{grid-column:1/-1}
 .chead.three b{font-size:17px}.chead small b{display:inline;font-size:inherit!important}
 .sumall .monthbar .iconbtn{visibility:hidden}.sumall .monthlbl{opacity:1;color:inherit}.sumall .monthlbl::after{display:none}
 .chead small span,.chead small b,.chead.three small b{display:inline;font-size:13px}
-:root{--ln:color-mix(in srgb,var(--np) 32%,var(--card));--bk:light-dark(#ffb300,#ffc233)}
+:root{--ln:light-dark(color-mix(in srgb,var(--np) 32%,var(--card)),color-mix(in srgb,var(--np) 45%,#fff));--bk:light-dark(#00713d,#00804a);--sv-hi:light-dark(#0a3fc4,#0f4fe0);--iv-hi:light-dark(#4b0a9e,#5f12c4);--sv-lo:light-dark(color-mix(in srgb,var(--sv) 30%,var(--card)),color-mix(in srgb,var(--sv) 45%,#fff));--iv-lo:light-dark(color-mix(in srgb,var(--iv) 28%,var(--card)),color-mix(in srgb,var(--iv) 45%,#fff))}
 .netchart .b-lend{fill:var(--ln);stroke:var(--np);stroke-width:.7}.netchart .b-back{fill:var(--bk)}
 .chead i.lend{background:var(--ln);box-shadow:inset 0 0 0 1.5px var(--np)}.chead i.back{background:var(--bk)}
+/* แท่งออม/ลงทุน: เข้ม = ผลตอบแทน อ่อน = ขาดทุน */
+.netchart .b-iv{fill:var(--iv)}.netchart .b-sv-hi{fill:var(--sv-hi)}.netchart .b-iv-hi{fill:var(--iv-hi)}
+.netchart .b-sv-lo{fill:var(--sv-lo);stroke:var(--sv);stroke-width:.7}.netchart .b-iv-lo{fill:var(--iv-lo);stroke:var(--iv);stroke-width:.7}
+.chead i.sv-hi{background:var(--sv-hi)}.chead i.iv-hi{background:var(--iv-hi)}
+.chead i.sv-lo{background:var(--sv-lo);box-shadow:inset 0 0 0 1.5px var(--sv)}.chead i.iv-lo{background:var(--iv-lo);box-shadow:inset 0 0 0 1.5px var(--iv)}
+.chead em{display:block;font-style:normal;font-size:12px;line-height:1.5;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.chead em i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:4px}.chead em span{display:inline}
+.nplot{display:flex}.netchart .yax{flex:none}.nscroll{flex:1;min-width:0}
+.nplot.wide .nscroll{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}.nplot.wide .nscroll::-webkit-scrollbar{display:none}
+.nplot.wide svg{touch-action:pan-x pan-y}
+.frow.loss{border-top:1px solid var(--line);color:var(--mut)}
+.wal.sv{flex-wrap:wrap}
+.retbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:10px;border:0;border-radius:14px;background:var(--card);color:inherit;font-size:14px;font-weight:600}
+.retbtn svg{width:18px;height:18px}.wal .retbtn{margin-top:0;background:var(--chip);font-weight:400}
+.retseg{display:grid;grid-template-columns:1fr 1fr}.retseg label{margin:0;position:relative}.retseg input{position:absolute;opacity:0;width:100%;height:100%;margin:0}
+.retseg span{display:grid;place-items:center;min-height:42px;border-radius:12px;font-size:15px}
+.retseg input:checked+span{background:var(--card);color:var(--ink);font-weight:700}.retseg input:focus-visible+span{outline:2px solid var(--sv)}
