@@ -430,11 +430,17 @@ const CAT_GROUPS = [
   ['ครอบครัวและการให้', /ครอบครัว|ลูก|พ่อ|แม่|ทำบุญ|บริจาค|ของขวัญ|ให้|งานแต่ง|ใส่ซอง|สัตว์|แมว|หมา|family|gift|donat|pet/i]
 ];
 const guessGroup = name => (CAT_GROUPS.find(([, re]) => re.test(name || '')) || [''])[0];
-const groupOf = name => { const c = catOf(name, T_EXP), g = c && c.group; return g === NO_GROUP ? '' : g || guessGroup(name); };
+// กลุ่มที่ผู้ใช้ลบ: แถวกลุ่มถูกซ่อนและลำดับเป็น -1 (ซ่อนเฉยๆ = กลับเป็นค่าเริ่มต้น) หมวดข้างในไม่ถูกแก้ คืนกลุ่มแล้วจึงกลับมาเหมือนเดิม
+const groupGone = key => { const g = groupRec(key); return !!g && g.hidden && g.order < 0; };
+const groupRaw = c => c.group === NO_GROUP ? '' : c.group || guessGroup(c.name);
+const groupOf = name => { const g = groupRaw(catOf(name, T_EXP) || { name }); return g && !groupGone(g) ? g : ''; };
 const groupRec = key => [...S.cats.values()].find(c => c.type === T_GRP && c.group === key);
 const groupCfg = key => { const g = groupRec(key); return g && !g.hidden ? g : null; };
 const groupName = key => (groupCfg(key) || {}).name || key;
-const groupKeys = () => [...new Set([...CAT_GROUPS.map(x => x[0]), ...[...S.cats.values()].filter(c => c.type !== T_GRP || !c.hidden).map(c => c.group).filter(x => x && x !== NO_GROUP)])];
+const groupKeys = () => [...new Set([...CAT_GROUPS.map(x => x[0]), ...[...S.cats.values()].filter(c => c.type !== T_GRP || !c.hidden).map(c => c.group).filter(x => x && x !== NO_GROUP)])].filter(k => !groupGone(k));
+const goneGroups = () => [...S.cats.values()].filter(c => c.type === T_GRP && groupGone(c.group));
+const removeGroup = key => saveObj('cats', { ...(groupRec(key) || { id: uid(), type: T_GRP, budget: 0, icon: '', color: '', group: key, name: key }), hidden: true, order: -1 });
+const restoreGroup = g => saveObj('cats', { ...g, hidden: false, order: 0 });
 const groupMembers = key => catList(T_EXP).filter(c => groupOf(c.name) === key);
 // หน้าตาของกลุ่ม: ที่ผู้ใช้ตั้งเอง ไม่ได้ตั้งก็ใช้ของหมวดลำดับแรกในกลุ่ม
 function groupLook(key, rep){ const g = groupCfg(key) || {}, r = rep || (groupMembers(key)[0] || {}).name || ''; return { icon: g.icon || catIconKey(r || key, T_EXP), color: g.color || (r ? catColor(r, T_EXP) : '#5a6390') }; }
@@ -456,36 +462,57 @@ function groupDialog(key){
   dialog(`<h3>${key ? `แก้กลุ่ม “${esc(groupName(key))}”` : 'ตั้งกลุ่มใหม่'}</h3>
     <label><span>ชื่อกลุ่ม</span><input name="name" required maxlength="30" value="${esc(key ? groupName(key) : '')}"></label>
     <div><span class="lbl">หมวดที่อยู่ในกลุ่มนี้</span><div class="gmem">${catList(T_EXP).map(c => `<label class="gm"><input type="checkbox" name="mem" value="${esc(c.id)}"${key && groupOf(c.name) === key ? ' checked' : ''}><i class="ic" style="${tint(c.color)}">${catIcon(c.name, T_EXP)}</i><span>${esc(c.name)}</span></label>`).join('')}</div></div>
-    ${pickerHtml(look.icon, look.color)}
+    ${pickerHtml(look.icon, look.color, { name: key ? groupName(key) : '' })}
     <div><span class="lbl">สีของกลุ่ม</span>${colorPickerHtml('color', look.color)}</div>
-    <div class="dact">${cfg ? '<button class="btn" value="reset" formnovalidate>ค่าเริ่มต้น</button>' : ''}<button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
+    <div class="dact">${key ? '<button class="btn danger" value="del" formnovalidate>ลบกลุ่ม</button>' : ''}${cfg ? '<button class="btn" value="reset" formnovalidate>ค่าเริ่มต้น</button>' : ''}<button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
+    if (v === 'del') { await removeGroup(key); renderAll(); toast('ลบกลุ่มแล้ว หมวดข้างในยังอยู่ครบ'); return; }
     if (v === 'reset') { await saveObj('cats', { ...cfg, hidden: true }); renderAll(); toast('กลับเป็นค่าเริ่มต้นแล้ว'); return; }
     if (v !== 'ok') return;
     const name = f.name.value.trim(); if (!name) return;
     const same = groupKeys().find(k => k !== key && groupName(k) === name); if (same) { toast('มีกลุ่มชื่อนี้แล้ว', true); return; }
     const k = key || (name === NO_GROUP || groupKeys().includes(name) ? name + ' 2' : name), on = new Set([...f.querySelectorAll('[name=mem]:checked')].map(x => x.value)), old = groupRec(k);
-    const was = new Map(catList(T_EXP).map(c => [c.id, groupOf(c.name) === k]));
+    const was = new Map(catList(T_EXP).map(c => [c.id, groupRaw(c) === k]));
     const icon = f.icon.value.trim(), color = f.color.value;
     // เก็บเฉพาะที่เปลี่ยน ไอคอนหรือสีที่ไม่ได้แตะยังตามหมวดแรกในกลุ่มเหมือนเดิม
     if (!key || cfg || name !== k || icon !== look.icon || color !== look.color)
-      await saveObj('cats', { ...(old || { id: uid(), type: T_GRP, order: 0, budget: 0 }), group: k, name, hidden: false, icon: icon === look.icon && !(cfg && cfg.icon) ? '' : icon, color: color === look.color && !(cfg && cfg.color) ? (key ? '' : color) : color });
+      await saveObj('cats', { ...(old || { id: uid(), type: T_GRP, order: 0, budget: 0 }), group: k, name, hidden: false, order: 0, icon: icon === look.icon && !(cfg && cfg.icon) ? '' : icon, color: color === look.color && !(cfg && cfg.color) ? (key ? '' : color) : color });
     for (const c of catList(T_EXP)) if (on.has(c.id) !== was.get(c.id)) await saveObj('cats', { ...c, group: on.has(c.id) ? k : guessGroup(c.name) === k ? NO_GROUP : '' });
     openGroups.add(k); renderAll(); toast('บันทึกแล้ว');
   });
-  const f = $('dlgForm'); bindPicker(f); bindColorPicker(f, hex => $('pkPrev').setAttribute('style', tint(hex)));
+  const f = $('dlgForm'); bindPicker(f); bindColorPicker(f, pvTint); f.name.oninput = () => pvName(f.name.value);
 }
 function groupsDialog(){
-  const ks = groupKeys().map(k => [k, groupMembers(k)]).sort((a, b) => !a[1].length - !b[1].length);
-  dialog(`<h3>กลุ่มในหน้าสรุป</h3><p>แตะกลุ่มเพื่อเปลี่ยนชื่อ ไอคอน สี หรือหมวดในกลุ่ม</p>
-    <div class="mcats">${ks.map(([k, m]) => { const l = groupLook(k); return `<button class="mname gname" value="eg:${esc(k)}" formnovalidate><i class="ic" style="${tint(l.color)}">${iconHtml(l.icon)}</i><span><b>${esc(groupName(k))}</b><small>${m.length ? m.map(c => `<span>${esc(c.name)}</span>`).join('') : 'ยังไม่มีหมวด'}</small></span></button>`; }).join('')}</div>
+  dialog(`<h3>กลุ่มในหน้าสรุป</h3><p>แตะกลุ่มเพื่อเปลี่ยนชื่อ ไอคอน สี หรือหมวดในกลุ่ม ลบกลุ่มแล้วหมวดข้างในยังอยู่ครบ แค่แสดงแยกกัน</p>
+    <div class="mcats" id="glist"></div>
     <div class="dact"><button class="btn" value="add" formnovalidate>+ ตั้งกลุ่มใหม่</button><button class="btn primary" value="no" formnovalidate>เสร็จ</button></div>`, v => { if (v === 'add') groupDialog(''); if (s(v).startsWith('eg:')) groupDialog(v.slice(3)); });
+  const draw = () => {
+    const ks = groupKeys().map(k => [k, groupMembers(k)]).sort((a, b) => !a[1].length - !b[1].length), gone = goneGroups();
+    $('glist').innerHTML = ks.map(([k, m]) => { const l = groupLook(k); return `<div class="mcat grow"><button class="mname gname" value="eg:${esc(k)}" formnovalidate><i class="ic" style="${tint(l.color)}">${iconHtml(l.icon)}</i><span><b>${esc(groupName(k))}</b><small>${m.length ? m.map(c => `<span>${esc(c.name)}</span>`).join('') : 'ยังไม่มีหมวด'}</small></span></button>${delBtn(k)}</div>`; }).join('')
+      + (gone.length ? `<div class="gback"><small>กลุ่มที่ลบไว้ แตะเพื่อเอากลับมา</small>${gone.map(g => `<button type="button" data-gback="${esc(g.id)}">↺ <span>${esc(g.name)}</span></button>`).join('')}</div>` : ''); };
+  draw();
+  $('glist').onclick = async e => {
+    const d = e.target.closest('[data-del]'), b = e.target.closest('[data-gback]');
+    if (d && armDel(d)) await removeGroup(d.dataset.del); else if (b) await restoreGroup(S.cats.get(b.dataset.gback)); else return;
+    draw(); renderAll();
+  };
+}
+// ปุ่มลบท้ายแถว: แตะครั้งแรกถาม "ลบ?" แตะซ้ำจึงลบจริง ไม่แตะซ้ำใน 3 วิ กลับเป็นปุ่มเดิม
+const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+const delBtn = id => `<button type="button" class="rdel" data-del="${esc(id)}" aria-label="ลบ">${TRASH}</button>`;
+function armDel(b){
+  if (b.classList.contains('arm')) return true;
+  b.classList.add('arm'); b.textContent = 'ลบ?';
+  setTimeout(() => { if (b.isConnected) { b.classList.remove('arm'); b.innerHTML = TRASH; } }, 3000);
+  return false;
 }
 function groupField(c){
-  const g = (c && c.group) || '', names = groupKeys(), au = c && guessGroup(c.name);
+  const g = (c && c.group) || '', names = groupKeys(), ag = c && guessGroup(c.name), au = ag && !groupGone(ag) ? ag : '';
   return `<label><span>รวมกลุ่มในหน้าสรุป</span><select name="grp"><option value="">อัตโนมัติ${au ? ' (' + esc(groupName(au)) + ')' : ''}</option>${names.map(n => `<option value="${esc(n)}"${g === n ? ' selected' : ''}>${esc(groupName(n))}</option>`).join('')}<option value="${NO_GROUP}"${g === NO_GROUP ? ' selected' : ''}>ไม่รวมกลุ่ม</option><option value="${NEW_GROUP}">+ ตั้งกลุ่มใหม่</option></select></label>
     <label id="grpNew" hidden><span>ชื่อกลุ่มใหม่</span><input name="grpname" maxlength="30"></label>`;
 }
 const bindGroup = f => { if (f.grp) f.grp.onchange = () => { $('grpNew').hidden = f.grp.value !== NEW_GROUP; if (f.grp.value === NEW_GROUP) f.grpname.focus(); }; };
+// เลือกหมวดเข้ากลุ่มชื่อเดียวกับที่เคยลบ = เอากลุ่มนั้นกลับมา
+const reviveGroup = async key => { if (key && groupGone(key)) await restoreGroup({ ...groupRec(key), name: key }); };
 const groupVal = f => !f.grp ? '' : f.grp.value === NEW_GROUP ? groupKeyOf(f.grpname.value.trim()) : f.grp.value;
 const pendingIds = () => new Set(S.queue.filter(q => q.kind === 'tx').map(q => q.id));
 function balances(){
@@ -1170,7 +1197,7 @@ function renderCal(){
   $('cal').innerHTML = h;
 }
 function renderHistory(){
-  document.querySelectorAll('.monthlbl').forEach(e => e.textContent = monthLabel(S.month));
+  $('histLbl').textContent = monthLabel(S.month);
   if (S.histDay && !S.histDay.startsWith(S.month)) S.histDay = '';
   $('cal').hidden = !S.histCal; $('btnCal').classList.toggle('on', S.histCal);
   if (S.histCal) renderCal();
@@ -1564,14 +1591,19 @@ function bindColorPicker(f, onPick){
 const cardBg = th => isHex(th) ? ` card-custom${lumOf(th) > .45 ? ' light' : ''}" style="--g:linear-gradient(135deg,color-mix(in oklab,${th} 78%,#000) 0%,${th} 55%,color-mix(in oklab,${th} 82%,#fff) 100%)` : ` card-${th}`;
 // ตัวเลือกไอคอน: เลื่อนดูทั้งหมดในหน้าเดียว มีหัวกลุ่ม (เก็บค่าไว้ใน input ชื่อ icon ของฟอร์ม)
 const LI_COLORS = ['', '#ffffff', '#ff0000', '#ff6a00', '#ffcc00', '#00c853', '#00c2d1', '#0066ff', '#7a00ff', '#ff00a8'];
-function pickerHtml(cur, col){
+// pv = { name, cat } แสดงตัวอย่างติดด้านบนตลอดตอนเลื่อนเลือกสี (cat: หน้าตาช่องหมวดเหมือนหน้าบันทึก)
+function pickerHtml(cur, col, pv){
+  const ico = cur ? iconHtml(cur) : '?', nm = pv ? `<span id="pkName">${esc(pv.name || 'ตัวอย่าง')}</span>` : '';
+  const prev = pv && pv.cat ? `<div class="cat" id="pkTile" style="${tint(col)}"><i id="pkPrev">${ico}</i>${nm}</div>` : `<i class="ic" id="pkPrev" style="${tint(col)}">${ico}</i>${nm}`;
   return `<input type="hidden" name="icon" value="${esc(cur||'')}">
-    <div class="pk"><div class="pkcur"><i class="ic" id="pkPrev" style="${tint(col)}">${cur ? iconHtml(cur) : '?'}</i><input name="emoji" maxlength="8" placeholder="หรือพิมพ์อีโมจิเอง" aria-label="อีโมจิ"></div>
+    <div class="pk${pv ? ' pin' : ''}"><div class="pkcur">${prev}<input name="emoji" maxlength="8" placeholder="หรือพิมพ์อีโมจิเอง" aria-label="อีโมจิ"></div>
     <div class="seg pkseg" id="pkSeg"><button type="button" data-pk="fe">ปัจจุบัน</button><button type="button" data-pk="li">มินิมอล</button></div>
     <div class="lcol" id="pkCol" hidden><small>สีเส้น</small>${LI_COLORS.map(x => `<button type="button" data-lc="${x}" style="background:${x || '#1d2433'}" aria-label="${x ? 'สี ' + x : 'สีอัตโนมัติ'}"></button>`).join('')}<label class="cpcustom" title="เลือกสีเอง"><span>+</span><input type="color" value="#1d4ed8" aria-label="เลือกสีเอง"></label></div>
     <div class="pkgrid" id="pkGrid"></div></div>`;
 }
 const pickerGrid = (style, cur) => (style === 'li' ? LI_GROUPS : FE_GROUPS).map(g => `<div class="pkh">${esc(g.name)}</div>` + g.icons.map(k => { const v = style + ':' + k; return `<button type="button" data-ic="${v}" class="${cur === v ? 'on' : ''}" aria-label="${esc(k.replace(/-/g,' '))}">${iconHtml(v)}</button>`; }).join('')).join('');
+const pvTint = hex => ($('pkTile') || $('pkPrev')).setAttribute('style', tint(hex));
+const pvName = v => { $('pkName').textContent = v.trim() || 'ตัวอย่าง'; };
 function bindPicker(f){
   // สลับแบบไอคอน: เปิดมาที่แบบของไอคอนเดิม ถ้ายังไม่มีไอคอนใช้แบบที่เลือกดูล่าสุด
   let lineCol = (liParse(f.icon.value) || {}).col || '';
@@ -1591,7 +1623,7 @@ function bindPicker(f){
 function addCatDialog(){
   const defCol = COLORS[S.cats.size % COLORS.length];
   dialog(`<h3>เพิ่มหมวด${esc(S.type)}</h3><label><span>ชื่อหมวด</span><input name="name" required maxlength="30"></label>
-    ${pickerHtml('', defCol)}
+    ${pickerHtml('', defCol, { cat: true })}
     <div><span class="lbl">สีพื้นหลังช่องหมวด</span>${colorPickerHtml('color', defCol)}</div>
     ${S.type === T_EXP ? groupField(null) : ''}
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">เพิ่ม</button></div>`, async (v, f) => {
@@ -1599,12 +1631,13 @@ function addCatDialog(){
     if (catList(S.type).some(c => c.name === name)) { toast('มีหมวดนี้แล้ว'); return; }
     const old = [...S.cats.values()].find(c => c.name === name && c.type === S.type && c.hidden);
     const all = [...S.cats.values()]; const order = Math.max(0, ...all.map(c => c.order)) + 1;
+    await reviveGroup(groupVal(f));
     if (old) await saveObj('cats', { ...old, hidden: false, order, group: groupVal(f) || old.group, icon: (f.icon.dataset.auto ? '' : f.icon.value.trim()) || old.icon || f.icon.value.trim() }); // เคยลบไว้ เอากลับมา
     else await saveObj('cats', { id: uid(), name, type: S.type, color: f.color.value || COLORS[all.length % COLORS.length], order, hidden: false, icon: f.icon.value.trim(), group: groupVal(f) });
     S.cat = name; renderEntry();
   });
-  const f = $('dlgForm'); bindGroup(f); bindPicker(f); bindColorPicker(f, hex => $('pkPrev').setAttribute('style', tint(hex)));
-  f.name.oninput = () => { if (f.icon.value && !f.icon.dataset.auto) return; const g = guessIcon(f.name.value); f.icon.value = g; f.icon.dataset.auto = '1'; $('pkPrev').innerHTML = g ? iconHtml(g) : '?'; };
+  const f = $('dlgForm'); bindGroup(f); bindPicker(f); bindColorPicker(f, pvTint);
+  f.name.oninput = () => { pvName(f.name.value); if (f.icon.value && !f.icon.dataset.auto) return; const g = guessIcon(f.name.value); f.icon.value = g; f.icon.dataset.auto = '1'; $('pkPrev').innerHTML = g ? iconHtml(g) : '?'; };
   $('pkGrid').addEventListener('click', () => { delete f.icon.dataset.auto; });
 }
 // แก้หมวด: เปลี่ยนไอคอน/สี หรือลบ (ซ่อน) รายการเก่าที่ใช้หมวดนี้ยังอยู่ครบ
@@ -1613,27 +1646,30 @@ function editCatDialog(id){
   const c = S.cats.get(id); if (!c) return;
   const used = [...S.tx.values()].filter(t => !t.deleted && t.cat === c.name && t.type === c.type).length;
   dialog(`<h3>แก้หมวด “${esc(c.name)}”</h3>
-    ${pickerHtml(catIconKey(c.name, c.type), c.color)}
+    ${pickerHtml(catIconKey(c.name, c.type), c.color, { name: c.name, cat: true })}
     <div><span class="lbl">สีพื้นหลังช่องหมวด</span>${colorPickerHtml('color', c.color)}</div>
     ${c.type === T_EXP ? groupField(c) : ''}
     <p>${used ? `มี ${used} รายการที่ใช้หมวดนี้ ถ้าลบหมวด รายการเก่ายังอยู่และยังนับในสรุป แต่จะเลือกหมวดนี้ตอนบันทึกใหม่ไม่ได้` : 'ยังไม่มีรายการที่ใช้หมวดนี้'}</p>
     <div class="dact"><button class="btn danger" value="del" formnovalidate>ลบหมวด</button><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
-    if (v === 'del') { await saveObj('cats', { ...c, hidden: true }); if (S.cat === c.name) S.cat = ''; renderAll(); toast('ลบหมวด ' + c.name + ' แล้ว'); return; }
+    if (v === 'del') { await removeCat(c); renderAll(); toast('ลบหมวด ' + c.name + ' แล้ว'); return; }
     if (v !== 'ok') return;
+    await reviveGroup(groupVal(f));
     await saveObj('cats', { ...c, icon: f.icon.value.trim(), color: f.color.value || c.color, group: groupVal(f) }); renderAll(); toast('บันทึกแล้ว');
   });
   const f = $('dlgForm'); bindGroup(f); bindPicker(f);
-  bindColorPicker(f, hex => $('pkPrev').setAttribute('style', tint(hex)));
+  bindColorPicker(f, pvTint);
 }
+const removeCat = async c => { await saveObj('cats', { ...c, hidden: true }); if (S.cat === c.name && S.type === c.type) S.cat = ''; };
 // จัดการหมวดทั้งหมดของประเภทนี้: เรียงลำดับ แก้ ลบ
 function manageCatsDialog(){
   const type = S.type === T_TRF ? T_EXP : S.type;
   const list = () => catList(type);
-  dialog(`<h3>จัดการหมวด${esc(type)}</h3><p>แตะหมวดเพื่อเปลี่ยนไอคอนหรือลบ ใช้ลูกศรเพื่อเรียงลำดับ</p><div class="mcats" id="mcats"></div>
+  dialog(`<h3>จัดการหมวด${esc(type)}</h3><p>แตะหมวดเพื่อเปลี่ยนไอคอนและสี ใช้ลูกศรเพื่อเรียงลำดับ ลบหมวดแล้วรายการเก่ายังอยู่ครบ</p><div class="mcats" id="mcats"></div>
     <div class="dact"><button class="btn" value="add" formnovalidate>+ เพิ่มหมวด</button><button class="btn primary" value="no" formnovalidate>เสร็จ</button></div>`, v => { if (v === 'add') addCatDialog(); if (s(v).startsWith('ec:')) editCatDialog(v.slice(3)); });
-  const draw = () => { const l = list(); $('mcats').innerHTML = l.map((c, i) => `<div class="mcat"><button class="mname" value="ec:${esc(c.id)}" formnovalidate><i class="ic" style="${tint(c.color||'#5a6390')}">${catIcon(c.name, c.type)}</i>${esc(c.name)}</button><button type="button" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="ขึ้น">↑</button><button type="button" data-mv="${i}" data-d="1" ${i < l.length - 1 ? '' : 'disabled'} aria-label="ลง">↓</button></div>`).join(''); };
+  const draw = () => { const l = list(); $('mcats').innerHTML = l.map((c, i) => `<div class="mcat"><button class="mname" value="ec:${esc(c.id)}" formnovalidate><i class="ic" style="${tint(c.color||'#5a6390')}">${catIcon(c.name, c.type)}</i><span>${esc(c.name)}</span></button><button type="button" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="ขึ้น">↑</button><button type="button" data-mv="${i}" data-d="1" ${i < l.length - 1 ? '' : 'disabled'} aria-label="ลง">↓</button>${delBtn(c.id)}</div>`).join('') || '<div class="empty">ยังไม่มีหมวด</div>'; };
   draw();
   $('mcats').onclick = async e => {
+    const d = e.target.closest('[data-del]'); if (d) { if (armDel(d)) { await removeCat(S.cats.get(d.dataset.del)); draw(); renderAll(); } return; }
     const mv = e.target.closest('[data-mv]'); if (!mv) return;
     const l = list(), i = +mv.dataset.mv, j = i + (+mv.dataset.d); if (!l[j]) return;
     l.forEach((c, k) => c._o = k + 1); [l[i]._o, l[j]._o] = [l[j]._o, l[i]._o];
@@ -2483,27 +2519,53 @@ function donut(map, type){
     : `<details class="cgrp" data-grp="${esc(o.key)}"${openGroups.has(o.key) ? ' open' : ''}><summary class="crow">${row(o, o.name, o.v, `<div class="csub">${o.subs.map(([k]) => `<span>${esc(k)}</span>`).join('')}</div>`)}</summary>${o.subs.map(([k, v]) => `<div class="crow">${row({ icon: catIconKey(k, type), color: catColor(k, type) }, k, v)}</div>`).join('')}<button type="button" class="gedit" data-gedit="${esc(o.key)}">แก้ชื่อ ไอคอน และสีของกลุ่ม</button></details>`).join('');
   return `<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="สัดส่วนตามหมวด"><g transform="rotate(-90 60 60)">${segs}</g><text x="60" y="56" text-anchor="middle" class="dl">รวม</text><text x="60" y="72" text-anchor="middle" class="dv">${esc(nf.format(Math.round(tot)))}</text></svg><ul>${legend}</ul></div>${rows}`;
 }
-// กราฟเส้นยอดสุทธิรายเดือน (รับ − จ่าย) 12 เดือนจนถึงเดือนที่เลือก
+// ช่วงเวลาของหน้าสรุป [ชื่อ, ป้าย, จำนวนเดือน] อยากมีไตรมาสก็เพิ่ม ['quarter', 'ไตรมาส', 3] แถวเดียว
+const SUM_KINDS = [['month', 'รายเดือน', 1], ['year', 'ทั้งปี', 12]];
+const sumSpan = () => (SUM_KINDS.find(k => k[0] === S.sumKind) || SUM_KINDS[0])[2];
+const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+const yearLabel = y => (YO ? 'ปี ' : '') + (+y + YO);
+// เดือนแรกถึงเดือนสุดท้ายของช่วงที่มีเดือนที่เลือกอยู่
+function sumRange(){
+  const n = sumSpan(), from = addMonths(S.month, -((+S.month.slice(5) - 1) % n)), to = addMonths(from, n - 1);
+  return { n, from, to, label: n === 1 ? monthLabel(from) : n === 12 ? yearLabel(from.slice(0, 4)) : monthLabel(from) + ' – ' + monthLabel(to) };
+}
+const setMonth = ym => { S.month = ym; renderHistory(); renderSummary(); };
+// แตะชื่อเดือนหรือปีเพื่อกระโดดไปช่วงที่ต้องการ (byYear = เลือกทั้งปี)
+function periodDialog(byYear){
+  const now = today().slice(0, 7), has = new Set(liveTx().map(t => t.date.slice(0, byYear ? 4 : 7))); let y = +S.month.slice(0, 4), base = y - 7;
+  dialog(`<h3>${byYear ? 'เลือกปี' : 'เลือกเดือน'}</h3><div id="mpick" class="mpick"></div>
+    <p>จุดเขียว = มีรายการ</p>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="p:${now}">${byYear ? 'ปีนี้' : 'เดือนนี้'}</button></div>`, v => { if (s(v).startsWith('p:')) setMonth(v.slice(2)); });
+  const cell = (val, lbl, on, cur, dot) => `<button value="p:${val}" class="${on ? 'on' : ''}${cur ? ' now' : ''}${dot ? ' has' : ''}"${on ? ' aria-current="true"' : ''}>${lbl}</button>`;
+  const draw = () => {
+    const cells = byYear ? Array.from({ length: 12 }, (_, i) => base + i).map(x => cell(x + S.month.slice(4), x + YO, x === +S.month.slice(0, 4), x === +now.slice(0, 4), has.has(String(x))))
+      : TH_MONTHS.map((m, i) => { const k = y + '-' + pad(i + 1); return cell(k, m, k === S.month, k === now, has.has(k)); });
+    $('mpick').innerHTML = `<div class="monthbar"><button type="button" class="iconbtn" data-yv="-1" aria-label="ปีก่อน">‹</button><strong>${byYear ? (base + YO) + ' – ' + (base + 11 + YO) : yearLabel(y)}</strong><button type="button" class="iconbtn" data-yv="1" aria-label="ปีถัดไป">›</button></div><div class="mgrid">${cells.join('')}</div>`; };
+  draw();
+  $('mpick').onclick = e => { const b = e.target.closest('[data-yv]'); if (!b) return; if (byYear) base += 12 * b.dataset.yv; else y += +b.dataset.yv; draw(); };
+}
+// กราฟเส้นยอดสุทธิรายเดือน (รับ − จ่าย) 12 เดือนจนถึงเดือนสุดท้ายของช่วงที่เลือก (ทั้งปี = ม.ค. ถึง ธ.ค.)
 let netData = [];
 function renderNet(){
-  const [y,m] = S.month.split('-').map(Number); const months = [];
-  for (let i = 11; i >= 0; i--) { const d = new Date(y, m - 1 - i, 1); months.push(d.getFullYear() + '-' + pad(d.getMonth() + 1)); }
+  const { to } = sumRange(), now = today().slice(0, 7), months = Array.from({ length: 12 }, (_, i) => addMonths(to, i - 11));
   const v = new Map(months.map(k => [k, 0]));
   liveTx().forEach(t => { const k = t.date.slice(0,7); if (!v.has(k)) return; if (t.type === T_INC) v.set(k, v.get(k) + t.amount); if (t.type === T_EXP) v.set(k, v.get(k) - t.amount); });
   netData = months.map(k => [k, Math.round(v.get(k) * 100) / 100]);
+  while (netData.length > 1 && netData[netData.length - 1][0] > now && !netData[netData.length - 1][1]) netData.pop(); // เดือนที่ยังมาไม่ถึงไม่ต้องลากเส้นเป็น 0
+  const last = netData.length - 1;
   const W = 320, H = 150, L = 8, Rt = 8, T = 14, B = 22;
   const vals = netData.map(x => x[1]), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), span = (hi - lo) || 1;
   const X = i => L + i * (W - L - Rt) / 11, Y = val => T + (hi - val) / span * (H - T - B);
   const pts = netData.map((d,i) => X(i).toFixed(1) + ',' + Y(d[1]).toFixed(1)).join(' ');
-  const lab = i => TH_MONTHS[+netData[i][0].slice(5) - 1];
+  const lab = i => TH_MONTHS[+months[i].slice(5) - 1];
   $('netChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="ยอดสุทธิรายเดือน 12 เดือน">
     <line x1="${L}" x2="${W - Rt}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="zero"/>
     <polyline points="${pts}" class="ln"/>
-    ${netData.map((d,i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(d[1]).toFixed(1)}" r="${i === 11 ? 5 : 3.5}" class="pt ${d[1] < 0 ? 'neg' : 'pos'}"/>`).join('')}
+    ${netData.map((d,i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(d[1]).toFixed(1)}" r="${i === last ? 5 : 3.5}" class="pt ${d[1] < 0 ? 'neg' : 'pos'}"/>`).join('')}
     <line class="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
     ${[0, 3, 6, 9, 11].map(i => `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === 11 ? 'end' : 'middle'}" class="ax">${lab(i)}</text>`).join('')}
   </svg><div class="netread" id="netRead"></div>`;
-  netRead(11);
+  netRead(last);
 }
 function netRead(i){
   const d = netData[i]; if (!d) return;
@@ -2512,8 +2574,13 @@ function netRead(i){
   if (c && x) { x.setAttribute('x1', c.getAttribute('cx')); x.setAttribute('x2', c.getAttribute('cx')); x.style.display = ''; }
 }
 function renderSummary(){
-  document.querySelectorAll('.monthlbl').forEach(e => e.textContent = monthLabel(S.month));
-  const ts = liveTx().filter(t => t.date.startsWith(S.month));
+  const R = sumRange(), whole = R.n > 1;
+  $('sumLbl').textContent = R.label;
+  $('sumSeg').innerHTML = SUM_KINDS.map(([k, n, c]) => `<button type="button" data-sk="${k}" class="${c === R.n ? 'on' : ''}" aria-pressed="${c === R.n}">${n}</button>`).join('');
+  $('sumSeg').style.gridTemplateColumns = `repeat(${SUM_KINDS.length},1fr)`;
+  $('v-summary').querySelectorAll('[data-month]').forEach(b => b.setAttribute('aria-label', b.dataset.month < 0 ? (whole ? 'ปีก่อน' : 'เดือนก่อน') : (whole ? 'ปีถัดไป' : 'เดือนถัดไป')));
+  $('budgetSec').hidden = whole; // งบตั้งเป็นรายเดือน
+  const ts = liveTx().filter(t => { const m = t.date.slice(0, 7); return m >= R.from && m <= R.to; });
   let inc = 0, exp = 0; const ec = new Map(), ic = new Map(), wc = new Map();
   const addm = (m,k,v) => m.set(k, (m.get(k)||0) + v);
   ts.forEach(t => {
@@ -2658,6 +2725,7 @@ function exportDialog(){
   const sync = () => { const k = f.kind.value;
     f.querySelector('[data-k=month]').hidden = k !== 'month'; f.querySelector('[data-k=yq]').hidden = k !== 'quarter' && k !== 'year';
     f.querySelector('[data-k=q]').hidden = k !== 'quarter'; f.querySelector('[data-k=custom]').hidden = k !== 'custom'; };
+  if (S.view === 'summary' && S.sumKind) f.kind.value = S.sumKind;
   f.kind.onchange = sync; sync();
 }
 
@@ -2727,8 +2795,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.21.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.22.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.22.0', '26 ธ.ค. 2569', ['หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม', 'แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ', 'ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป กลุ่มที่ลบเอากลับมาได้', 'โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ', 'ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด', 'ปุ่ม “จัดกลุ่ม” ในหน้าสรุปเห็นชัดขึ้น และเปิดจากหน้าตั้งค่าได้ด้วย']],
   ['0.21.0', '25 ธ.ค. 2569', ['ชวนคนเข้าบัญชีร่วมง่ายขึ้น: ส่ง QR หรือลิงก์ได้เลย ไม่ต้องใส่อีเมลและไม่ต้องรอกดอนุญาต', 'คนถูกชวนเข้าสู่ระบบ Google แล้วเข้าร่วมต่อได้ทันที ไม่ต้องผ่านอีเมลหรือหน้า Google Sheet', 'ลิงก์ที่ส่งใน LINE เปิดใน Safari หรือ Chrome ให้เอง', 'ลิงก์เชิญปิดเองเมื่อครบ 7 วัน บัญชีหนี้ปิดทันทีที่อีกฝ่ายเข้าร่วม']],
   ['0.20.0', '25 ธ.ค. 2569', ['หิมะตกหน้าหนาว พร้อมกองหิมะบนเมนูล่าง หายไปเองเมื่อหมดหน้าหนาว (พ.ย.–ก.พ.)', 'เปิดปิดหิมะได้ในตั้งค่า หรือเลือกเปิดตลอดทั้งปี', 'ธีมบัตรเลือกได้ที่ฟันเฟือง: ปกติ คริสต์มาส (ไฟประดับกะพริบและหิมะตก) และปีใหม่ (พลุและกระดาษสีโปรย) ทุกธีมเลือกสีเองได้', 'ไอคอนและตัวน้องบนการ์ดชุดคริสต์มาส/ปีใหม่ เช่น ซานตา ตุ๊กตาหิมะ กวาง พลุ']],
   ['0.19.0', '24 ธ.ค. 2569', ['แถบบนสุดของแอปไม่เบลอตัวหนังสือแล้ว (แอปที่เพิ่มไว้หน้าโฮมของ iPhone ต้องลบไอคอนแล้วเพิ่มใหม่หนึ่งครั้ง)', 'การ์ดบัญชีร่วมที่หน้าแรกแบบใหม่: บัญชีหนี้มีแถบบอกว่าจ่ายไปแล้วเท่าไร กองกลางบอกว่าคุณใส่ไปเท่าไร เปลี่ยนสี ไอคอน และตัวเลขที่โชว์ได้ที่ฟันเฟือง เลื่อนซ้ายขวาได้เมื่อมีหลายบัญชี', 'เลือกสีแบบใหม่: ตารางสีครบทุกเฉด แถบปรับอ่อนเข้ม และปุ่มบวกสำหรับสเปกตรัมกับแถบเลื่อน', 'ช่องหมวดใช้สีตรงตามที่เลือก รวมถึงสีเข้ม', 'แถวสีเส้นของไอคอนมินิมอลเลื่อนซ้ายขวาได้แล้ว','สรุปรวมหมวดย่อยเป็นกลุ่มใหญ่ให้เอง เช่น อาหารและเครื่องดื่ม แตะเพื่อดูยอดย่อย เปลี่ยนชื่อ ไอคอน สี และหมวดในกลุ่มได้','โหมดมืดเปลี่ยนจากสีน้ำเงินเป็นสีดำ','เลือกชุดไอคอนเริ่มต้นได้ 2 แบบ: ไอคอนปกติ หรือมินิมอล เปลี่ยนได้ในตั้งค่า']],
@@ -2892,7 +2961,7 @@ async function switchBook(id){
 // ลิงก์เปิดชีต: ระบุบัญชี Google ที่ใช้ในแอป (authuser) ถ้าเบราว์เซอร์ล็อกอินไว้หลายบัญชี Google จะเปิดด้วยบัญชีที่ถูก ไม่ขึ้นหน้าขอสิทธิ์
 const sheetUrl = id => 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/edit' + (S.email ? '?authuser=' + encodeURIComponent(S.email) : '');
 // หน้าตั้งค่า (แท็บล่างสุด) รวมทุกอย่างที่เคยอยู่ในเมนู ⋯ จัดเป็นกลุ่ม
-const SET_IC = { icons: '🎨', theme: '🌓', snow: '❄️', nav: '➕', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
+const SET_IC = { icons: '🎨', theme: '🌓', snow: '❄️', nav: '➕', sync: '🔄', sheet: '📄', book: '📚', cats: '🏷️', budget: '🎯', groups: '🗂️', gemini: '✨', backup: '☁️', restore: '⏪', auto: '🗓️', export: '📤', lang: '🌐', notif: '🔔', news: '🆕', feedback: '💬', about: 'ℹ️', privacy: '🔒', terms: '📜' };
 const setRow = (k, label, val) => `<button type="button" class="srow" data-set="${k}"><span class="sic">${SET_IC[k] || ''}</span><span class="slab">${label}</span>${val ? `<span class="sval">${val}</span>` : ''}<span class="schev">›</span></button>`;
 const setLink = (k, label, href) => `<a class="srow" href="${esc(href)}" target="_blank" rel="noopener"><span class="sic">${SET_IC[k]}</span><span class="slab">${label}</span><span class="schev">↗</span></a>`;
 async function renderSettings(){
@@ -2912,6 +2981,7 @@ async function renderSettings(){
       ${url ? setLink('sheet', 'เปิด Google Sheet', url) : ''}</div>` : ''}
     <h4 class="shead">การบันทึก</h4><div class="sgroup">
       ${setRow('cats', 'หมวดหมู่')}
+      ${setRow('groups', 'จัดกลุ่มในหน้าสรุป', groupKeys().length + ' กลุ่ม')}
       ${setRow('budget', 'งบประมาณรายเดือน')}
       ${setRow('gemini', 'ผู้ช่วย AI (Gemini)', geminiOn() ? 'เปิดอยู่' : 'ไม่บังคับ')}</div>
     <h4 class="shead">ข้อมูล</h4><div class="sgroup">
@@ -2948,6 +3018,7 @@ function settingsAction(v){
   if (v === 'cats') manageCatsDialog();
   if (v === 'icons') iconPresetDialog(false);
   if (v === 'budget') budgetDialog();
+  if (v === 'groups') groupsDialog();
   if (v === 'export') exportDialog();
   if (v === 'book') bookDialog();
   if (v === 'sync') { scheduleSync(0); toast('กำลังซิงค์…'); }
@@ -3055,7 +3126,9 @@ function bind(){
     const wa = e.target.closest('[data-wact]'); if (wa) return wa.dataset.wact === 'add' ? addWalletDialog() : orderWalletsDialog();
     if (e.target.closest('[data-newgoal]')) return goalDialog(null);
     const so = e.target.closest('[data-shopen]'); if (so) return openShared(so.dataset.shopen);
-    const mb = e.target.closest('[data-month]'); if (mb) { const [y,m] = S.month.split('-').map(Number); const d = new Date(y, m-1 + (+mb.dataset.month), 1); S.month = d.getFullYear()+'-'+pad(d.getMonth()+1); renderHistory(); renderSummary(); return; }
+    const mb = e.target.closest('[data-month]'); if (mb) return setMonth(addMonths(S.month, mb.dataset.month * (mb.closest('#v-summary') ? sumSpan() : 1)));
+    const ml = e.target.closest('.monthlbl'); if (ml) return periodDialog(ml.id === 'sumLbl' && sumSpan() === 12);
+    const sk = e.target.closest('[data-sk]'); if (sk) { S.sumKind = sk.dataset.sk; return renderSummary(); }
     const dy = e.target.closest('[data-day]'); if (dy) { S.histDay = S.histDay === dy.dataset.day ? '' : dy.dataset.day; return renderHistory(); }
     const gl = e.target.closest('[data-goal]'); if (gl) return goalDialog(gl.dataset.goal);
     const adj = e.target.closest('[data-adj]'); if (adj) return adjustDialog(adj.dataset.adj);
@@ -3065,7 +3138,7 @@ function bind(){
     const cs = e.target.closest('[data-cset]'); if (cs) return cardDialog(cs.dataset.cset);
     const hw = e.target.closest('.hshared [data-shopen]'); if (hw) return;
     const ok = e.target.closest('[data-ok]'); if (ok) return confirmTx(ok.dataset.ok);
-    const sk = e.target.closest('[data-skip]'); if (sk) return skipTx(sk.dataset.skip);
+    const sp = e.target.closest('[data-skip]'); if (sp) return skipTx(sp.dataset.skip);
     const rc = e.target.closest('[data-rec]'); if (rc) return recDialog(rc.dataset.rec);
     const shb = e.target.closest('[data-sh]'); if (shb) return openShared(shb.dataset.sh);
     const sok = e.target.closest('[data-shok]'); if (sok) return shDecide(S.shOpen, sok.dataset.shok, true);
