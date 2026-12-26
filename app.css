@@ -745,10 +745,6 @@ html:not([lang=th]) .cat{font-size:12px}
 .hdots .dplus{font-size:16px;line-height:1;color:var(--mut)}
 .hdots .dplus::after,.hdots .dplus.on::after{display:none}
 .hdots .dplus.on{color:var(--ink);font-weight:800}
-.hsh-rec{background:linear-gradient(135deg,light-dark(#e8efff,#1a1a1c),light-dark(#dbe5ff,#202023))}
-.hsh-rec em{background:light-dark(#c6d6ff,#333337);color:light-dark(#274690,#e5e5ea)}
-[data-theme=sepia] .hsh-rec{background:linear-gradient(135deg,#f3ead9,#eadfca)}
-[data-theme=sepia] .hsh-rec em{background:#dccdb1;color:#544536}
 .navcenter #shBack{display:none}
 .hgoals{margin-top:8px}
 .hgoals .sechead{margin-top:0}.hgoals .sechead .sub{margin:4px 0}
@@ -761,17 +757,18 @@ html:not([lang=th]) .cat{font-size:12px}
 @media (max-height:700px){.pad .keys button{min-height:39px}.cat{min-height:46px}.cat i{width:38px;height:38px}.entrymode .pad{gap:6px;padding-top:10px}}
 /* ช่องหมวด: กรอบนอกสีอ่อน ช่องไอคอนข้างในสีสด / เลือกอยู่ = สีเข้มทั้งช่อง
    ทุกสีคิดจากสีหมวด (--c): คงเฉดสีไว้ แต่ดันความสดและความสว่างให้เท่ากันทุกหมวด สีเทาแท้ยังเป็นเทา */
-.cat:not(.add){background:color-mix(in oklab,var(--c) 24%,var(--card));color:var(--ink)}
+/* กรอบนอกอ่อนทุกโหมด รวมโหมดมืด ตัวหนังสือจึงเป็นสีเข้มเสมอ */
+.cat:not(.add){--catink:light-dark(var(--ink),#0b1433);background:color-mix(in oklab,var(--c) 24%,light-dark(var(--card),#fff));color:var(--catink)}
 .cat:not(.add) i,.ic:not(.big),#amtCat i{background:color-mix(in oklab,var(--c) 74%,#fff);color:var(--vi,#1d2433)}
 .ic:not(.big) svg.li{color:inherit}
 .cat.on:not(.add){background:var(--c);color:var(--fg,#fff);outline-width:2.5px}
 /* --v = สีสดเต็มที่ของเฉดนั้น (สีที่ผู้ใช้เลือกแบบอ่อนมากหรือเทาไม่ถูกดัน) */
 @supports (color:oklch(from red l c h)){
   .cat:not(.add),.ic:not(.big),#amtCat i{--v:oklch(from var(--c) clamp(.62,l + .03,.9) calc(c + clamp(0,(c - .02)*8,max(0,.25 - c))*clamp(0,(.88 - l)*8,1)) h)}
-  .cat:not(.add){background:light-dark(oklch(from var(--c) .92 clamp(0,(c - .02)*4,.065) h),oklch(from var(--c) .5 clamp(0,(c - .02)*6,.15) h))}
+  .cat:not(.add){background:light-dark(oklch(from var(--c) .92 clamp(0,(c - .02)*4,.065) h),oklch(from var(--c) .89 clamp(0,(c - .02)*5,.08) h))}
   .cat:not(.add) i,.ic:not(.big),#amtCat i{background:var(--v)}
   /* เลือกอยู่: ข้างนอกยังอ่อนกว่าข้างใน เด่นด้วยกรอบสีสด */
-  .cat.on:not(.add){background:light-dark(oklch(from var(--c) .85 clamp(0,(c - .02)*6,.1) h),oklch(from var(--c) .58 clamp(0,(c - .02)*6,.15) h));color:var(--ink);outline-color:light-dark(oklch(from var(--c) .58 clamp(0,(c - .02)*8,.24) h),#fff);outline-width:3px}
+  .cat.on:not(.add){background:light-dark(oklch(from var(--c) .85 clamp(0,(c - .02)*6,.1) h),oklch(from var(--c) .82 clamp(0,(c - .02)*6,.12) h));color:var(--catink);outline-color:light-dark(oklch(from var(--c) .58 clamp(0,(c - .02)*8,.24) h),#fff);outline-width:3px}
 }
 #amtCat i{border-radius:8px;width:28px;height:28px;place-items:center;font-style:normal}
 #amtCat i img{width:82%;height:82%}#amtCat i svg.li{width:66%;height:66%}
@@ -794,7 +791,6 @@ html:not([lang=th]) .cat{font-size:12px}
 .homehero .wic svg.li[style]:not([style*="#ffffff"]),.wside button.on svg.li[style]:not([style*="#ffffff"]),.wgrid button.on svg.li[style]:not([style*="#ffffff"]){background:#fff;border-radius:6px;padding:2px}
 .wside button:not(.on) svg.li[style*="#ffffff"],.wgrid button:not(.on) svg.li[style*="#ffffff"],.wal>.wic svg.li[style*="#ffffff"],#wicPrev svg.li[style*="#ffffff"]{color:inherit!important}
 /* 0.19: การ์ดบัญชีร่วม หน้าตาคนละแบบกับการ์ดกระเป๋า: หนี้ = ใบเสร็จมีรอยปรุและแถบจ่ายแล้ว กองกลาง = คลื่นน้ำกับฟองลอยขึ้น */
-.hrec{margin-bottom:10px}.hrec .hsh{width:100%;color:var(--ink)}
 .hshared{gap:10px;scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
 .hshared::-webkit-scrollbar{display:none}
 .hshw{position:relative;display:flex;flex:0 0 100%;scroll-snap-align:start}
@@ -926,3 +922,37 @@ dialog .th.card-custom.light span{color:#0b1433;text-shadow:none}
 .cpcol summary::after{content:"›";margin-left:auto;font-size:20px;color:var(--mut);transition:transform .2s}.cpcol[open] summary::after{transform:rotate(90deg)}
 .cpcol[open] summary{margin-bottom:10px}
 .cdot{width:28px;height:28px;border-radius:50%;background:var(--g);box-shadow:inset 0 0 0 1px #0002}
+
+/* 0.22: เลือกช่วงเวลาในหน้าสรุป */
+.monthlbl{border:0;background:none;color:inherit;font-weight:700;min-height:44px;padding:0 14px;border-radius:12px}
+.monthlbl::after{content:"";display:inline-block;width:7px;height:7px;margin:0 0 4px 9px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.sumseg{margin-bottom:10px}
+.mpick strong{font-size:17px}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mgrid button{position:relative;border:0;border-radius:12px;min-height:52px;background:var(--bg);font-weight:600}
+.mgrid button.now{box-shadow:inset 0 0 0 2px var(--line)}
+.mgrid button.on{background:var(--pri);color:var(--pri-ink)}
+.mgrid button.has::after{content:"";position:absolute;left:50%;bottom:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--g)}
+/* 0.22: ปุ่มลบท้ายแถว */
+.mcat{grid-template-columns:minmax(0,1fr) 40px 40px 44px}
+.mcat.grow{grid-template-columns:minmax(0,1fr) 44px}
+.mcat .mname{min-width:0}.mcat .mname>span{min-width:0;overflow-wrap:anywhere}
+.mcat .mname .ic{flex:none}
+.rdel{border:0;border-radius:10px;min-height:44px;padding:0;display:grid;place-items:center;background:color-mix(in srgb,var(--r) 13%,var(--card));color:var(--exp);font-size:14px;font-weight:700}
+.rdel svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+dialog.ask form{gap:14px}dialog.ask .dact .btn{flex:1}
+.gback{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px}
+.gback small{flex-basis:100%;color:var(--mut)}
+.gback button{border:1.5px dashed var(--line);border-radius:12px;background:none;color:inherit;min-height:44px;padding:0 12px;font-size:14px}
+/* 0.22: ตัวอย่างไอคอนกับสี ติดด้านบนของหน้าต่างตลอดตอนเลื่อน */
+.pk.pin{display:contents}
+.pk.pin .pkgrid{min-height:min(34dvh,260px)}
+.pk.pin .pkcur{position:sticky;top:-18px;z-index:5;margin:0 -18px;padding:10px 18px;background:var(--card);box-shadow:0 1px 0 var(--line)}
+.pk.pin .pkcur input{min-width:0}
+.pk.pin #pkName{overflow:hidden;text-overflow:ellipsis}
+.pk.pin>.pkcur>#pkName{flex:1;font-weight:700;white-space:nowrap}
+.pkcur .cat{flex:0 0 46%;min-width:0;min-height:52px}
+/* 0.22: ปุ่มตั้งงบและจัดกลุ่ม ให้เห็นชัดว่าเป็นปุ่ม */
+#v-summary .subrow{align-items:center;margin:14px 0 6px}#v-summary .subrow .sub{margin:0}
+#v-summary .subrow .linkbtn{background:var(--chip);color:var(--ink);text-decoration:none;border-radius:12px;padding:0 14px;min-height:40px}
+#sumSeg button.on{background:var(--pri);color:var(--pri-ink)}

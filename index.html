@@ -92,7 +92,7 @@
     <section id="v-history" class="view" hidden>
       <div class="monthbar">
         <button class="iconbtn" data-month="-1" aria-label="เดือนก่อน">‹</button>
-        <strong class="monthlbl"></strong>
+        <button type="button" class="monthlbl" id="histLbl"></button>
         <button class="iconbtn" data-month="1" aria-label="เดือนถัดไป">›</button>
       </div>
       <div class="kpis two" id="histKpi"></div>
@@ -146,12 +146,13 @@
     <section id="v-summary" class="view" hidden>
       <div class="monthbar">
         <button class="iconbtn" data-month="-1" aria-label="เดือนก่อน">‹</button>
-        <strong class="monthlbl"></strong>
+        <button type="button" class="monthlbl" id="sumLbl"></button>
         <button class="iconbtn" data-month="1" aria-label="เดือนถัดไป">›</button>
       </div>
+      <div class="seg sumseg" id="sumSeg"></div>
       <div class="kpis" id="kpis"></div>
-      <div class="subrow"><h2 class="sub">งบประมาณเดือนนี้</h2><button id="btnBudget" type="button" class="linkbtn">ตั้งงบ</button></div>
-      <div id="budgetBars" class="bars"></div>
+      <div id="budgetSec"><div class="subrow"><h2 class="sub">งบประมาณเดือนนี้</h2><button id="btnBudget" type="button" class="linkbtn">ตั้งงบ</button></div>
+      <div id="budgetBars" class="bars"></div></div>
       <div class="subrow"><h2 class="sub">รายจ่ายตามหมวด</h2><button id="btnGroups" type="button" class="linkbtn">จัดกลุ่ม</button></div>
       <div id="expBars" class="bars"></div>
       <h2 class="sub">รายรับตามหมวด</h2>
