@@ -53,6 +53,7 @@
         <button id="carPrev" type="button" class="harr l" aria-label="กระเป๋าก่อนหน้า">‹</button><button id="carNext" type="button" class="harr r" aria-label="กระเป๋าถัดไป">›</button></div>
       <div id="homeDots" class="hdots"></div>
       <div id="homeShared"></div>
+      <div id="homeLoans"></div>
       <div id="askBox" class="askbox"></div>
       <div id="homeGoals" class="hgoals"></div>
       <div class="sechead"><h2 class="sub" id="homeListTitle">รายการล่าสุด</h2><button type="button" class="linkbtn" data-go="history">ดูทั้งหมด</button></div>
@@ -66,8 +67,10 @@
       <p class="quickhint" id="quickHint" hidden></p>
       <div id="catBlock"><div class="cats" id="cats"></div></div>
       <div id="trfBlock" class="trf" hidden>
-        <span class="lbl">จากกระเป๋า</span><div class="wgrid" id="fromGrid"></div>
-        <span class="lbl">ไปที่</span><div class="wgrid" id="toWalletChips"></div>
+        <div class="seg" id="trfSeg" role="group" aria-label="แบบการโอน"><button type="button" data-trf="โอน">ระหว่างกระเป๋า</button><button type="button" data-trf="ให้ยืม">ให้ยืม</button><button type="button" data-trf="ได้คืน">ได้คืน</button></div>
+        <div id="personBlock" hidden><span class="lbl" id="personLbl">ให้ใครยืม</span><input id="person" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="ชื่อคน เช่น แม่, พี่นัท" aria-label="ชื่อคน"><div class="chips" id="personChips"></div></div>
+        <span class="lbl" id="fromLbl">จากกระเป๋า</span><div class="wgrid" id="fromGrid"></div>
+        <div id="toBlock"><span class="lbl">ไปที่</span><div class="wgrid" id="toWalletChips"></div></div>
       </div>
       <div class="pad" id="pad">
         <div class="editbar" id="editBar" hidden><span id="editNote">กำลังแก้ไขรายการ</span><button id="btnCancelEdit" type="button">ยกเลิก</button><button id="btnDelete" type="button" class="del">ลบ</button></div>
@@ -108,6 +111,8 @@
       <div id="walletList"></div>
       <button id="btnAddWallet" class="btn ghost wide">+ เพิ่มกระเป๋า</button>
       <button id="btnOrderWallets" class="btn ghost wide" hidden>⇅ เรียงลำดับกระเป๋าและบัตรหน้าแรก</button>
+      <h2 class="sub" id="loanHead">เงินให้ยืม</h2>
+      <div id="loanList"></div>
       <h2 class="sub">เป้าหมายออม</h2>
       <div id="goalList"></div>
       <button id="btnAddGoal" class="btn ghost wide">+ เพิ่มเป้าหมาย</button>
@@ -150,14 +155,17 @@
         <button class="iconbtn" data-month="1" aria-label="เดือนถัดไป">›</button>
       </div>
       <div class="seg sumseg" id="sumSeg"></div>
-      <div class="kpis" id="kpis"></div>
+      <div class="kpis four" id="kpis"></div>
+      <div class="bars flow" id="flow" hidden></div>
       <div id="budgetSec"><div class="subrow"><h2 class="sub">งบประมาณเดือนนี้</h2><button id="btnBudget" type="button" class="linkbtn">ตั้งงบ</button></div>
       <div id="budgetBars" class="bars"></div></div>
       <div class="subrow"><h2 class="sub">รายจ่ายตามหมวด</h2><button id="btnGroups" type="button" class="linkbtn">จัดกลุ่ม</button></div>
       <div id="expBars" class="bars"></div>
       <h2 class="sub">รายรับตามหมวด</h2>
       <div id="incBars" class="bars"></div>
-      <h2 class="sub">ยอดสุทธิ 12 เดือน (รับ − จ่าย)</h2>
+      <h2 class="sub" id="growTitle"></h2>
+      <div id="growChart" class="bars netchart"></div>
+      <h2 class="sub" id="netTitle">ยอดสุทธิ 12 เดือน (รับ − จ่าย)</h2>
       <div id="netChart" class="bars netchart"></div>
       <h2 class="sub">ตามกระเป๋า (เข้า − ออก)</h2>
       <div id="walBars" class="bars"></div>

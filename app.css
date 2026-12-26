@@ -164,7 +164,7 @@ dialog label span{display:block;font-size:13px;color:var(--mut);margin-bottom:4p
   #report h1{font-size:22px;margin:0 0 2px}
   #report h2{font-size:15px;margin:18px 0 6px;break-after:avoid}
   #report .per{color:#555;margin:0 0 12px}
-  #report .rk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  #report .rk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   #report .rk div{border:1px solid #ccc;border-radius:8px;padding:8px}
   #report .rk span{display:block;color:#555;font-size:11px}#report .rk b{font-size:17px}
   #report table{width:100%;border-collapse:collapse}
@@ -956,3 +956,38 @@ dialog.ask form{gap:14px}dialog.ask .dact .btn{flex:1}
 #v-summary .subrow{align-items:center;margin:14px 0 6px}#v-summary .subrow .sub{margin:0}
 #v-summary .subrow .linkbtn{background:var(--chip);color:var(--ink);text-decoration:none;border-radius:12px;padding:0 14px;min-height:40px}
 #sumSeg button.on{background:var(--pri);color:var(--pri-ink)}
+/* 0.23: ออม ลงทุน ให้ยืม */
+:root{--sv:light-dark(#2f6fe0,#5b8ff0);--iv:light-dark(#c2620c,#d9782a)}
+.svc{color:var(--sv)}
+.kpis.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+.flow{margin-top:8px}
+.frow{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:8px;align-items:baseline;width:100%;padding:8px 0;font-size:14px;text-align:left}
+.frow small{color:var(--mut);font-size:12px}
+.frow.sum{font-weight:700;border-top:1px solid var(--line)}.frow.sum:first-child{border-top:0}
+.frow.sum b{font-size:16px}
+.fowe{border:0;border-top:1px solid var(--line);background:none;color:inherit;min-height:44px;align-items:center}
+.fowe:first-child{border-top:0}
+.netchart .ln.sv{stroke:var(--sv)}
+.netchart .svpt{fill:var(--sv);stroke:var(--card);stroke-width:2}
+.netleg{display:flex;justify-content:center;gap:16px;font-size:12px;color:var(--mut);padding-bottom:4px}
+.netleg i{display:inline-block;width:16px;height:3px;border-radius:2px;background:var(--ink);margin-right:6px;vertical-align:3px}
+.netleg i.sv{background:var(--sv)}
+#trfSeg button{min-height:38px;font-size:14px}
+#trfSeg button.on{background:var(--card)}
+.trf .lbl{margin-top:4px}
+#person{width:100%;font-size:16px;min-height:44px;padding:8px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit}
+#person[hidden]{display:none}
+#personChips:not(:empty){margin-top:6px}
+#personChips button small{opacity:.75}
+#personChips p{margin:4px 0}
+.wgrid button.wnew{background:transparent;border:1.5px dashed var(--line);color:var(--mut)}
+.loanrow{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:10px 14px;min-height:56px;border:0;border-radius:16px;background:var(--card);color:inherit;text-align:left}
+.loanrow .mid{flex:1;min-width:0}.loanrow .mid b,.loanrow .mid small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loanrow .mid small{color:var(--mut);font-size:13px}.loanrow em{font-style:normal;color:var(--mut)}
+.wal.paid{opacity:.6}
+.loantx{max-height:40vh;overflow-y:auto;background:var(--bg)}
+dialog .kpis div{background:var(--bg)}
+#loanHead{scroll-margin-top:76px}
+.netchart .ln.iv{stroke:var(--iv)}.netleg i.iv{background:var(--iv)}
+.netchart .svpt,.netchart .ivpt{stroke:var(--card);stroke-width:2}.netchart .ivpt{fill:var(--iv)}
+.grownote{text-align:center;margin:4px 0 2px}
