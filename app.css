@@ -1017,3 +1017,20 @@ dialog .kpis div{background:var(--bg)}
 .retseg{display:grid;grid-template-columns:1fr 1fr}.retseg label{margin:0;position:relative}.retseg input{position:absolute;opacity:0;width:100%;height:100%;margin:0}
 .retseg span{display:grid;place-items:center;min-height:42px;border-radius:12px;font-size:15px}
 .retseg input:checked+span{background:var(--card);color:var(--ink);font-weight:700}.retseg input:focus-visible+span{outline:2px solid var(--sv)}
+/* 0.24: ลูกตาข้างยอดเงิน ปุ่มกำไร/ขาดทุนบนการ์ด และตัวเลือกตอนปรับยอด */
+.ceye{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:-6px 0;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
+.ceye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.homehero>strong,.homehero:has(.cpet)>strong{display:flex;align-items:center;gap:4px;padding-right:0}
+.homehero>strong>b{font-weight:inherit;min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.homehero>strong .ceye{color:#fff}.homehero.card-custom.light>strong .ceye{color:#0b1433}
+.homehero>strong.long{font-size:26px}
+.homehero .hret{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.hret button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 8px;border:0;border-radius:12px;background:#ffffff24;color:inherit;font-size:14px;font-weight:600}
+.homehero.card-custom.light .hret button{background:#0b143318}
+.hret svg{flex:none;width:18px;height:18px}.homehero .hret span{font-size:14px;opacity:1}
+.shc .shopen{position:absolute;inset:0;z-index:1;border:0;border-radius:inherit;background:none;cursor:pointer}
+.shc .sbal{align-items:center}.shc .ceye{position:relative;z-index:2;height:36px;margin:-8px 0 -8px -4px}.shc .ceye svg{width:19px;height:19px}
+.adjk{display:grid;gap:8px}.adjpast{display:grid;gap:6px;margin-top:14px}.adjpast .btn{display:flex;justify-content:space-between;align-items:center}
+dialog h3:focus{outline:none}
+/* การ์ดสูงเท่ากันทุกใบ: ให้ตัวเลขย่อยชิดล่าง ไม่เหลือที่ว่างใต้ตัวเลข */
+.homehero.hslide{display:flex;flex-direction:column}.homehero.hslide>.hk{margin-top:auto;padding-top:12px}
