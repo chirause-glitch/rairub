@@ -1759,6 +1759,28 @@ Object.assign(DICT.zh, {
 });
 Object.assign(DICT.en, { "เงินที่มีอยู่ก่อนแล้ว (ไม่รวมที่กำลังจะโอน)": "Money already there (not counting this transfer)" });
 Object.assign(DICT.zh, { "เงินที่มีอยู่ก่อนแล้ว (ไม่รวมที่กำลังจะโอน)": "原有金额（不含本次转账）" });
+Object.assign(DICT.en, {
+  "ลบกระเป๋าแล้ว เป้าหมายออมที่ผูกไว้หยุดนับยอดของกระเป๋านั้น และบอกให้เลือกกระเป๋าใหม่": "When a wallet is deleted, savings goals linked to it stop counting its balance and ask you to pick another wallet",
+  "กระเป๋าถูกลบแล้ว แตะเพื่อเลือกกระเป๋าใหม่": "Wallet deleted. Tap to choose another wallet",
+  "กระเป๋าถูกลบแล้ว": "Wallet deleted",
+  "เลือกกระเป๋า": "Choose a wallet",
+  "เป้าหมายออมที่นับจากกระเป๋านี้:": "Savings goals counted from this wallet:",
+  "เป้าหมายยังอยู่ แต่ยอดออมจะเป็น 0 จนกว่าจะเลือกกระเป๋าใหม่": "The goals stay, but show 0 saved until you choose another wallet",
+  "สีเส้นของไอคอนมินิมอลมีสีดำแยกจากสีขาวแล้ว และมีปุ่ม “อัตโนมัติ” ให้แอปเลือกสีที่อ่านง่ายให้": "Minimal icon lines now have a real black next to white, plus an “Auto” button that picks a readable color",
+  "ลบกระเป๋าแล้วสร้างใหม่ด้วยชื่อเดิมได้": "You can delete a wallet and create a new one with the same name",
+  "เคยลบกระเป๋าชื่อนี้ไว้ รายการเก่าจะกลับมาอยู่ในกระเป๋านี้ ส่วนยอดเงินเริ่มตามที่ใส่ด้านบน": "You deleted a wallet with this name. Its old entries will come back into this wallet, and the balance starts at the amount above",
+});
+Object.assign(DICT.zh, {
+  "ลบกระเป๋าแล้ว เป้าหมายออมที่ผูกไว้หยุดนับยอดของกระเป๋านั้น และบอกให้เลือกกระเป๋าใหม่": "删除钱包后，关联的储蓄目标不再计算该钱包余额，并提示选择新钱包",
+  "กระเป๋าถูกลบแล้ว แตะเพื่อเลือกกระเป๋าใหม่": "钱包已删除，点按选择新钱包",
+  "กระเป๋าถูกลบแล้ว": "钱包已删除",
+  "เลือกกระเป๋า": "选择钱包",
+  "เป้าหมายออมที่นับจากกระเป๋านี้:": "以此钱包计算的储蓄目标：",
+  "เป้าหมายยังอยู่ แต่ยอดออมจะเป็น 0 จนกว่าจะเลือกกระเป๋าใหม่": "目标会保留，但在选择新钱包前已存金额为 0",
+  "สีเส้นของไอคอนมินิมอลมีสีดำแยกจากสีขาวแล้ว และมีปุ่ม “อัตโนมัติ” ให้แอปเลือกสีที่อ่านง่ายให้": "极简图标线条现在有独立的黑色和白色，并新增“自动”按钮选择清晰的颜色",
+  "ลบกระเป๋าแล้วสร้างใหม่ด้วยชื่อเดิมได้": "删除钱包后可以用相同名称重新创建",
+  "เคยลบกระเป๋าชื่อนี้ไว้ รายการเก่าจะกลับมาอยู่ในกระเป๋านี้ ส่วนยอดเงินเริ่มตามที่ใส่ด้านบน": "您曾删除同名钱包。旧记录会回到此钱包，余额以上面填写的金额为准",
+});
 const dict = DICT[LANG] || null;
 const TH = /[฀-๿]/;
 const RUN = /[฀-๿][฀-๿A-Za-z –—\/()…“”.,!?:%0-9-]*[฀-๿A-Za-z)…”]|[฀-๿]/g;

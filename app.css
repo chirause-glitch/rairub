@@ -770,6 +770,7 @@ html:not([lang=th]) .cat{font-size:12px}
 .lcol small{flex:none;color:var(--mut);font-size:13px}
 .lcol button{flex:none;width:34px;height:34px;border:0;border-radius:50%;box-shadow:inset 0 0 0 1px light-dark(#0003,#fff5)}
 .lcol button.on{outline:3px solid var(--t);outline-offset:1px}
+.lcol .lcauto{width:auto;border-radius:17px;padding:0 12px;font-size:13px;font-weight:600;background:var(--chip);color:var(--ink)}
 .lcol .cpcustom{width:34px;height:34px}.lcol .cpcustom span{width:22px;height:22px;font-size:15px}
 .pkcur .ic{width:56px;height:56px;border-radius:16px}
 /* ไอคอนกระเป๋า */
@@ -781,7 +782,7 @@ html:not([lang=th]) .cat{font-size:12px}
 #wicDet summary{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-weight:600}
 /* ลายเส้นที่ตั้งสีเอง: รองพื้นขาวเมื่ออยู่บนพื้นสีเข้ม และไม่ใช้เส้นขาวบนพื้นอ่อน */
 .homehero .wic svg.li[style]:not([style*="#ffffff"]),.wside button.on svg.li[style]:not([style*="#ffffff"]),.wgrid button.on svg.li[style]:not([style*="#ffffff"]){background:#fff;border-radius:6px;padding:2px}
-.wside button:not(.on) svg.li[style*="#ffffff"],.wgrid button:not(.on) svg.li[style*="#ffffff"],.wal>.wic svg.li[style*="#ffffff"],#wicPrev svg.li[style*="#ffffff"]{color:inherit!important}
+.wside button:not(.on) svg.li[style*="#ffffff"],.wgrid button:not(.on) svg.li[style*="#ffffff"],.wal>.wic svg.li[style*="#ffffff"],#wicPrev svg.li[style*="#ffffff"]{background:light-dark(#1d2433,transparent);border-radius:6px;padding:2px}
 /* 0.19: การ์ดบัญชีร่วม หน้าตาคนละแบบกับการ์ดกระเป๋า: หนี้ = ใบเสร็จมีรอยปรุและแถบจ่ายแล้ว กองกลาง = คลื่นน้ำกับฟองลอยขึ้น */
 .hshared{gap:10px;scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
 .hshared::-webkit-scrollbar{display:none}
@@ -1034,3 +1035,5 @@ dialog .kpis div{background:var(--bg)}
 dialog h3:focus{outline:none}
 /* การ์ดสูงเท่ากันทุกใบ: ให้ตัวเลขย่อยชิดล่าง ไม่เหลือที่ว่างใต้ตัวเลข */
 .homehero.hslide{display:flex;flex-direction:column}.homehero.hslide>.hk{margin-top:auto;padding-top:12px}
+/* ลายไอคอนสีดำ: โหมดมืดรองพื้นขาวให้ยังเห็นเป็นสีดำ (สีขาวในโหมดสว่างรองพื้นเข้ม) */
+.wside button:not(.on) svg.li[style*="#000000"],.wgrid button:not(.on) svg.li[style*="#000000"],.wal>.wic svg.li[style*="#000000"],#wicPrev svg.li[style*="#000000"]{background:light-dark(transparent,#fff);border-radius:6px;padding:2px}
