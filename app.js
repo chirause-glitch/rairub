@@ -1257,16 +1257,18 @@ function goalStat(g, bal){
   }
   return { have, left, pct, perMonth, months };
 }
+// เป้าหมายที่กระเป๋าถูกลบแล้ว: ไม่นับยอดของกระเป๋านั้น รอให้เลือกกระเป๋าใหม่ (สร้างชื่อเดิมกลับมาก็นับต่อเอง)
+const goalLost = g => !walletList().some(w => w.name === g.wallet);
 function renderGoals(){
-  const bal = balances();
+  const bal = balances(); S.goals.forEach(g => { if (goalLost(g)) bal.delete(g.wallet); });
   const gs = [...S.goals.values()].filter(g => !g.hidden).sort((a,b) => (a.due || '9999').localeCompare(b.due || '9999') || a.name.localeCompare(b.name, 'th'));
-  $('goalList').innerHTML = gs.length ? gs.map(g => { const st = goalStat(g, bal); const done = st.left <= 0;
+  $('goalList').innerHTML = gs.length ? gs.map(g => { const st = goalStat(g, bal); const done = st.left <= 0, lost = goalLost(g);
     const sub = done ? 'ถึงเป้าแล้ว 🎉' : 'อีก ' + baht(st.left) + (g.due ? (g.due < today() ? ' · เลยกำหนด ' + dayLabel(g.due) : ' · ออมเดือนละ ' + baht(st.perMonth) + ' ถึง ' + dayLabel(g.due)) : '');
-    return `<button type="button" class="goal${done ? ' done' : ''}" data-goal="${esc(g.id)}"><div class="bl"><b>${esc(g.name)}</b><span>${esc(baht(st.have))} / ${esc(baht(g.target))}</span></div><div class="track"><div class="fill" style="width:${st.pct.toFixed(1)}%"></div></div><small>${esc(g.wallet)} · ${esc(sub)}</small></button>`; }).join('')
+    return `<button type="button" class="goal${done ? ' done' : ''}" data-goal="${esc(g.id)}"><div class="bl"><b>${esc(g.name)}</b><span>${esc(baht(st.have))} / ${esc(baht(g.target))}</span></div><div class="track"><div class="fill" style="width:${st.pct.toFixed(1)}%"></div></div><small>${lost ? '<span class="exp">กระเป๋าถูกลบแล้ว แตะเพื่อเลือกกระเป๋าใหม่</span>' : `${esc(g.wallet)} · ${esc(sub)}`}</small></button>`; }).join('')
     : '<div class="empty">ยังไม่มีเป้าหมาย เช่น เงินสำรองฉุกเฉิน เที่ยวญี่ปุ่น ผูกกับกระเป๋าออมเพื่อดูความคืบหน้า</div>';
   // หน้าแรก: แบบย่อใต้กล่อง AI ถ้ายังไม่มีเป้าหมายเหลือแค่ปุ่มข้อความเล็กๆ
   $('homeGoals').innerHTML = gs.length ? `<div class="sechead"><h2 class="sub">เป้าหมายออม</h2><button type="button" class="linkbtn" data-newgoal="1" aria-label="เพิ่มเป้าหมาย">+ เพิ่ม</button></div><div class="hgl">${gs.map(g => { const st = goalStat(g, bal);
-    return `<button type="button" class="goal mini${st.left <= 0 ? ' done' : ''}" data-goal="${esc(g.id)}"><div class="bl"><b>${esc(g.name)}</b><span>${esc(baht(st.have))} / ${esc(baht(g.target))} · ${Math.floor(st.pct)}%</span></div><div class="track"><div class="fill" style="width:${st.pct.toFixed(1)}%"></div></div></button>`; }).join('')}</div>`
+    return `<button type="button" class="goal mini${st.left <= 0 ? ' done' : ''}" data-goal="${esc(g.id)}"><div class="bl"><b>${esc(g.name)}</b><span>${goalLost(g) ? 'กระเป๋าถูกลบแล้ว' : `${esc(baht(st.have))} / ${esc(baht(g.target))} · ${Math.floor(st.pct)}%`}</span></div><div class="track"><div class="fill" style="width:${st.pct.toFixed(1)}%"></div></div></button>`; }).join('')}</div>`
     : '<button type="button" class="goalnew" data-newgoal="1">+ เพิ่มเป้าหมายออม</button>';
 }
 function goalDialog(id){
@@ -1276,7 +1278,7 @@ function goalDialog(id){
   dialog(`<h3>${g ? 'แก้เป้าหมาย' : 'เพิ่มเป้าหมายออม'}</h3>
     <label><span>ชื่อ</span><input name="name" required maxlength="40" placeholder="เช่น เงินสำรองฉุกเฉิน" value="${g ? esc(g.name) : ''}"></label>
     <label><span>ยอดเป้าหมาย</span><input name="target" inputmode="decimal" required placeholder="50000" value="${g ? esc(String(g.target)) : ''}"></label>
-    <label><span>นับจากยอดในกระเป๋า</span><select name="wallet">${ws.map(w => `<option${w.name === wsel ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
+    <label><span>นับจากยอดในกระเป๋า</span><select name="wallet" required>${g && goalLost(g) ? '<option value="">เลือกกระเป๋า</option>' : ''}${ws.map(w => `<option${w.name === wsel ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
     <label><span>ภายในวันที่ (ไม่ใส่ก็ได้)</span><input name="due" type="date" value="${g ? esc(g.due) : ''}"></label>
     <p>แนะนำให้ใช้กระเป๋าแยกสำหรับออม ความคืบหน้าคือยอดคงเหลือของกระเป๋านั้น</p>
     <div class="dact">${g ? '<button class="btn danger" value="del" formnovalidate>ลบ</button>' : ''}<button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">บันทึก</button></div>`, async (v, f) => {
@@ -1627,9 +1629,11 @@ function deleteWalletDialog(id){
   if (walletList().length <= 1) { toast('ต้องมีอย่างน้อย 1 กระเป๋า', true); return; }
   const bal = balances().get(w.name) || 0, used = liveTx().filter(t => t.wallet === w.name || t.toWallet === w.name).length;
   const recs = [...S.rec.values()].filter(x => !x.deleted && (x.wallet === w.name || x.toWallet === w.name)).length;
+  const goals = [...S.goals.values()].filter(g => !g.hidden && g.wallet === w.name).map(g => `“${g.name}”`).join(' ');
   dialog(`<h3>ลบกระเป๋า “${esc(w.name)}”?</h3>
     ${bal ? `<p class="exp"><b>ยังมียอดเงิน ${esc(baht(bal))}</b> ถ้าเงินยังอยู่จริง ควรโอนไปกระเป๋าอื่นก่อน (กดยกเลิก แล้วบันทึกแบบ “โอน”)</p>` : ''}
     <p>${used ? `มี ${used} รายการที่ใช้กระเป๋านี้ รายการเหล่านั้นยังอยู่ในประวัติและสรุปตามเดิม กระเป๋าจะถูกซ่อนจากหน้าแรกและการบันทึก` : 'กระเป๋านี้ยังไม่มีรายการ จะถูกลบออก'}${recs ? ` · มีรายการประจำ ${recs} รายการที่ใช้กระเป๋านี้ ควรแก้ด้วย` : ''}</p>
+    ${goals ? `<p>เป้าหมายออมที่นับจากกระเป๋านี้: <span data-raw>${esc(goals)}</span></p><p>เป้าหมายยังอยู่ แต่ยอดออมจะเป็น 0 จนกว่าจะเลือกกระเป๋าใหม่</p>` : ''}
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, async v => {
     if (v !== 'yes') return;
     await saveObj('wallets', { ...w, hidden: true });
@@ -1645,25 +1649,33 @@ function walletTypeField(cur){
   return `<label><span>ประเภท</span><select name="type">${list.map(x => `<option value="${esc(x === c ? cur : x)}"${x === c ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><p class="typehint" id="typeHint"></p>`;
 }
 function bindWalletType(f, onSet){ const set = () => { const h = TYPE_HINT[saveType({ type: f.type.value })] || 'กระเป๋าใช้จ่ายทั่วไป เงินที่โอนเข้าไม่นับเป็นเงินออม'; $('typeHint').textContent = h; if (onSet) onSet(); }; f.type.onchange = set; set(); }
+const deletedWallet = name => walletList().some(w => w.name === name) ? undefined : [...S.wallets.values()].find(w => w.hidden && w.name === name);
 // fromTrf = เปิดจากหน้าโอน: ตั้งต้นเป็นกระเป๋าออม แล้วเลือกเป็นปลายทางให้เลย
 function addWalletDialog(fromTrf){
   dialog(`<h3>เพิ่มกระเป๋า</h3>
     <label><span>ชื่อ</span><input name="name" required maxlength="40" placeholder="เช่น กสิกร, ออมทริป"></label>
     ${walletTypeField(fromTrf ? 'ออม' : 'ธนาคาร')}
     <label><span>${fromTrf ? 'เงินที่มีอยู่ก่อนแล้ว (ไม่รวมที่กำลังจะโอน)' : 'ยอดเงินตอนนี้'}</span><input name="opening" inputmode="decimal" placeholder="0"></label>
+    <p class="typehint" id="oldWal" aria-live="polite" hidden></p>
     <p>ชื่อกระเป๋าใช้อ้างอิงในชีต ตั้งแล้วเปลี่ยนในแอปไม่ได้</p>
     <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn primary" value="ok">เพิ่ม</button></div>`, async (v, f) => {
     if (v !== 'ok') return;
     const name = f.name.value.trim(); if (!name) return;
-    if ([...S.wallets.values()].some(w => w.name === name)) { toast('มีกระเป๋าชื่อนี้แล้ว'); return; }
-    const opening = f.opening.value.trim() ? parseAmount(f.opening.value.replace(/^-/,'')) * (f.opening.value.trim().startsWith('-') ? -1 : 1) : 0;
+    if (walletList().some(w => w.name === name)) { toast('มีกระเป๋าชื่อนี้แล้ว'); return; }
+    const old = deletedWallet(name), amt = f.opening.value.trim() ? parseAmount(f.opening.value.replace(/^-/,'')) * (f.opening.value.trim().startsWith('-') ? -1 : 1) : 0;
     const order = Math.max(0, ...[...S.wallets.values()].map(w => w.order)) + 1;
-    const id = uid(); if (S.view === 'home') { S.homeWal = id; S.homeAdd = false; localStorage.setItem('homeWal', id); } // สร้างจากหน้าแรก: เลื่อนไปการ์ดใบใหม่
-    await saveObj('wallets', { id, name, type: f.type.value, opening: isFinite(opening) ? opening : 0, order, hidden: false });
+    // รายการผูกกับกระเป๋าด้วยชื่อ ชื่อที่เคยลบจึงใช้แถวเดิมในชีต และหักผลของรายการเก่าออก ให้ยอดตอนนี้ตรงกับที่ใส่
+    const past = old ? (balances().get(name) || 0) - (old.opening || 0) : 0, opening = Math.round(((isFinite(amt) ? amt : 0) - past) * 100) / 100;
+    const id = old ? old.id : uid(); if (old) localStorage.removeItem(cardKey(id));
+    if (S.view === 'home') { S.homeWal = id; S.homeAdd = false; localStorage.setItem('homeWal', id); } // สร้างจากหน้าแรก: เลื่อนไปการ์ดใบใหม่
+    await saveObj('wallets', { id, name, type: f.type.value, opening, order, hidden: false });
     if (fromTrf) S.toWallet = name;
     renderAll(); toast('เพิ่มกระเป๋าแล้ว');
   });
-  bindWalletType($('dlgForm'));
+  const f = $('dlgForm'); bindWalletType(f);
+  f.name.oninput = () => { const name = f.name.value.trim(), h = $('oldWal');
+    h.hidden = !deletedWallet(name) || !liveTx().some(t => t.wallet === name || t.toWallet === name);
+    h.textContent = h.hidden ? '' : 'เคยลบกระเป๋าชื่อนี้ไว้ รายการเก่าจะกลับมาอยู่ในกระเป๋านี้ ส่วนยอดเงินเริ่มตามที่ใส่ด้านบน'; };
 }
 // ใส่ยอดจริงอย่างเดียว แอปคิดส่วนต่างให้ (กระเป๋าออม/ลงทุน: ส่วนต่างแก้เงินต้นยกมา ดู isOldMoney)
 function adjustDialog(wid){
@@ -1777,7 +1789,7 @@ function bindColorPicker(f, onPick){
 }
 const cardBg = th => isHex(th) ? ` card-custom${lumOf(th) > .45 ? ' light' : ''}" style="--g:linear-gradient(135deg,color-mix(in oklab,${th} 78%,#000) 0%,${th} 55%,color-mix(in oklab,${th} 82%,#fff) 100%)` : ` card-${th}`;
 // ตัวเลือกไอคอน: เลื่อนดูทั้งหมดในหน้าเดียว มีหัวกลุ่ม (เก็บค่าไว้ใน input ชื่อ icon ของฟอร์ม)
-const LI_COLORS = ['', '#ffffff', '#ff0000', '#ff6a00', '#ffcc00', '#00c853', '#00c2d1', '#0066ff', '#7a00ff', '#ff00a8'];
+const LI_COLORS = ['', '#000000', '#ffffff', '#ff0000', '#ff6a00', '#ffcc00', '#00c853', '#00c2d1', '#0066ff', '#7a00ff', '#ff00a8'];
 // pv = { name, cat } แสดงตัวอย่างติดด้านบนตลอดตอนเลื่อนเลือกสี (cat: หน้าตาช่องหมวดเหมือนหน้าบันทึก)
 function pickerHtml(cur, col, pv){
   const ico = cur ? iconHtml(cur) : '?', nm = pv ? `<span id="pkName">${esc(pv.name || 'ตัวอย่าง')}</span>` : '';
@@ -1785,7 +1797,7 @@ function pickerHtml(cur, col, pv){
   return `<input type="hidden" name="icon" value="${esc(cur||'')}">
     <div class="pk${pv ? ' pin' : ''}"><div class="pkcur">${prev}<input name="emoji" maxlength="8" placeholder="หรือพิมพ์อีโมจิเอง" aria-label="อีโมจิ"></div>
     <div class="seg pkseg" id="pkSeg"><button type="button" data-pk="fe">ปัจจุบัน</button><button type="button" data-pk="li">มินิมอล</button></div>
-    <div class="lcol" id="pkCol" hidden><small>สีเส้น</small>${LI_COLORS.map(x => `<button type="button" data-lc="${x}" style="background:${x || '#1d2433'}" aria-label="${x ? 'สี ' + x : 'สีอัตโนมัติ'}"></button>`).join('')}<label class="cpcustom" title="เลือกสีเอง"><span>+</span><input type="color" value="#1d4ed8" aria-label="เลือกสีเอง"></label></div>
+    <div class="lcol" id="pkCol" hidden><small>สีเส้น</small>${LI_COLORS.map(x => x ? `<button type="button" data-lc="${x}" style="background:${x}" aria-label="สี ${x}"></button>` : '<button type="button" data-lc="" class="lcauto" aria-label="สีอัตโนมัติ">อัตโนมัติ</button>').join('')}<label class="cpcustom" title="เลือกสีเอง"><span>+</span><input type="color" value="#1d4ed8" aria-label="เลือกสีเอง"></label></div>
     <div class="pkgrid" id="pkGrid"></div></div>`;
 }
 const pickerGrid = (style, cur) => (style === 'li' ? LI_GROUPS : FE_GROUPS).map(g => `<div class="pkh">${esc(g.name)}</div>` + g.icons.map(k => { const v = style + ':' + k; return `<button type="button" data-ic="${v}" class="${cur === v ? 'on' : ''}" aria-label="${esc(k.replace(/-/g,' '))}">${iconHtml(v)}</button>`; }).join('')).join('');
@@ -3114,8 +3126,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.24.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.24.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.24.1', '27 ธ.ค. 2569', ['สีเส้นของไอคอนมินิมอลมีสีดำแยกจากสีขาวแล้ว และมีปุ่ม “อัตโนมัติ” ให้แอปเลือกสีที่อ่านง่ายให้', 'ลบกระเป๋าแล้วสร้างใหม่ด้วยชื่อเดิมได้', 'ลบกระเป๋าแล้ว เป้าหมายออมที่ผูกไว้หยุดนับยอดของกระเป๋านั้น และบอกให้เลือกกระเป๋าใหม่']],
   ['0.24.0', '27 ธ.ค. 2569', ['กดฟันเฟืองบนการ์ดแล้วเข้าหน้าปรับแต่งเลย ไม่มีรายการเลือกประเภทเด้งขึ้นมาเอง', 'การ์ดออมและลงทุนโชว์เงินต้น ดอกเบี้ยหรือกำไร/ขาดทุน และเงินที่ใส่เพิ่มเดือนนี้ เลือกตัวเลขเองได้ที่ฟันเฟือง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนได้จากปุ่มบนการ์ดหน้าแรก', 'รูปลูกตาข้างยอดเงิน แตะเพื่อซ่อนหรือแสดงตัวเลข ทั้งการ์ดกระเป๋าและบัญชี 2 คน', 'ปรับยอดกระเป๋าออมและลงทุน ใส่แค่ยอดจริง แอปคิดส่วนต่างให้และนับเป็นเงินที่มีอยู่ก่อนแล้ว ไม่เป็นรายรับ รวมถึงรายการที่เคยปรับไว้', 'หน้าสรุปบอกเงินออมและเงินลงทุนที่มีตอนนี้']],
   ['0.23.0', '27 ธ.ค. 2569', ['แยกเงินออมและลงทุนออกจากรายจ่าย: โอนเข้ากระเป๋าประเภทออมหรือลงทุน แล้วหน้าสรุปนับเป็นยอดออมให้เอง', 'ให้ยืมและได้คืน อยู่ในปุ่ม “โอน” ใส่ชื่อคน ดูได้ว่าใครยังค้างเท่าไร ไม่นับเป็นรายรับรายจ่าย', 'หน้าสรุปบอกรายรับจริง เงินที่ใช้ได้จริง และออมไปกี่ % ของรายรับ', 'กราฟแท่ง 12 เดือน แยก 4 สี รายรับ รายจ่าย ออม ลงทุน แตะเดือนเพื่อดูตัวเลข', 'แท่งรายรับบอกส่วนที่ให้ยืม (สีเขียวอ่อน) และเงินที่ได้คืน (สีเขียวเข้ม) แยกจากรายรับจริง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนของกระเป๋าออมและลงทุนได้ แยกจากเงินต้น และขาดทุนไม่นับเป็นรายจ่าย', 'หน้าสรุปเพิ่มช่อง “ทั้งหมด” ดูยอดรวมตั้งแต่รายการแรก พร้อมกราฟรายปี', 'กราฟเงินออมและลงทุนสะสมทั้งปี แยกคนละเส้น เริ่มจากยอดที่ยกมา', 'ตั้งงบรายปีได้ในหน้าสรุปแบบทั้งปี หมวดที่ไม่ได้ตั้งใช้งบเดือน × 12 ให้เอง', 'สร้างกระเป๋าใหม่ได้จากหน้าโอน และเปลี่ยนประเภทกระเป๋าเดิมได้ที่ฟันเฟืองบนบัตร']],
   ['0.22.0', '26 ธ.ค. 2569', ['หน้าสรุปเลือกดูรายเดือนหรือทั้งปีได้ กราฟวงกลมและยอดทุกอย่างเปลี่ยนตาม', 'แตะชื่อเดือนเพื่อเลือกเดือนและปีที่อยากดูได้ทันที ทั้งหน้าสรุปและประวัติ', 'ปุ่มลบท้ายแถวในหน้าจัดการหมวดและกลุ่มในหน้าสรุป มีหน้าต่างถามยืนยันก่อนลบ และกลุ่มที่ลบเอากลับมาได้', 'โหมดมืด: ช่องหมวดเป็นสีอ่อนสดใสเหมือนโหมดสว่าง ไม่ติดดำ', 'ตอนเลือกไอคอนและสี มีตัวอย่างช่องหมวดติดด้านบนให้เห็นตลอด', 'ปุ่ม “จัดกลุ่ม” ในหน้าสรุปเห็นชัดขึ้น และเปิดจากหน้าตั้งค่าได้ด้วย', 'หน้าตั้งค่าจัดหมวดใหม่ให้หาง่ายขึ้น เพิ่มจัดการกระเป๋าและรายการประจำ / ล่วงหน้า', 'แบบปุ่มบวกตรงกลาง: รายการประจำย้ายจากหน้าแรกไปอยู่ในตั้งค่า']],
