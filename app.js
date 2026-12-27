@@ -572,6 +572,25 @@ function flows(ts){
   f.usable = f.inc - f.saved - f.lend + f.back; f.left = f.usable - f.exp;
   return f;
 }
+// เงินออมและลงทุนของช่วงหนึ่ง (วันที่ from ถึง to) เฉพาะกระเป๋าที่ยังใช้อยู่ ให้ตรงกับกราฟสะสมเสมอ
+// old = เงินเก่ายกมา (ยอดตั้งต้น + ปรับยอด + ที่เก็บก่อนช่วงนี้), add = เก็บเพิ่มในช่วงนี้รวมผลตอบแทน, loss = ขาดทุน, all = old + add − loss
+function stash(from, to){
+  const ty = new Map(walletList().filter(saveType).map(w => [w.name, saveType(w)])), r = { old: 0, add: 0, loss: 0, 'ออม': 0, 'ลงทุน': 0 };
+  const put = (name, v, part) => { const k = ty.get(name); if (k) { r[part] += part === 'loss' ? -v : v; r[k] += v; } };
+  walletList().forEach(w => put(w.name, w.opening || 0, 'old'));
+  liveTx().forEach(t => {
+    if (t.type === T_ADJ) return put(t.wallet, t.amount, 'old'); // เงินที่มีอยู่ก่อนแล้ว ไม่ว่าจะปรับยอดวันไหน
+    if (t.date > to) return;
+    const part = t.date < from ? 'old' : t.type === T_LOSS ? 'loss' : 'add';
+    if (t.type === T_INC || t.type === T_BACK) put(t.wallet, t.amount, part);
+    else if (t.type === T_TRF) { put(t.wallet, -t.amount, part); put(t.toWallet, t.amount, part); }
+    else put(t.wallet, -t.amount, part);
+  });
+  for (const k in r) r[k] = Math.round(r[k] * 100) / 100;
+  r.all = Math.round((r.old + r.add - r.loss) * 100) / 100;
+  r.name = !r['ลงทุน'] && r['ออม'] ? 'เงินออมทั้งหมด' : !r['ออม'] && r['ลงทุน'] ? 'เงินลงทุนทั้งหมด' : 'ออม/ลงทุนทั้งหมด';
+  return r;
+}
 // ตัวเลขของกระเป๋าแต่ละใบบนการ์ดหน้าแรก (เดือนนี้ = เดือนปัจจุบัน)
 // mi/mx/dx/tr = รับ จ่าย จ่ายวันนี้ โอนเข้าสุทธิ, op = ยอดยกมา, pr = เงินต้น, add = เงินต้นที่ใส่เพิ่มเดือนนี้, rt/rm = กำไรดอกเบี้ยหักขาดทุน ทั้งหมด/เดือนนี้
 function walletFigs(){
@@ -684,7 +703,6 @@ function itemHtml(t, pend){
   const sub = [isTrf || isAdj ? '' : t.wallet, t.note, isAdj ? t.wallet : ''].filter(Boolean).join(' · ');
   return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="${tint(color)}">${loan?iconHtml(t.type===T_LEND?'li:hand-coins':'li:undo-2'):isTrf?'⇄':isAdj?'±':loss?iconHtml('li:trending-down'):catIcon(t.cat, t.type)}</i><span class="mid"><b>${loan ? `${t.type} · <span data-raw>${esc(t.cat)}</span>` : esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small></span><span class="amt ${sign}">${esc(amt)}</span></button>`;
 }
-function itemsHtml(list){ const p = pendingIds(); return list.map(t => itemHtml(t, p)).join(''); }
 function resetForm(){
   S.editing = null; $('amount').value = ''; $('note').value = ''; $('date').value = today(); $('time').value = ''; S.cat = ''; S.person = ''; updateAmt();
 }
@@ -699,11 +717,11 @@ function startEdit(id){
 }
 // เปิดหน้าบันทึก (จากปุ่ม + หรือแตะรายการเพื่อแก้) แล้วกลับไปหน้าเดิมเมื่อบันทึกเสร็จ
 function openEntry(){
-  if (S.view !== 'entry') S.backTo = S.view === 'shared' ? 'wallets' : S.view;
+  if (S.view !== 'entry') { S.backTo = S.view === 'shared' ? 'wallets' : S.view; S.backY = S.view === 'summary' ? window.scrollY : 0; } // หน้าสรุป: กลับมาตรงรายการที่แตะ
   S.entryGen = (S.entryGen || 0) + 1;
   showView('entry'); window.scrollTo(0,0);
 }
-function closeEntry(){ showView(S.backTo || 'home'); window.scrollTo(0,0); }
+function closeEntry(){ showView(S.backTo || 'home'); window.scrollTo(0, S.backY || 0); }
 let savingEntry = false;
 async function saveEntry(){
   if (savingEntry) return; savingEntry = true;
@@ -1315,6 +1333,19 @@ function renderCal(){
   }
   $('cal').innerHTML = h;
 }
+// รายการแบบแบ่งวัน (หัววัน วันในสัปดาห์ ยอดของวัน และเวลา) ใช้ทั้งหน้าประวัติและรายการล่าสุด
+// list เรียงใหม่ไปเก่าแล้ว max = โชว์กี่รายการ ยอดที่หัววันคิดจากทุกรายการของวันนั้นเสมอ
+function daysHtml(list, max = Infinity){
+  const p = pendingIds(); const days = new Map();
+  list.slice(0, max).forEach(t => { if (!days.has(t.date)) days.set(t.date, []); days.get(t.date).push(t); });
+  return [...days].map(([d, ts]) => {
+    const all = list.filter(t => t.date === d);
+    const exp = all.filter(t => t.type === T_EXP).reduce((a,t) => a + t.amount, 0);
+    const inc = all.filter(t => t.type === T_INC).reduce((a,t) => a + t.amount, 0);
+    const [y,m,dd] = d.split('-').map(Number), wd = WD[new Date(y,m-1,dd).getDay()];
+    return `<div class="day"><div class="dayhead"><b>${esc(dm(dd, m))}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(txTime(t))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
+  }).join('');
+}
 function renderHistory(){
   $('histLbl').textContent = monthLabel(S.month);
   if (S.histDay && !S.histDay.startsWith(S.month)) S.histDay = '';
@@ -1326,14 +1357,7 @@ function renderHistory(){
   const q = $('search').value.trim().toLowerCase();
   const list = sortTx(liveTx().filter(t => t.date.startsWith(S.histDay || S.month) && (!q || [t.cat,t.wallet,t.toWallet,t.note,t.type].join(' ').toLowerCase().includes(q))));
   if (!list.length) { $('historyList').innerHTML = `<div class="empty">ไม่มีรายการใน${S.histDay ? 'วันนี้' : 'เดือนนี้'}</div>`; return; }
-  const p = pendingIds(); const days = new Map();
-  list.forEach(t => { if (!days.has(t.date)) days.set(t.date, []); days.get(t.date).push(t); });
-  $('historyList').innerHTML = [...days].map(([d, ts]) => {
-    const exp = ts.filter(t => t.type === T_EXP).reduce((a,t) => a + t.amount, 0);
-    const inc = ts.filter(t => t.type === T_INC).reduce((a,t) => a + t.amount, 0);
-    const [y,m,dd] = d.split('-').map(Number), wd = WD[new Date(y,m-1,dd).getDay()];
-    return `<div class="day"><div class="dayhead"><b>${esc(dm(dd, m))}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(txTime(t))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
-  }).join('');
+  $('historyList').innerHTML = daysHtml(list);
 }
 
 /* ---------- UI: หน้าแรก ---------- */
@@ -1409,9 +1433,9 @@ function renderHome(){
   $('homeLoans').innerHTML = (ow.length ? `<button type="button" class="loanrow" ${ow.length === 1 ? `data-loan="${esc(ow[0].name)}"` : 'data-loans="1"'}><i class="ic" style="${tint('#6b4fd8')}">${iconHtml('li:hand-coins')}</i><span class="mid"><b>ให้ยืม ยังไม่ได้คืน</b><small data-raw>${esc(ow.map(o => o.name).join(', '))}</small></span><b>${esc(baht(sumLeft(ow)))}</b><em>›</em></button>` : '');
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
   $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
-  const recent = liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
+  const recent = sortTx(liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)));
   renderAsk();
-  $('homeList').innerHTML = recent.length ? itemsHtml(recent) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + เพื่อเริ่มบันทึก</div>';
+  $('homeList').innerHTML = recent.length ? daysHtml(recent, 8) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + เพื่อเริ่มบันทึก</div>';
 }
 /* ---------- ถามผู้ช่วย Gemini ที่หน้าแรก ---------- */
 // ส่งไปเฉพาะตัวเลขสรุป (รายเดือน รายหมวด กระเป๋า งบ) ไม่ส่งรายการทีละรายการ
@@ -2703,6 +2727,20 @@ function bars(map, color){
 // โดนัทตามหมวด: แสดง 5 หมวดใหญ่ ที่เหลือรวมเป็น "อื่นๆ" สีตามหมวดเดิมเสมอ
 const OTHER = 'หมวดอื่นรวมกัน';
 const openGroups = new Set(); // กลุ่มที่กางอยู่ ไม่หุบเองตอนวาดใหม่
+// รายการจริงของหมวดหนึ่งในช่วงที่ดูอยู่ ใหม่สุดก่อน แตะเพื่อแก้ (วาดเมื่อกางเท่านั้น เพราะทั้งหมดอาจมีหลายพันรายการ)
+function catTxHtml(type, cat, max = 50){
+  const R = sumRange(), list = sortTx(liveTx().filter(t => t.type === type && t.cat === cat && t.date.slice(0, 7) >= R.from && t.date.slice(0, 7) <= R.to));
+  return list.slice(0, max).map(t => `<button type="button" class="ctx" data-tx="${esc(t.id)}"><span class="mid"><b${t.note ? ' data-raw' : ''}>${esc(t.note || t.cat || '(ไม่มีหมวด)')}</b><small><span>${esc(dayLabel(t.date))}</span> · <span>${esc(t.wallet)}</span></small></span><span class="amt">${esc(baht(t.amount))}</span></button>`).join('')
+    + (list.length > max ? `<button type="button" class="gedit" data-ctxmore="1"><span>ดูทั้งหมด</span> (${list.length})</button>` : '');
+}
+// กางหรือหุบกลุ่มและหมวดในหน้าสรุป
+function bindGroups(box){
+  box.querySelectorAll('.cgrp').forEach(d => {
+    const body = d.querySelector(':scope > .ctxs'), fill = max => { body.innerHTML = catTxHtml(d.dataset.ty, d.dataset.cat, max); };
+    if (body) { if (d.open) fill(); body.onclick = e => { if (e.target.closest('[data-ctxmore]')) fill(Infinity); }; }
+    d.addEventListener('toggle', () => { if (d.open) { openGroups.add(d.dataset.grp); if (body && !body.innerHTML) fill(); } else openGroups.delete(d.dataset.grp); });
+  });
+}
 function donut(map, type){
   const arr = groupCats([...map].filter(([,v]) => v > 0), type);
   if (!arr.length) return '<div class="empty">ไม่มีข้อมูล</div>';
@@ -2714,8 +2752,9 @@ function donut(map, type){
     const out = `<circle r="${R}" cx="60" cy="60" fill="none" stroke="${esc(col(o))}" stroke-width="20" stroke-dasharray="${(len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"><title>${esc(o.name)} ${esc(baht(o.v))} (${pc(o.v).toFixed(1)}%)</title></circle>`; off += len; return out; }).join('');
   const legend = top.map(o => `<li><i style="background:${esc(col(o))}"></i><span>${esc(o.name)}</span><b>${pc(o.v).toFixed(1)}%</b></li>`).join('');
   const row = (o, name, v, extra) => `<i class="ic" style="${tint(o.color)}">${iconHtml(o.icon)}</i><div class="cm"><div class="bl"><span>${esc(name)}</span><b>${esc(baht(v))}</b></div>${extra || ''}<div class="track"><div class="fill" style="width:${pc(v).toFixed(1)}%;background:${esc(o.color)}"></div></div></div><small>${pc(v).toFixed(1)}%</small>`;
-  const rows = arr.map(o => !o.subs.length ? `<div class="crow">${row(o, o.name, o.v)}</div>`
-    : `<details class="cgrp" data-grp="${esc(o.key)}"${openGroups.has(o.key) ? ' open' : ''}><summary class="crow">${row(o, o.name, o.v, `<div class="csub">${o.subs.map(([k]) => `<span>${esc(k)}</span>`).join('')}</div>`)}</summary>${o.subs.map(([k, v]) => `<div class="crow">${row({ icon: catIconKey(k, type), color: catColor(k, type) }, k, v)}</div>`).join('')}<button type="button" class="gedit" data-gedit="${esc(o.key)}">แก้ชื่อ ไอคอน และสีของกลุ่ม</button></details>`).join('');
+  const catRow = (o, k, v) => { const key = 'c:' + type + ':' + k; return `<details class="cgrp ccat" data-grp="${esc(key)}" data-ty="${esc(type)}" data-cat="${esc(k)}"${openGroups.has(key) ? ' open' : ''}><summary class="crow">${row(o, k || '(ไม่มีหมวด)', v)}</summary><div class="ctxs"></div></details>`; };
+  const rows = arr.map(o => !o.subs.length ? catRow(o, o.rep, o.v)
+    : `<details class="cgrp" data-grp="${esc(o.key)}"${openGroups.has(o.key) ? ' open' : ''}><summary class="crow">${row(o, o.name, o.v, `<div class="csub">${o.subs.map(([k]) => `<span>${esc(k)}</span>`).join('')}</div>`)}</summary>${o.subs.map(([k, v]) => catRow({ icon: catIconKey(k, type), color: catColor(k, type) }, k, v)).join('')}<button type="button" class="gedit" data-gedit="${esc(o.key)}">แก้ชื่อ ไอคอน และสีของกลุ่ม</button></details>`).join('');
   return `<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="สัดส่วนตามหมวด"><g transform="rotate(-90 60 60)">${segs}</g><text x="60" y="56" text-anchor="middle" class="dl">รวม</text><text x="60" y="72" text-anchor="middle" class="dv">${esc(nf.format(Math.round(tot)))}</text></svg><ul>${legend}</ul></div>${rows}`;
 }
 // ช่วงเวลาของหน้าสรุป [ชื่อ, ป้าย, จำนวนเดือน] อยากมีไตรมาสก็เพิ่ม ['quarter', 'ไตรมาส', 3] แถวเดียว (0 = ทั้งหมดตั้งแต่รายการแรก)
@@ -2878,13 +2917,13 @@ function flowRows(F){
   if (F.back) rows.push(['ได้คืน', F.back]);
   return [...rows, ['ใช้ได้จริง', F.usable, 'sum'], ['รายจ่าย', -F.exp], ['คงเหลือ', F.left, 'sum'], ...(F.loss ? [['ขาดทุน (ไม่นับเป็นรายจ่าย)', -F.loss, 'loss']] : [])];
 }
-function flowHtml(F){
+function flowHtml(F, K){
   const ow = owing(), rows = flowRows(F).map(([k, v, sum]) => {
     const pct = !sum && F.inc > 0 && v < 0 ? (-v / F.inc * 100).toFixed(1).replace(/\.0$/, '') + '%' : '';
     return `<div class="frow${sum ? ' ' + sum : ''}"><span>${k}</span><small>${pct ? `<span>${pct}</span> <span>ของรายรับ</span>` : ''}</small><b>${esc((!sum && v > 0 ? '+' : '') + baht(v))}</b></div>`; }).join('');
-  // เงินเก็บทั้งหมดที่มีอยู่จริงตอนนี้ (รวมเงินเดิมก่อนใช้แอป) ไม่ขึ้นกับช่วงที่เลือก
-  const b = balances(), kept = Object.keys(SAVE_TYPES).map(k => [k, walletList().filter(w => saveType(w) === k).reduce((a, w) => a + (b.get(w.name) || 0), 0)]).filter(x => Math.abs(x[1]) >= .005);
-  return rows + kept.map(([k, v]) => `<div class="frow kept"><span>${k === 'ออม' ? 'เงินออมที่มีตอนนี้' : 'เงินลงทุนที่มีตอนนี้'}</span><small></small><b class="svc">${esc(baht(v))}</b></div>`).join('') + (ow.length ? `<button type="button" class="frow fowe" data-loans="1"><span>ให้ยืม ยังไม่ได้คืนตอนนี้</span><small></small><b>${esc(baht(sumLeft(ow)))} ›</b></button>` : '');
+  // มีทั้งออมและลงทุน: แยกยอดรวมของแต่ละอย่าง (ถ้ามีอย่างเดียว ช่องด้านบนบอกครบแล้ว)
+  const kept = K['ออม'] && K['ลงทุน'] ? Object.keys(SAVE_TYPES).map(k => [k, K[k]]) : [];
+  return rows + kept.map(([k, v]) => `<div class="frow kept"><span>${k === 'ออม' ? 'เงินออมทั้งหมด' : 'เงินลงทุนทั้งหมด'}</span><small></small><b class="svc">${esc(baht(v))}</b></div>`).join('') + (ow.length ? `<button type="button" class="frow fowe" data-loans="1"><span>ให้ยืม ยังไม่ได้คืนตอนนี้</span><small></small><b>${esc(baht(sumLeft(ow)))} ›</b></button>` : '');
 }
 function renderSummary(){
   const R = sumRange(), whole = R.n > 1, all = !R.n;
@@ -2906,12 +2945,14 @@ function renderSummary(){
     else if (t.type === T_ADJ || t.type === T_BACK) addm(wc, t.wallet, t.amount);
     else if (t.type === T_LEND || t.type === T_LOSS) addm(wc, t.wallet, -t.amount);
   });
-  $('kpis').innerHTML = `<div><span>รายรับ</span><b class="inc">${baht(F.inc)}</b></div><div><span>รายจ่าย</span><b class="exp">${baht(F.exp)}</b></div><div><span>ออม/ลงทุน</span><b class="svc">${baht(F.saved)}</b></div><div><span>คงเหลือ</span><b class="${F.left<0?'exp':'inc'}">${baht(F.left)}</b></div>`;
-  $('flow').innerHTML = flowHtml(F); $('flow').hidden = !$('flow').innerHTML;
+  const K = stash(R.from + '-01', R.to + '-31'), sub = (n, v) => `<small><span>${n}</span>${v == null ? '' : ` <em>${esc(v)}</em>`}</small>`;
+  const kSub = K.old || K.add || K.loss ? sub('เงินเก่ายกมา', baht(K.old)) + sub(all ? 'เก็บเพิ่ม' : whole ? 'เก็บเพิ่มปีนี้' : 'เก็บเพิ่มเดือนนี้', signed(K.add)) + (K.loss ? sub('ขาดทุน', baht(-K.loss)) : '') : '';
+  $('kpis').innerHTML = `<div><span>รายรับ</span><b class="inc">${baht(F.inc)}</b></div><div><span>รายจ่าย</span><b class="exp">${baht(F.exp)}</b></div><div><span>${K.name}</span><b class="svc">${baht(K.all)}</b>${kSub}</div><div><span>คงเหลือ</span><b class="${F.left<0?'exp':'inc'}">${baht(F.left)}</b>${K.old ? sub('ไม่รวมเงินเก่ายกมา') : ''}</div>`;
+  $('flow').innerHTML = flowHtml(F, K); $('flow').hidden = !$('flow').innerHTML;
   $('budgetBars').innerHTML = budgetHtml(whole ? S.month.slice(0, 4) : S.month);
   $('expBars').innerHTML = donut(ec, T_EXP);
-  $('expBars').querySelectorAll('.cgrp').forEach(d => d.addEventListener('toggle', () => { if (d.open) openGroups.add(d.dataset.grp); else openGroups.delete(d.dataset.grp); }));
   $('incBars').innerHTML = donut(ic, T_INC);
+  bindGroups($('expBars')); bindGroups($('incBars'));
   renderGrow(); renderNet();
   $('walBars').innerHTML = bars(wc, (k,v) => v < 0 ? '#e8452c' : '#1f9d6b');
 }
@@ -2980,18 +3021,19 @@ function buildReport(pr){
     else if (t.type === T_TRF) { wadd(t.wallet, 0, t.amount); wadd(t.toWallet, t.amount, 0); }
     else if (t.type === T_ADJ && !isOldMoney(t)) { if (t.amount > 0) wadd(t.wallet, t.amount, 0); else wadd(t.wallet, 0, -t.amount); } });
   const sorted = m => [...m].sort((a, b) => b[1] - a[1]);
-  return { pr, ts, F, inc: F.inc, exp: F.exp, owe: owing(), ec: sorted(ec), ic: sorted(ic), wl: [...wl].sort((a, b) => a[0].localeCompare(b[0], 'th')), mo: [...mo].sort((a, b) => a[0].localeCompare(b[0])).map(([m, l]) => { const f = flows(l); return [monthLabel(m), f.inc, f.exp, f.saved, Math.round((f.lend - f.back) * 100) / 100, f.left]; }) };
+  return { pr, ts, F, K: stash(pr.from, pr.to), inc: F.inc, exp: F.exp, owe: owing(), ec: sorted(ec), ic: sorted(ic), wl: [...wl].sort((a, b) => a[0].localeCompare(b[0], 'th')), mo: [...mo].sort((a, b) => a[0].localeCompare(b[0])).map(([m, l]) => { const f = flows(l); return [monthLabel(m), f.inc, f.exp, f.saved, Math.round((f.lend - f.back) * 100) / 100, f.left]; }) };
 }
 const moHead = ['เดือน','รายรับ','รายจ่าย','ออม/ลงทุน','ให้ยืมสุทธิ','คงเหลือ'];
 const rawHead = ['วันที่','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','กระเป๋าปลายทาง','โน้ต'];
 const rawRow = t => [t.date, t.type, t.amount, t.cat, t.wallet, t.toWallet, t.note];
+const keptRows = K => K.old || K.all ? [['เงินเก่ายกมา (ออม/ลงทุน)', K.old], [K.name, K.all]] : [];
 function excelFor(R, raw){
   const B = v => ({ v, b: true });
   const rawSheet = { name: 'รายการ', cols: [12, 10, 14, 18, 16, 16, 30], rows: [rawHead.map(B), ...R.ts.map(rawRow)] };
   if (raw) return xlsx([rawSheet]);
   const pct = v => R.exp ? Math.round(v / R.exp * 1000) / 10 : 0;
   const rows = [[B('สรุปรายรับรายจ่าย')], [R.pr.label], ['พิมพ์เมื่อ ' + nowStamp()], [],
-    [B('รายรับ'), R.inc], [B('รายจ่าย'), R.exp], [B('ออม/ลงทุน'), R.F.saved], [B('ให้ยืม'), R.F.lend], [B('ได้คืน'), R.F.back], [B('คงเหลือ'), R.F.left], ...(R.F.ret ? [[B('ผลตอบแทน (รวมในรายรับและออม/ลงทุนแล้ว)'), R.F.ret]] : []), ...(R.F.loss ? [[B('ขาดทุน (ไม่นับเป็นรายจ่าย)'), R.F.loss]] : []), []];
+    [B('รายรับ'), R.inc], [B('รายจ่าย'), R.exp], [B('ออม/ลงทุนเพิ่ม'), R.F.saved], [B('ให้ยืม'), R.F.lend], [B('ได้คืน'), R.F.back], [B('คงเหลือ'), R.F.left], ...(R.F.ret ? [[B('ผลตอบแทน (รวมในรายรับและออม/ลงทุนแล้ว)'), R.F.ret]] : []), ...(R.F.loss ? [[B('ขาดทุน (ไม่นับเป็นรายจ่าย)'), R.F.loss]] : []), ...keptRows(R.K).map(([k, v]) => [B(k), v]), []];
   if (R.owe.length) { rows.push([B('ให้ยืม ยังไม่ได้คืนตอนนี้')], ['ชื่อ','ค้างอยู่'].map(B)); R.owe.forEach(o => rows.push([o.name, o.left])); rows.push([]); }
   if (R.mo.length > 1) { rows.push([B('รายเดือน')], moHead.map(B)); R.mo.forEach(x => rows.push(x)); rows.push([]); }
   rows.push([B('รายจ่ายตามหมวด')], ['หมวด','จำนวนเงิน','% ของรายจ่าย'].map(B)); groupCats(R.ec, T_EXP).forEach(o => { rows.push([o.subs.length ? B(o.name) : o.name, o.v, pct(o.v)]); o.subs.forEach(([k, v]) => rows.push(['   - ' + k, v, pct(v)])); }); rows.push([]);
@@ -3004,8 +3046,8 @@ function printReport(R, raw){
   const barRows = (arr, tot, color) => arr.map(([k, v]) => `<div class="rb"><span>${esc(k)}</span><span class="rt"><span style="width:${tot ? (v / tot * 100).toFixed(1) : 0}%;background:${color}"></span></span><b>${esc(nf.format(v))}</b></div>`).join('');
   let h = `<h1>${raw ? 'รายการรายรับรายจ่าย' : 'สรุปรายรับรายจ่าย'}</h1><p class="per">${esc(R.pr.label)} · พิมพ์เมื่อ ${esc(nowStamp())}</p>`;
   if (!raw) {
-    h += `<div class="rk"><div><span>รายรับ</span><b>${esc(baht(R.inc))}</b></div><div><span>รายจ่าย</span><b>${esc(baht(R.exp))}</b></div><div><span>ออม/ลงทุน</span><b>${esc(baht(R.F.saved))}</b></div><div><span>คงเหลือ</span><b>${esc(baht(R.F.left))}</b></div></div>`;
-    const fr = flowRows(R.F); if (fr.length) h += '<h2>เงินไปไหนบ้าง</h2>' + tb(['รายการ', 'จำนวนเงิน'], fr.map(x => [x[0], x[1]]), [1]);
+    h += `<div class="rk"><div><span>รายรับ</span><b>${esc(baht(R.inc))}</b></div><div><span>รายจ่าย</span><b>${esc(baht(R.exp))}</b></div><div><span>ออม/ลงทุนเพิ่ม</span><b>${esc(baht(R.F.saved))}</b></div><div><span>คงเหลือ</span><b>${esc(baht(R.F.left))}</b></div></div>`;
+    const fr = [...flowRows(R.F), ...keptRows(R.K)]; if (fr.length) h += '<h2>เงินไปไหนบ้าง</h2>' + tb(['รายการ', 'จำนวนเงิน'], fr.map(x => [x[0], x[1]]), [1]);
     if (R.owe.length) h += '<h2>ให้ยืม ยังไม่ได้คืนตอนนี้</h2>' + tb(['ชื่อ', 'ค้างอยู่'], R.owe.map(o => [o.name, o.left]), [1]);
     if (R.mo.length > 1) h += '<h2>รายเดือน</h2>' + tb(moHead, R.mo, [1, 2, 3, 4, 5]);
     h += '<h2>รายจ่ายตามหมวด</h2>' + (groupCats(R.ec, T_EXP).map(o => barRows([[o.name, o.v]], R.exp, '#e8452c') + (o.subs.length ? `<div class="rsub">${barRows(o.subs, R.exp, '#f2a093')}</div>` : '')).join('') || '<p>ไม่มี</p>');
@@ -3126,8 +3168,10 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.24.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.24.3', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.24.3', '27 ธ.ค. 2569', ['รายการล่าสุดในหน้าแรกแบ่งตามวันเหมือนหน้าประวัติ มีวันที่ วันในสัปดาห์ เวลา และยอดของวัน']],
+  ['0.24.2', '27 ธ.ค. 2569', ['ช่องเงินออมในหน้าสรุปโชว์เงินออมทั้งหมด ตรงกับกราฟสะสม ทั้งรายเดือน ทั้งปี และทั้งหมด', 'แยกให้เห็นว่าเป็นเงินเก่ายกมาเท่าไร และเก็บเพิ่มในช่วงนี้เท่าไร เงินเก่าไม่ทำให้คงเหลือลดลง', 'แตะหมวดในหน้าสรุปเพื่อดูรายการข้างใน ทั้งหมวดในกลุ่มและหมวดเดี่ยว แล้วแตะรายการเพื่อแก้ได้เลย']],
   ['0.24.1', '27 ธ.ค. 2569', ['สีเส้นของไอคอนมินิมอลมีสีดำแยกจากสีขาวแล้ว และมีปุ่ม “อัตโนมัติ” ให้แอปเลือกสีที่อ่านง่ายให้', 'ลบกระเป๋าแล้วสร้างใหม่ด้วยชื่อเดิมได้', 'ลบกระเป๋าแล้ว เป้าหมายออมที่ผูกไว้หยุดนับยอดของกระเป๋านั้น และบอกให้เลือกกระเป๋าใหม่']],
   ['0.24.0', '27 ธ.ค. 2569', ['กดฟันเฟืองบนการ์ดแล้วเข้าหน้าปรับแต่งเลย ไม่มีรายการเลือกประเภทเด้งขึ้นมาเอง', 'การ์ดออมและลงทุนโชว์เงินต้น ดอกเบี้ยหรือกำไร/ขาดทุน และเงินที่ใส่เพิ่มเดือนนี้ เลือกตัวเลขเองได้ที่ฟันเฟือง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนได้จากปุ่มบนการ์ดหน้าแรก', 'รูปลูกตาข้างยอดเงิน แตะเพื่อซ่อนหรือแสดงตัวเลข ทั้งการ์ดกระเป๋าและบัญชี 2 คน', 'ปรับยอดกระเป๋าออมและลงทุน ใส่แค่ยอดจริง แอปคิดส่วนต่างให้และนับเป็นเงินที่มีอยู่ก่อนแล้ว ไม่เป็นรายรับ รวมถึงรายการที่เคยปรับไว้', 'หน้าสรุปบอกเงินออมและเงินลงทุนที่มีตอนนี้']],
   ['0.23.0', '27 ธ.ค. 2569', ['แยกเงินออมและลงทุนออกจากรายจ่าย: โอนเข้ากระเป๋าประเภทออมหรือลงทุน แล้วหน้าสรุปนับเป็นยอดออมให้เอง', 'ให้ยืมและได้คืน อยู่ในปุ่ม “โอน” ใส่ชื่อคน ดูได้ว่าใครยังค้างเท่าไร ไม่นับเป็นรายรับรายจ่าย', 'หน้าสรุปบอกรายรับจริง เงินที่ใช้ได้จริง และออมไปกี่ % ของรายรับ', 'กราฟแท่ง 12 เดือน แยก 4 สี รายรับ รายจ่าย ออม ลงทุน แตะเดือนเพื่อดูตัวเลข', 'แท่งรายรับบอกส่วนที่ให้ยืม (สีเขียวอ่อน) และเงินที่ได้คืน (สีเขียวเข้ม) แยกจากรายรับจริง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนของกระเป๋าออมและลงทุนได้ แยกจากเงินต้น และขาดทุนไม่นับเป็นรายจ่าย', 'หน้าสรุปเพิ่มช่อง “ทั้งหมด” ดูยอดรวมตั้งแต่รายการแรก พร้อมกราฟรายปี', 'กราฟเงินออมและลงทุนสะสมทั้งปี แยกคนละเส้น เริ่มจากยอดที่ยกมา', 'ตั้งงบรายปีได้ในหน้าสรุปแบบทั้งปี หมวดที่ไม่ได้ตั้งใช้งบเดือน × 12 ให้เอง', 'สร้างกระเป๋าใหม่ได้จากหน้าโอน และเปลี่ยนประเภทกระเป๋าเดิมได้ที่ฟันเฟืองบนบัตร']],

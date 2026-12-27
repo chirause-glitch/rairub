@@ -846,7 +846,12 @@ button.cpcustom{border:0;padding:0;width:44px;height:44px}
 .cgrp[open]>summary .bl span::after{transform:rotate(90deg)}
 .csub{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .csub span+span::before{content:" · "}
-.cgrp>div.crow{margin-left:22px}
+.cgrp>.ccat{margin-left:22px}
+.ctxs{margin:0 0 6px 50px;border-left:2px solid var(--line)}
+.ctx{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 0 6px 12px;border:0;background:none;color:inherit;text-align:left}
+.ctx+.ctx{border-top:1px solid var(--line)}.ctx .mid{flex:1;min-width:0}
+.ctx b{display:block;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctx small{display:block;color:var(--mut);font-size:12px}.ctx .amt{font-size:14px;font-weight:600;white-space:nowrap}
 #report .rsub{padding-left:16px;font-size:.92em}
 .gedit{display:block;width:100%;min-height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--mut);font-size:13px;text-align:center;text-decoration:underline}
 .gmem{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -952,6 +957,7 @@ dialog.ask form{gap:14px}dialog.ask .dact .btn{flex:1}
 /* 0.23: ออม ลงทุน ให้ยืม */
 :root{--sv:light-dark(#1e90ff,#4f9bff);--iv:light-dark(#8b2be2,#9b3cf0);--np:light-dark(#12b76a,#25c98a);--nn:light-dark(#d92d3a,#e5484d)}
 .svc{color:light-dark(#1463d8,#4f9bff)}
+.kpis small{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;margin-top:3px;font-size:12px;color:var(--mut)}.kpis small span{display:inline}.kpis em{font-style:normal;font-variant-numeric:tabular-nums}
 .kpis.four{grid-template-columns:repeat(2,minmax(0,1fr))}
 .flow{margin-top:8px}
 .frow{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:8px;align-items:baseline;width:100%;padding:8px 0;font-size:14px;text-align:left}
