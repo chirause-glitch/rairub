@@ -703,7 +703,6 @@ function itemHtml(t, pend){
   const sub = [isTrf || isAdj ? '' : t.wallet, t.note, isAdj ? t.wallet : ''].filter(Boolean).join(' · ');
   return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="${tint(color)}">${loan?iconHtml(t.type===T_LEND?'li:hand-coins':'li:undo-2'):isTrf?'⇄':isAdj?'±':loss?iconHtml('li:trending-down'):catIcon(t.cat, t.type)}</i><span class="mid"><b>${loan ? `${t.type} · <span data-raw>${esc(t.cat)}</span>` : esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small></span><span class="amt ${sign}">${esc(amt)}</span></button>`;
 }
-function itemsHtml(list){ const p = pendingIds(); return list.map(t => itemHtml(t, p)).join(''); }
 function resetForm(){
   S.editing = null; $('amount').value = ''; $('note').value = ''; $('date').value = today(); $('time').value = ''; S.cat = ''; S.person = ''; updateAmt();
 }
@@ -1334,6 +1333,19 @@ function renderCal(){
   }
   $('cal').innerHTML = h;
 }
+// รายการแบบแบ่งวัน (หัววัน วันในสัปดาห์ ยอดของวัน และเวลา) ใช้ทั้งหน้าประวัติและรายการล่าสุด
+// list เรียงใหม่ไปเก่าแล้ว max = โชว์กี่รายการ ยอดที่หัววันคิดจากทุกรายการของวันนั้นเสมอ
+function daysHtml(list, max = Infinity){
+  const p = pendingIds(); const days = new Map();
+  list.slice(0, max).forEach(t => { if (!days.has(t.date)) days.set(t.date, []); days.get(t.date).push(t); });
+  return [...days].map(([d, ts]) => {
+    const all = list.filter(t => t.date === d);
+    const exp = all.filter(t => t.type === T_EXP).reduce((a,t) => a + t.amount, 0);
+    const inc = all.filter(t => t.type === T_INC).reduce((a,t) => a + t.amount, 0);
+    const [y,m,dd] = d.split('-').map(Number), wd = WD[new Date(y,m-1,dd).getDay()];
+    return `<div class="day"><div class="dayhead"><b>${esc(dm(dd, m))}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(txTime(t))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
+  }).join('');
+}
 function renderHistory(){
   $('histLbl').textContent = monthLabel(S.month);
   if (S.histDay && !S.histDay.startsWith(S.month)) S.histDay = '';
@@ -1345,14 +1357,7 @@ function renderHistory(){
   const q = $('search').value.trim().toLowerCase();
   const list = sortTx(liveTx().filter(t => t.date.startsWith(S.histDay || S.month) && (!q || [t.cat,t.wallet,t.toWallet,t.note,t.type].join(' ').toLowerCase().includes(q))));
   if (!list.length) { $('historyList').innerHTML = `<div class="empty">ไม่มีรายการใน${S.histDay ? 'วันนี้' : 'เดือนนี้'}</div>`; return; }
-  const p = pendingIds(); const days = new Map();
-  list.forEach(t => { if (!days.has(t.date)) days.set(t.date, []); days.get(t.date).push(t); });
-  $('historyList').innerHTML = [...days].map(([d, ts]) => {
-    const exp = ts.filter(t => t.type === T_EXP).reduce((a,t) => a + t.amount, 0);
-    const inc = ts.filter(t => t.type === T_INC).reduce((a,t) => a + t.amount, 0);
-    const [y,m,dd] = d.split('-').map(Number), wd = WD[new Date(y,m-1,dd).getDay()];
-    return `<div class="day"><div class="dayhead"><b>${esc(dm(dd, m))}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(txTime(t))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
-  }).join('');
+  $('historyList').innerHTML = daysHtml(list);
 }
 
 /* ---------- UI: หน้าแรก ---------- */
@@ -1428,9 +1433,9 @@ function renderHome(){
   $('homeLoans').innerHTML = (ow.length ? `<button type="button" class="loanrow" ${ow.length === 1 ? `data-loan="${esc(ow[0].name)}"` : 'data-loans="1"'}><i class="ic" style="${tint('#6b4fd8')}">${iconHtml('li:hand-coins')}</i><span class="mid"><b>ให้ยืม ยังไม่ได้คืน</b><small data-raw>${esc(ow.map(o => o.name).join(', '))}</small></span><b>${esc(baht(sumLeft(ow)))}</b><em>›</em></button>` : '');
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
   $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
-  const recent = liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)).sort((a, b) => s(b.createdAt).localeCompare(s(a.createdAt)) || b.date.localeCompare(a.date)).slice(0, 8);
+  const recent = sortTx(liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)));
   renderAsk();
-  $('homeList').innerHTML = recent.length ? itemsHtml(recent) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + เพื่อเริ่มบันทึก</div>';
+  $('homeList').innerHTML = recent.length ? daysHtml(recent, 8) : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + เพื่อเริ่มบันทึก</div>';
 }
 /* ---------- ถามผู้ช่วย Gemini ที่หน้าแรก ---------- */
 // ส่งไปเฉพาะตัวเลขสรุป (รายเดือน รายหมวด กระเป๋า งบ) ไม่ส่งรายการทีละรายการ
@@ -3163,8 +3168,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.24.2', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.24.3', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.24.3', '27 ธ.ค. 2569', ['รายการล่าสุดในหน้าแรกแบ่งตามวันเหมือนหน้าประวัติ มีวันที่ วันในสัปดาห์ เวลา และยอดของวัน']],
   ['0.24.2', '27 ธ.ค. 2569', ['ช่องเงินออมในหน้าสรุปโชว์เงินออมทั้งหมด ตรงกับกราฟสะสม ทั้งรายเดือน ทั้งปี และทั้งหมด', 'แยกให้เห็นว่าเป็นเงินเก่ายกมาเท่าไร และเก็บเพิ่มในช่วงนี้เท่าไร เงินเก่าไม่ทำให้คงเหลือลดลง', 'แตะหมวดในหน้าสรุปเพื่อดูรายการข้างใน ทั้งหมวดในกลุ่มและหมวดเดี่ยว แล้วแตะรายการเพื่อแก้ได้เลย']],
   ['0.24.1', '27 ธ.ค. 2569', ['สีเส้นของไอคอนมินิมอลมีสีดำแยกจากสีขาวแล้ว และมีปุ่ม “อัตโนมัติ” ให้แอปเลือกสีที่อ่านง่ายให้', 'ลบกระเป๋าแล้วสร้างใหม่ด้วยชื่อเดิมได้', 'ลบกระเป๋าแล้ว เป้าหมายออมที่ผูกไว้หยุดนับยอดของกระเป๋านั้น และบอกให้เลือกกระเป๋าใหม่']],
   ['0.24.0', '27 ธ.ค. 2569', ['กดฟันเฟืองบนการ์ดแล้วเข้าหน้าปรับแต่งเลย ไม่มีรายการเลือกประเภทเด้งขึ้นมาเอง', 'การ์ดออมและลงทุนโชว์เงินต้น ดอกเบี้ยหรือกำไร/ขาดทุน และเงินที่ใส่เพิ่มเดือนนี้ เลือกตัวเลขเองได้ที่ฟันเฟือง', 'บันทึกกำไร ดอกเบี้ย หรือขาดทุนได้จากปุ่มบนการ์ดหน้าแรก', 'รูปลูกตาข้างยอดเงิน แตะเพื่อซ่อนหรือแสดงตัวเลข ทั้งการ์ดกระเป๋าและบัญชี 2 คน', 'ปรับยอดกระเป๋าออมและลงทุน ใส่แค่ยอดจริง แอปคิดส่วนต่างให้และนับเป็นเงินที่มีอยู่ก่อนแล้ว ไม่เป็นรายรับ รวมถึงรายการที่เคยปรับไว้', 'หน้าสรุปบอกเงินออมและเงินลงทุนที่มีตอนนี้']],
