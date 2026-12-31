@@ -2063,6 +2063,8 @@ Object.assign(DICT.zh, {
 });
 Object.assign(DICT.en, {"ในบัญชี": "In account", "กันไว้จ่ายบัตร": "set aside for card", "กันเงินไว้จ่ายบัตรแล้ว": "Card money set aside", "รูดบัตรเครดิตแล้ว ยอดบนการ์ดของกระเป๋าที่ใช้จ่ายบัตรลดทันที พร้อมบอกยอดจริงในบัญชีและเงินที่กันไว้ จ่ายบิลแล้วไม่ลดซ้ำ": "Spending on a credit card now lowers the figure on the paying wallet at once, with the real balance and the amount set aside shown; paying the bill does not lower it again"});
 Object.assign(DICT.zh, {"ในบัญชี": "账户余额", "กันไว้จ่ายบัตร": "预留还卡", "กันเงินไว้จ่ายบัตรแล้ว": "已预留还卡金额", "รูดบัตรเครดิตแล้ว ยอดบนการ์ดของกระเป๋าที่ใช้จ่ายบัตรลดทันที พร้อมบอกยอดจริงในบัญชีและเงินที่กันไว้ จ่ายบิลแล้วไม่ลดซ้ำ": "刷信用卡后，还款钱包卡片上的金额立即减少，并显示实际余额和预留金额；还款时不会重复扣减"});
+Object.assign(DICT.en, {"การ์ดบัตรเครดิตมีตัวเลข 3 ช่องแถวกลาง และปุ่มตั้งวงเงินและรอบบิลอยู่แถวล่างตลอด เมื่อมีกระเป๋าออมหรือลงทุน": "The credit card shows its 3 figures in the middle row and always keeps the limit and billing button at the bottom when you have a savings or investment wallet"});
+Object.assign(DICT.zh, {"การ์ดบัตรเครดิตมีตัวเลข 3 ช่องแถวกลาง และปุ่มตั้งวงเงินและรอบบิลอยู่แถวล่างตลอด เมื่อมีกระเป๋าออมหรือลงทุน": "有储蓄或投资钱包时，信用卡中间一行显示 3 个数字，底部始终保留额度和账单日按钮"});
 const dict = DICT[LANG] || null;
 const TH = /[฀-๿]/;
 const RUN = /[฀-๿][฀-๿A-Za-z –—\/()…“”.,!?:%0-9-]*[฀-๿A-Za-z)…”]|[฀-๿]/g;
