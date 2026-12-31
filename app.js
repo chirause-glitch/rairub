@@ -3081,11 +3081,28 @@ function setChatPoll(){
 }
 
 /* ---------- UI: สรุป ---------- */
-function bars(map, color){
-  const arr = [...map].filter(([,v]) => v).sort((a,b) => Math.abs(b[1]) - Math.abs(a[1]));
-  if (!arr.length) return '<div class="empty">ไม่มีข้อมูล</div>';
-  const max = Math.max(...arr.map(([,v]) => Math.abs(v)));
-  return arr.map(([k,v]) => `<div class="bar"><div class="bl"><span>${esc(k)}</span><span>${esc(baht(v))}</span></div><div class="track"><div class="fill" style="width:${(Math.abs(v)/max*100).toFixed(1)}%;background:${esc(typeof color === 'function' ? color(k,v) : color)}"></div></div></div>`).join('');
+// ตามกระเป๋า: รายรับและรายจ่ายแยกแถบ (สีและสเกลเดียวกัน) แถวรวมจึงเท่ากับตัวเลขในกราฟ
+// เงินที่ไม่ใช่รายรับรายจ่าย (โอน ให้ยืม ปรับยอด) เป็นบรรทัดเล็ก
+const WAL_MOVES = [['tin', 'โอนเข้า', 1], ['tout', 'โอนออก', -1], ['back', 'ได้คืน', 1], ['lend', 'ให้ยืม', -1], ['loss', 'ขาดทุน', -1], ['adj', 'ปรับยอด', 1]];
+function walFlows(ts){
+  const m = new Map(), add = (w, k, v) => { if (!m.has(w)) m.set(w, { inc: 0, exp: 0, tin: 0, tout: 0, back: 0, lend: 0, loss: 0, adj: 0 }); m.get(w)[k] += v; };
+  const key = { [T_INC]: 'inc', [T_EXP]: 'exp', [T_BACK]: 'back', [T_LEND]: 'lend', [T_LOSS]: 'loss', [T_ADJ]: 'adj' };
+  ts.forEach(t => {
+    if (isOldMoney(t)) return; // เงินเดิม ไม่ใช่เงินเข้าของช่วงนี้
+    if (t.type === T_TRF) { add(t.wallet, 'tout', t.amount); add(t.toWallet, 'tin', t.amount); }
+    else if (key[t.type]) add(t.wallet, key[t.type], t.amount);
+  });
+  return [...m].map(([name, o]) => { for (const k in o) o[k] = Math.round(o[k] * 100) / 100;
+    return { name, ...o, net: Math.round((o.inc - o.exp + WAL_MOVES.reduce((a, [k, , sg]) => a + sg * o[k], 0)) * 100) / 100 }; })
+    .filter(o => o.inc || o.exp || WAL_MOVES.some(([k]) => o[k])).sort((a, b) => b.inc + b.exp - a.inc - a.exp || Math.abs(b.net) - Math.abs(a.net));
+}
+function walFlowHtml(ts, F){
+  const list = walFlows(ts); if (!list.length) return '<div class="empty">ไม่มีข้อมูล</div>';
+  const max = Math.max(1, ...list.flatMap(o => [o.inc, o.exp]));
+  const line = (c, n, v) => v ? `<div class="wfl ${c}"><span>${n}</span><i><b style="width:${(v / max * 100).toFixed(1)}%"></b></i><em>${esc(baht(v))}</em></div>` : '';
+  return list.map(o => { const mv = WAL_MOVES.filter(([k]) => o[k]).map(([k, n, sg]) => `<span><span>${n}</span> ${esc(signed(sg * o[k]))}</span>`).join('');
+    return `<div class="bar wf"><div class="bl"><span>${esc(o.name)}</span><span class="wnet"><small>สุทธิ</small> ${esc(signed(o.net))}</span></div>${line('inc', 'รายรับ', o.inc)}${line('exp', 'รายจ่าย', o.exp)}${mv ? `<div class="wmv">${mv}</div>` : ''}</div>`; }).join('')
+    + `<div class="bar wf wsum"><b>รวมทุกกระเป๋า</b><div class="wtot"><div><span>รายรับ</span><b class="inc">${esc(baht(F.inc))}</b></div><div><span>รายจ่าย</span><b class="exp">${esc(baht(F.exp))}</b></div></div></div>`;
 }
 // โดนัทตามหมวด: แสดง 5 หมวดใหญ่ ที่เหลือรวมเป็น "อื่นๆ" สีตามหมวดเดิมเสมอ
 const OTHER = 'หมวดอื่นรวมกัน';
@@ -3298,15 +3315,11 @@ function renderSummary(){
   $('budgetSec').hidden = all;
   $('budgetTitle').textContent = whole ? 'งบประมาณทั้งปี' : 'งบประมาณเดือนนี้';
   const ts = liveTx().filter(t => { const m = t.date.slice(0, 7); return m >= R.from && m <= R.to; });
-  const F = flows(ts), ec = new Map(), ic = new Map(), wc = new Map();
+  const F = flows(ts), ec = new Map(), ic = new Map();
   const addm = (m,k,v) => m.set(k, (m.get(k)||0) + v);
   ts.forEach(t => {
-    if (isOldMoney(t)) return; // เงินเดิม ไม่ใช่เงินเข้าของช่วงนี้
-    if (t.type === T_EXP) { addm(ec, t.cat, t.amount); addm(wc, t.wallet, -t.amount); }
-    else if (t.type === T_INC) { addm(ic, t.cat, t.amount); addm(wc, t.wallet, t.amount); }
-    else if (t.type === T_TRF) { addm(wc, t.wallet, -t.amount); addm(wc, t.toWallet, t.amount); }
-    else if (t.type === T_ADJ || t.type === T_BACK) addm(wc, t.wallet, t.amount);
-    else if (t.type === T_LEND || t.type === T_LOSS) addm(wc, t.wallet, -t.amount);
+    if (t.type === T_EXP) addm(ec, t.cat, t.amount);
+    else if (t.type === T_INC) addm(ic, t.cat, t.amount);
   });
   const K = stash(R.from + '-01', R.to + '-31'), sub = (n, v) => `<small><span>${n}</span>${v == null ? '' : ` <em>${esc(v)}</em>`}</small>`;
   const kSub = K.old || K.add || K.loss ? sub('เงินเก่ายกมา', baht(K.old)) + sub(all ? 'เก็บเพิ่ม' : whole ? 'เก็บเพิ่มปีนี้' : 'เก็บเพิ่มเดือนนี้', signed(K.add)) + (K.loss ? sub('ขาดทุน', baht(-K.loss)) : '') : '';
@@ -3317,7 +3330,7 @@ function renderSummary(){
   $('incBars').innerHTML = donut(ic, T_INC);
   bindGroups($('expBars')); bindGroups($('incBars'));
   renderGrow(); renderNet();
-  $('walBars').innerHTML = bars(wc, (k,v) => v < 0 ? '#e8452c' : '#1f9d6b');
+  $('walBars').innerHTML = walFlowHtml(ts, F);
 }
 
 /* ---------- ส่งออก Excel / PDF ---------- */
@@ -3531,8 +3544,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.26.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.26.2', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.26.2', '1 ม.ค. 2570', ['ส่วน “ตามกระเป๋า” ในหน้าสรุปบอกรายรับและรายจ่ายของแต่ละกระเป๋า พร้อมยอดรวมที่ตรงกับกราฟ', 'เงินโอนและเงินจ่ายบิลบัตรแยกเป็นบรรทัดเล็ก ไม่ปนกับรายรับรายจ่าย']],
   ['0.26.1', '1 ม.ค. 2570', ['หลอดวงเงินบนการ์ดบัตรเครดิตเต็มตั้งแต่แรก แล้วลดลงตามที่ใช้ ฝั่งขวาบอกวงเงินเต็ม', 'คำว่า “วงเงินเหลือ” ย้ายจากข้างชื่อบัตรมาอยู่เหนือจำนวนเงิน']],
   ['0.26.0', '1 ม.ค. 2570', ['รายการล่าสุดในหน้าแรกแสดงทุกกระเป๋า 10 รายการ ไม่เปลี่ยนตามการ์ดที่เลือก', 'รูดบัตรเครดิตแล้ว ยอดบนการ์ดของกระเป๋าที่ใช้จ่ายบัตรลดทันที พร้อมบอกยอดจริงในบัญชีและเงินที่กันไว้ จ่ายบิลแล้วไม่ลดซ้ำ', 'ตั้งให้บัตรเครดิตหักเงินจากบัญชีเองเมื่อถึงวันจ่ายได้ เลือกบัญชีได้ และเงินไม่พอจะเตือนแทน', 'การ์ดบัตรเครดิตมีตัวเลข 3 ช่องแถวกลาง และปุ่มตั้งวงเงินและรอบบิลอยู่แถวล่างตลอด เมื่อมีกระเป๋าออมหรือลงทุน', 'แก้ตัวเลขบนการ์ดบัตรเครดิตที่เลือกแล้วไม่ขึ้น ครบ 3 ตัวแล้วแตะตัวใหม่จะแทนตัวเก่าให้']],
   ['0.25.1', '31 ธ.ค. 2569', ['การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย', 'เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก', 'แถวเตือนจ่ายบัตรและบัญชี 2 คนในหน้าแรกเว้นระยะเท่ากัน ไม่ชิดติดกันแล้ว', 'แถบแจ้งเตือนใหม่ มีน้องจากการ์ดกับกระดิ่ง นับวันถอยหลังให้ และเปลี่ยนสีตามความด่วน เหลืองใกล้ถึง ส้มวันนี้ แดงเลยกำหนด', 'แถบแจ้งเตือนเลื่อนเองและปัดเองได้ มีประกายวิบวับ เตือนเพิ่มเรื่องงบใกล้หมด (ใช้ถึง 80%) รายการประจำใกล้ถึง และเงินไม่พอจ่ายบิลบัตร', 'เปิดแอปค้างข้ามเที่ยงคืน การเตือนและรายการประจำของวันใหม่อัปเดตเอง', 'เอาแถว “ให้ยืม ยังไม่ได้คืน” ออกจากหน้าแรก ยังดูได้ที่หน้ากระเป๋า']],
