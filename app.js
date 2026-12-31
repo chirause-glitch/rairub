@@ -1544,29 +1544,78 @@ function creditSlide(w, v, p, cf){
 }
 const dueText = c => c.late ? `<span>เลยวันจ่ายแล้ว</span> ${esc(shortDay(c.due))}` : `<span>จ่ายภายใน</span> ${esc(shortDay(c.due))}`;
 /* แถบแจ้งเตือนใต้การ์ด: เพิ่มเรื่องใหม่ได้ที่ notices() โดยคืน
-   { days: อีกกี่วัน (0 = วันนี้, ติดลบ = เลยมาแล้ว), pic: ชื่อรูปใน icons/fe, title, sub: HTML, attr: data-* ที่เปิดตอนแตะ, val: ค่าปุ่มในหน้าต่างเตือน }
-   สีและตัวนับวันมาจาก days เอง: ใกล้ถึง = เหลือง, วันนี้ = ส้ม, เลยกำหนด = แดง */
+   { lv: 'late' แดง | 'now' ส้ม | 'soon' เหลือง, days: อีกกี่วัน (0 = วันนี้, ติดลบ = เลยมาแล้ว) หรือ badge: ข้อความแทนวัน,
+     pic: ชื่อรูปใน icons/fe, mark: รูปเล็กมุมขวา, title, sub: HTML, attr: data-* ที่เปิดตอนแตะ, val: ค่าปุ่มในหน้าต่างเตือน (มีเฉพาะบิลบัตร) }
+   ในแถบเรียงแดง ส้ม เหลือง เรื่องที่ใส่ก่อนใน notices() อยู่ก่อน */
 const NT_WORDS = { th: ['อีก', 'วัน', 'เลย', 'วันนี้'], en: ['in', 'days', 'late', 'Today'], zh: ['还有', '天', '逾期', '今天'] }[I18.LANG] || ['in', 'days', 'late', 'Today'];
-const daysTo = d => Math.round((Date.parse(d) - Date.parse(today())) / 864e5);
+const daysTo = d => Math.round((Date.parse(d) - Date.parse(today())) / 864e5), dayLv = n => n < 0 ? 'late' : n ? 'soon' : 'now';
+const NT_LV = { late: 0, now: 1, soon: 2 }, NT_MAX = 8, NT_BUDGET = 80; // เตือนงบเมื่อใช้ถึงกี่ %
 function notices(b = balances()){
-  return dueBills(freeMoney(b).cards).map(([w, c]) => { const cf = cardCfg(w.id), days = daysTo(c.due);
-    return { days, pic: cardPet(w.id, cf), title: `<span>จ่ายบิล</span> <span data-raw>${esc(cf.label || w.name)}</span>`,
-      sub: `<b>${cf.hide ? '฿ ••••' : esc(baht(c.bill))}</b> <span>${days < 0 ? 'ครบกำหนด' : 'ภายใน'}</span> ${esc(shortDay(c.due))}`, attr: `data-paycard="${esc(w.id)}"`, val: 'p:' + w.id }; }).sort((x, y) => x.days - y.days);
+  const cards = freeMoney(b).cards, hid = w => w && cardCfg(w.id).hide, m = (w, v) => hid(w) ? '฿ ••••' : esc(baht(v)), out = [];
+  // 1. บิลบัตรใกล้ถึงวันจ่าย
+  dueBills(cards).forEach(([w, c]) => { const days = daysTo(c.due);
+    out.push({ lv: dayLv(days), days, pic: cardPet(w.id, cardCfg(w.id)), title: `<span>จ่ายบิล</span> <span data-raw>${esc(cardCfg(w.id).label || w.name)}</span>`,
+      sub: `<b>${m(w, c.bill)}</b> <span>${days < 0 ? 'ครบกำหนด' : 'ภายใน'}</span> ${esc(shortDay(c.due))}`, attr: `data-paycard="${esc(w.id)}"`, val: 'p:' + w.id }); });
+  // 2. เงินในกระเป๋าที่ใช้จ่ายบิลไม่พอ (รวมบิลทุกใบที่จ่ายจากกระเป๋านั้น) รู้ตั้งแต่บิลออก
+  const need = new Map(); cards.filter(([, c]) => c.bill > 0).forEach(([w, c]) => { const n = payFrom(w), o = need.get(n) || { sum: 0, due: '' }; o.sum += c.bill; if (c.due && (!o.due || c.due < o.due)) o.due = c.due; need.set(n, o); });
+  need.forEach((o, n) => { const w = walletList().find(x => x.name === n), miss = Math.round((o.sum - (b.get(n) || 0)) * 100) / 100; if (!w || miss <= 0) return;
+    const days = o.due ? daysTo(o.due) : null;
+    out.push({ lv: days !== null && days < 0 ? 'late' : 'now', days, badge: days === null ? '!' : '', pic: 'money-bag', mark: 'warning', title: 'เงินไม่พอจ่ายบิลบัตร', sub: `<span data-raw>${esc(n)}</span> <span>ขาดอีก</span> <b>${m(w, miss)}</b>`, attr: `data-topup="${esc(w.id)}" data-miss="${miss}"` }); });
+  // 3. รายการประจำใกล้ถึง 7 วัน (รอบสั้นอย่างรายสัปดาห์เตือนแค่วันก่อน รายวันไม่เตือน) รายรับไม่เตือน
+  const seen = new Set(); upcoming(7).forEach(({ rc, d }) => { if (seen.has(rc.id) || rc.type === T_INC) return; const days = daysTo(d), cyc = rc.unit === 'วัน' ? rc.every : rc.unit === 'สัปดาห์' ? rc.every * 7 : 30;
+    if (cyc < 7 || (cyc <= 7 && days > 1)) return; seen.add(rc.id);
+    out.push({ lv: 'soon', days, pic: 'spiral-calendar', title: `<span data-raw>${esc(rc.name)}</span>`, sub: `<b>${m(walletList().find(x => x.name === rc.wallet), rc.amount)}</b> <span>ถึงกำหนด</span> ${esc(shortDay(d))}`, attr: 'data-go="rec"' }); });
+  // 4. งบใกล้หมด: งบเดือน ถ้าหมวดนั้นไม่มีงบเดือนใช้งบปี
+  const ym = today().slice(0, 7), sm = spentBy(ym), sy = spentBy(ym.slice(0, 4)), left = daysTo(dayIn(+ym.slice(0, 4), +ym.slice(5) - 1, 31));
+  catList(T_EXP).map(c => { const yr = !c.budget, bud = c.budget || c.budgetY || 0; return { c, yr, bud, used: (yr ? sy : sm).get(c.name) || 0 }; }).filter(o => o.bud && o.used / o.bud * 100 >= NT_BUDGET).sort((x, y) => y.used / y.bud - x.used / x.bud)
+    .forEach(({ c, yr, bud, used }) => { const over = used > bud, full = used >= bud, v = Math.round(Math.abs(bud - used) * 100) / 100;
+      out.push({ lv: over ? 'late' : 'soon', badge: Math.floor(used / bud * 100) + '%', pic: 'money-with-wings', title: `<span>${over ? 'เกินงบ' : full ? 'งบหมดแล้ว' : 'งบใกล้หมด'}</span> <span>${esc(c.name)}</span>`,
+        sub: `<span>${over ? 'เกินมา' : 'ใช้ได้อีก'}</span> <b>${esc(baht(v))}</b>${yr ? ' · <span>งบปีนี้</span>' : left > 0 ? ` · <span data-raw>${I18.LANG === 'en' ? `${left} day${left === 1 ? '' : 's'} left` : `${NT_WORDS[0]} ${left} ${NT_WORDS[1]}`}</span>` : ''}`, attr: 'data-ntbudget="1"' }); });
+  return out.sort((x, y) => NT_LV[x.lv] - NT_LV[y.lv]).slice(0, NT_MAX);
 }
-// pick = ใช้ในหน้าต่าง (ปุ่มส่งค่า val) ไม่ใส่ = แถบในหน้าแรก
-const noticeHtml = (n, pick) => { const lv = n.days < 0 ? 'late' : n.days ? 'soon' : 'now', [pre, day, late, now] = NT_WORDS;
-  return `<button ${pick ? `value="${esc(n.val)}" formnovalidate` : `type="button" ${n.attr}`} class="notice ${lv}"><span class="npic">${n.pic ? `<img src="icons/fe/${esc(n.pic)}.webp" alt="" width="52" height="52"><img class="nbell" src="icons/fe/bell.webp" alt="" width="26" height="26">` : '<img class="nbell big" src="icons/fe/bell.webp" alt="" width="46" height="46">'}</span>
-    <span class="nmid"><b>${n.title}</b><small>${n.sub}</small></span><span class="nday" data-raw>${n.days ? `<small>${n.days < 0 ? late : pre}</small><b>${Math.abs(n.days)}</b><small>${day === 'days' && Math.abs(n.days) === 1 ? 'day' : day}</small>` : `<b class="nw">${now}</b>`}</span></button>`; };
-const NT_MAX = 2; // เกินนี้พับไว้ แตะเพื่อดูทั้งหมด
+const NT_STARS = '<i class="nstars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>';
+// pick = ใช้ในหน้าต่าง (ปุ่มส่งค่า val) ไม่ใส่ = แถบในหน้าแรก, dup = แผ่นซ้ำท้ายแถวให้เลื่อนวนได้
+const noticeHtml = (n, pick, dup) => { const [pre, day, late, now] = NT_WORDS, mark = n.mark || 'bell';
+  return `<button ${pick ? `value="${esc(n.val)}" formnovalidate` : `type="button" ${n.attr}`}${dup ? ' tabindex="-1" aria-hidden="true"' : ''} class="notice ${n.lv}">${NT_STARS}<span class="npic">${n.pic ? `<img src="icons/fe/${esc(n.pic)}.webp" alt="" width="52" height="52" draggable="false"><img class="nbell" src="icons/fe/${mark}.webp" alt="" width="26" height="26" draggable="false">` : '<img class="nbell big" src="icons/fe/bell.webp" alt="" width="46" height="46" draggable="false">'}</span>
+    <span class="nmid"><b>${n.title}</b><small>${n.sub}</small></span><span class="nday" data-raw>${n.badge ? `<b class="nw">${esc(n.badge)}</b>` : n.days ? `<small>${n.days < 0 ? late : pre}</small><b>${Math.abs(n.days)}</b><small>${day === 'days' && Math.abs(n.days) === 1 ? 'day' : day}</small>` : `<b class="nw">${now}</b>`}</span></button>`; };
+// แถบเลื่อน: ปัดเองได้ และเลื่อนเองทุก 4.5 วินาที แตะหรือปัดแล้วหยุดรอ 8 วินาที
+let ntAt = 0, ntHold = 0;
+const ntCar = () => $('homeNotices').querySelector('.ntcar'), ntStep = car => car.clientWidth + 10;
+function ntDots(){ $('homeNotices').querySelectorAll('.ntdots i').forEach((x, i) => x.classList.toggle('on', i === ntAt)); }
 function renderNotices(b){
-  const ns = notices(b), more = ns.length - NT_MAX, html = (S.ntAll ? ns : ns.slice(0, NT_MAX)).map(n => noticeHtml(n)).join('') + (more > 0 ? `<button type="button" class="nmore" data-ntall="1">${S.ntAll ? 'ย่อ' : `<span>ดูอีก</span> ${more} <span>เรื่อง</span>`}</button>` : '');
-  const el = $('homeNotices'); if (el._html !== html) { el._html = html; el.innerHTML = html; } // ไม่วาดซ้ำ ภาพเคลื่อนไหวจะได้ไม่สะดุด
+  const ns = notices(b), many = ns.length > 1, el = $('homeNotices');
+  const html = !ns.length ? '' : `<div class="ntcar">${ns.map(n => noticeHtml(n)).join('')}${many ? noticeHtml(ns[0], false, true) : ''}</div>${many ? `<div class="ntdots" aria-hidden="true">${ns.map(() => '<i></i>').join('')}</div>` : ''}`;
+  if (el._html === html) return; // ไม่วาดซ้ำ ภาพเคลื่อนไหวและตำแหน่งจะได้ไม่สะดุด
+  el._html = html; el.innerHTML = html; if (!many) { ntAt = 0; return; }
+  const car = ntCar(); let tm; ntAt = Math.min(ntAt, ns.length - 1); car.scrollLeft = ntAt * ntStep(car); ntDots();
+  car.addEventListener('scroll', () => { clearTimeout(tm); tm = setTimeout(() => { if (!car.clientWidth) return;
+    let i = Math.round(car.scrollLeft / ntStep(car)); if (i >= ns.length) { i = 0; car.scrollTo({ left: 0, behavior: 'instant' }); } ntAt = i; ntDots(); }, 100); }, { passive: true });
+  for (const ev of ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'focusin', 'pointermove']) car.addEventListener(ev, () => { ntHold = Date.now() + 8000; }, { passive: true });
+}
+// เปิดแอปค้างข้ามเที่ยงคืน: รายการประจำของวันใหม่ต้องลงเอง และการเตือนของวันเก่าต้องหายไป
+let curDay = today();
+async function dayCheck(){
+  const td = today(); if (td === curDay) return; const was = curDay; curDay = td;
+  if (S.month === was.slice(0, 7)) S.month = td.slice(0, 7);
+  if (S.mode === 'demo') await runRecurring(); else scheduleSync(0); // โหมด Google ลงรายการประจำหลังดึงชีตเสร็จ
+  renderAll(); setTimeout(billRemind, 800);
+}
+function ntTick(){
+  dayCheck();
+  const car = S.view === 'home' && !document.hidden && Date.now() > ntHold && !document.querySelector('dialog[open]') && !matchMedia('(prefers-reduced-motion:reduce)').matches && ntCar();
+  if (car && car.children.length > 1 && car.clientWidth) car.scrollTo({ left: (Math.round(car.scrollLeft / ntStep(car)) + 1) * ntStep(car), behavior: 'smooth' });
+}
+// เงินไม่พอจ่ายบิล: เปิดหน้าโอนเข้ากระเป๋านั้น ใส่ยอดที่ขาดให้ (มีกระเป๋าเดียว = บันทึกรายรับ)
+function openTopup(id, miss){
+  const w = S.wallets.get(id); if (!w) return; const b = balances(), from = walletList().filter(x => x.id !== id && !isCard(x)).sort((x, y) => (b.get(y.name) || 0) - (b.get(x.name) || 0))[0];
+  resetForm(); if (from) { S.type = T_TRF; S.wallet = from.name; S.toWallet = w.name; } else { S.type = T_INC; S.wallet = w.name; }
+  $('amount').value = String(miss); openEntry(); renderEntry();
 }
 // เปิดแอปแล้วใกล้ถึงวันจ่ายบัตร (7 วัน) หรือเลยกำหนด: เตือนวันละครั้ง ส่วนแถวในหน้าแรกอยู่จนกว่าจะจ่าย
 function billRemind(tries = 0){
   if (S.syncing && tries < 8) return setTimeout(() => billRemind(tries + 1), 1000); // รอซิงค์ก่อน เผื่อจ่ายจากเครื่องอื่นแล้ว
   const key = 'billRemind:' + curBookId(), td = today(); if (S.view !== 'home' || pendingJoin() || document.querySelector('dialog[open]') || localStorage.getItem(key) === td) return;
-  const ns = notices(); if (!ns.length) return; localStorage.setItem(key, td);
+  const ns = notices().filter(n => n.val); if (!ns.length) return; localStorage.setItem(key, td);
   dialog(`<h3>${ns.some(n => n.days < 0) ? 'เลยวันจ่ายบัตรแล้ว' : 'ใกล้ถึงวันจ่ายบัตร'}</h3>
     <div class="nlist">${ns.map(n => noticeHtml(n, true)).join('')}</div>
     <p>แตะบัตรเพื่อบันทึกว่าจ่ายแล้ว</p>
@@ -1676,8 +1725,6 @@ function renderHome(){
   $('homeShared').innerHTML = (sh.length ? `<div class="hshared${sh.length > 1 ? ' many' : ''}">${sh.map(shTile).join('')}</div>` : '');
   if (shPos) $('homeShared').querySelector('.hshared').scrollLeft = shPos;
   renderNotices(b);
-  const ow = owing();
-  $('homeLoans').innerHTML = (ow.length ? `<button type="button" class="loanrow" ${ow.length === 1 ? `data-loan="${esc(ow[0].name)}"` : 'data-loans="1"'}><i class="ic" style="${tint('#6b4fd8')}">${iconHtml('li:hand-coins')}</i><span class="mid"><b>ให้ยืม ยังไม่ได้คืน</b><small data-raw>${esc(ow.map(o => o.name).join(', '))}</small></span><b>${esc(baht(sumLeft(ow)))}</b><em>›</em></button>` : '');
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
   $('homeListTitle').textContent = wn ? 'รายการล่าสุดของ ' + wn : 'รายการล่าสุด';
   const recent = sortTx(liveTx().filter(t => t.status !== ST_WAIT && (!wn || t.wallet === wn || t.toWallet === wn)));
@@ -3431,7 +3478,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.25.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.25.1', '31 ธ.ค. 2569', ['การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย', 'เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก', 'แถวเตือนจ่ายบัตร บัญชี 2 คน และเงินให้ยืมในหน้าแรกเว้นระยะเท่ากัน ไม่ชิดติดกันแล้ว', 'แถบแจ้งเตือนใหม่ มีน้องจากการ์ดกับกระดิ่ง นับวันถอยหลังให้ และเปลี่ยนสีตามความด่วน เหลืองใกล้ถึง ส้มวันนี้ แดงเลยกำหนด']],
+  ['0.25.1', '31 ธ.ค. 2569', ['การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย', 'เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก', 'แถวเตือนจ่ายบัตรและบัญชี 2 คนในหน้าแรกเว้นระยะเท่ากัน ไม่ชิดติดกันแล้ว', 'แถบแจ้งเตือนใหม่ มีน้องจากการ์ดกับกระดิ่ง นับวันถอยหลังให้ และเปลี่ยนสีตามความด่วน เหลืองใกล้ถึง ส้มวันนี้ แดงเลยกำหนด', 'แถบแจ้งเตือนเลื่อนเองและปัดเองได้ มีประกายวิบวับ เตือนเพิ่มเรื่องงบใกล้หมด (ใช้ถึง 80%) รายการประจำใกล้ถึง และเงินไม่พอจ่ายบิลบัตร', 'เปิดแอปค้างข้ามเที่ยงคืน การเตือนและรายการประจำของวันใหม่อัปเดตเอง', 'เอาแถว “ให้ยืม ยังไม่ได้คืน” ออกจากหน้าแรก ยังดูได้ที่หน้ากระเป๋า']],
   ['0.25.0', '31 ธ.ค. 2569', ['บัตรเครดิตมีวงเงิน ซื้อของแล้ววงเงินลดลง จ่ายบิลแล้ววงเงินกลับมา', 'ตั้งวันตัดรอบและวันจ่ายของบัตรแต่ละใบ การ์ดบอกบิลที่ต้องจ่ายและยอดที่ไปอยู่รอบถัดไป', 'หน้าแรกบอก “เงินใช้ได้จริง” ที่หักยอดค้างบัตรแล้ว และแจ้งเตือนตอนเปิดแอปตั้งแต่ 7 วันก่อนวันจ่าย จนกว่าจะจ่าย', 'ปุ่ม “จ่ายบิลบัตร” ใส่ยอดให้เองและบันทึกเป็นการโอน ไม่นับเป็นรายจ่ายซ้ำ พิมพ์ว่า “จ่ายบิลบัตรเครดิต 3000” ก็ได้', 'ผ่อนด้วยบัตรเครดิต เลือกได้ 2–60 เดือน ทั้งแบบ 0% และมีดอกเบี้ย วงเงินลดเต็มราคาทันที ส่วนบิลและรายจ่ายขึ้นให้เองทีละงวดทุกเดือน พิมพ์ว่า “โทรศัพท์ 12000 ผ่อน 10 เดือน” ก็ได้', 'ถ้าเคยใส่วงเงินเป็นยอดเงินของกระเป๋าบัตร แอปย้ายให้ได้ที่ “ตั้งวงเงินและรอบบิล”']],
   ['0.24.3', '27 ธ.ค. 2569', ['รายการล่าสุดในหน้าแรกแบ่งตามวันเหมือนหน้าประวัติ มีวันที่ วันในสัปดาห์ เวลา และยอดของวัน']],
   ['0.24.2', '27 ธ.ค. 2569', ['ช่องเงินออมในหน้าสรุปโชว์เงินออมทั้งหมด ตรงกับกราฟสะสม ทั้งรายเดือน ทั้งปี และทั้งหมด', 'แยกให้เห็นว่าเป็นเงินเก่ายกมาเท่าไร และเก็บเพิ่มในช่วงนี้เท่าไร เงินเก่าไม่ทำให้คงเหลือลดลง', 'แตะหมวดในหน้าสรุปเพื่อดูรายการข้างใน ทั้งหมวดในกลุ่มและหมวดเดี่ยว แล้วแตะรายการเพื่อแก้ได้เลย']],
@@ -3771,7 +3818,7 @@ function bind(){
   $('carNext').onclick = () => homeGo(homePos() + 1);
   $('homeDots').onclick = e => { const d = e.target.closest('[data-hw]'); if (d) homeGo(+d.dataset.hw); };
   $('bookBtn').onclick = bookDialog;
-  window.addEventListener('resize', () => { const car = $('homeCar'); car.dataset.sig = ''; if (S.view === 'home') renderHome(); });
+  window.addEventListener('resize', () => { const car = $('homeCar'); car.dataset.sig = ''; $('homeNotices')._html = null; if (S.view === 'home') renderHome(); });
   $('btnBack').onclick = () => { if (S.view !== 'entry') { showView(backTarget(S.view) || 'home'); renderAll(); window.scrollTo(0,0); return; } if (S.editing) resetForm(); closeEntry(); };
   document.addEventListener('click', e => {
     const it = e.target.closest('[data-tx]'); if (it) return startEdit(it.dataset.tx);
@@ -3780,7 +3827,6 @@ function bind(){
     const go = e.target.closest('[data-go]'); if (go) { showView(go.dataset.go); renderBanners(); window.scrollTo(0,0); return; }
     const wa = e.target.closest('[data-wact]'); if (wa) return wa.dataset.wact === 'add' ? addWalletDialog() : orderWalletsDialog();
     const ln = e.target.closest('[data-loan]'); if (ln) return loanDialog(ln.dataset.loan);
-    if (e.target.closest('[data-loans]')) { showView('wallets', S.view); renderBanners(); $('loanHead').scrollIntoView(); return; }
     if (e.target.closest('[data-newgoal]')) return goalDialog(null);
     const ey = e.target.closest('[data-eye]'); if (ey) return toggleEye(ey.dataset.eye);
     const so = e.target.closest('[data-shopen]'); if (so) return openShared(so.dataset.shopen);
@@ -3791,7 +3837,8 @@ function bind(){
     const gl = e.target.closest('[data-goal]'); if (gl) return goalDialog(gl.dataset.goal);
     const rb = e.target.closest('[data-ret]'); if (rb) return retDialog(rb.dataset.ret, null, rb.dataset.pl);
     const il = e.target.closest('[data-insts]'); if (il) return instListDialog(il.dataset.insts);
-    if (e.target.closest('[data-ntall]')) { S.ntAll = !S.ntAll; return renderNotices(); }
+    const tu = e.target.closest('[data-topup]'); if (tu) return openTopup(tu.dataset.topup, +tu.dataset.miss);
+    if (e.target.closest('[data-ntbudget]')) { S.month = today().slice(0, 7); S.sumKind = SUM_KINDS[0][0]; showView('summary'); renderSummary(); window.scrollTo(0, 0); return; }
     const pc = e.target.closest('[data-paycard]'); if (pc) return payCardDialog(pc.dataset.paycard);
     const ct = e.target.closest('[data-cardset]'); if (ct) return cardSetupDialog(ct.dataset.cardset);
     const adj = e.target.closest('[data-adj]'); if (adj) return adjustDialog(adj.dataset.adj);
@@ -3834,7 +3881,7 @@ function bind(){
   $('dlg').addEventListener('close', () => { document.documentElement.classList.remove('modal'); const cb = dlgCb; dlgCb = null; const v = $('dlg').returnValue; if (cb) cb(v, $('dlgForm')); });
   window.addEventListener('online', () => { renderBadge(); renderBanners(); scheduleSync(0); });
   window.addEventListener('offline', () => { renderBadge(); renderBanners(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; scheduleSync(0); if (S.view === 'home') renderHome(); setTimeout(billRemind, 800); }); // เปิดแอปค้างข้ามวัน: งวดผ่อนและบิลของวันใหม่ต้องขึ้น
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; scheduleSync(0); if (today() !== curDay) dayCheck(); else setTimeout(billRemind, 800); }); // เปิดแอปค้างข้ามวัน: งวดผ่อนและบิลของวันใหม่ต้องขึ้น
   setInterval(() => { if (document.visibilityState === 'visible' && (S.queue.length || Date.now() - S.lastSync > 120000)) scheduleSync(0); }, 60000);
 }
 async function enterLocal(){
@@ -3852,7 +3899,7 @@ function netPick(e){
 function enterApp(){
   $('login').hidden = true; $('app').hidden = false;
   resetForm(); const backTo = sessionStorage.getItem('reopen'); sessionStorage.removeItem('reopen'); showView(backTo === 'settings' ? 'settings' : 'home'); renderAll(); if (S.mode === 'demo') runRecurring(); scheduleSync(0);
-  setTimeout(billRemind, 1500);
+  setTimeout(billRemind, 1500); setInterval(ntTick, 4500);
   if (pendingJoin() && (S.mode !== 'google' || !auth.token())) handleJoin();
 }
 

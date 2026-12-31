@@ -1067,9 +1067,7 @@ dialog h3:focus{outline:none}
 .homehero.card-custom.light .ccset{background:#0b143318}
 /* หน้าแรกใต้การ์ด: แถวเตือนบัตร บัญชี 2 คน เงินให้ยืม และผู้ช่วย ห่างเท่ากัน 14px (กล่องที่ว่างไม่กินที่) */
 .hdots{margin-bottom:0}
-#homeNotices:not(:empty),#homeShared:not(:empty),#homeLoans:not(:empty){margin-top:14px}
-#homeNotices{display:grid;gap:10px}#homeNotices:empty{display:none}
-#homeLoans .loanrow{margin-top:0}
+#homeNotices:not(:empty),#homeShared:not(:empty){margin-top:14px}
 #homeShared .hshared{margin:0;padding-bottom:0}
 #askBox{margin-top:14px}
 /* แถบแจ้งเตือน: สีสดเหมือนกันทุกธีม ให้สะดุดตา ข้อความเข้ม/ขาวตามพื้น */
@@ -1083,9 +1081,21 @@ dialog h3:focus{outline:none}
 .notice.now .nbell{animation-duration:2.6s}.notice.late .nbell{animation-duration:1.8s}
 .nmid{flex:1;min-width:0}.nmid>b{display:block;font-size:17px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nmid>small{display:block;font-size:14px;line-height:1.4}.nmid span{display:inline}
 .nday{flex:none;min-width:58px;padding:5px 8px;border-radius:14px;background:var(--nc);text-align:center;line-height:1.05}.nday small{display:block;font-size:12px;font-weight:600}.nday b{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}.nday b.nw{font-size:17px;padding:12px 2px}
-.notice.now::after,.notice.late::after{content:"";position:absolute;inset:-40% auto -40% -40%;width:30%;z-index:-1;background:linear-gradient(100deg,transparent,#fff6,transparent);transform:skewX(-20deg);animation:nsheen 4s ease-in-out infinite}
-.nmore{min-height:40px;border:0;background:none;color:var(--mut);font-size:14px;font-weight:600}
+.notice::after{content:"";position:absolute;inset:-40% auto -40% -40%;width:30%;z-index:-1;background:linear-gradient(100deg,transparent,#fff6,transparent);transform:skewX(-20deg);animation:nsheen 4s ease-in-out infinite}
 @keyframes nring{0%,60%,100%{transform:rotate(0)}66%{transform:rotate(16deg)}72%{transform:rotate(-14deg)}78%{transform:rotate(10deg)}84%{transform:rotate(-7deg)}90%{transform:rotate(3deg)}}
 @keyframes nsheen{0%,55%{left:-40%}100%{left:130%}}
 @media (prefers-reduced-motion:reduce){.nbell,.notice::after{animation:none!important}}
 .homehero.credit .hk small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* แถบเลื่อน: เผื่อที่ให้เงาไม่ถูกตัด */
+.ntcar{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;border-radius:20px;padding-bottom:14px;margin-bottom:-14px}
+.ntcar::-webkit-scrollbar{display:none}
+.ntcar .notice{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.ntdots{display:flex;justify-content:center;gap:5px;margin-top:8px}.ntdots i{width:6px;height:6px;border-radius:6px;background:var(--mut);opacity:.35;transition:width .25s}.ntdots i.on{width:16px;opacity:.9}
+/* ประกายวิบวับ */
+.nstars{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.nstars i{position:absolute;width:14px;height:14px;background:#fff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);opacity:0;animation:ntwk 2.4s ease-in-out infinite}
+.nstars i:nth-child(1){left:20%;top:8%}.nstars i:nth-child(2){left:44%;top:70%;width:10px;height:10px;animation-delay:.5s}.nstars i:nth-child(3){left:60%;top:6%;width:18px;height:18px;animation-delay:1s}
+.nstars i:nth-child(4){left:74%;top:62%;animation-delay:1.5s}.nstars i:nth-child(5){left:3%;top:66%;width:11px;height:11px;animation-delay:1.9s}.nstars i:nth-child(6){left:69%;top:30%;width:9px;height:9px;animation-delay:.8s}
+@keyframes ntwk{0%,100%{opacity:0;transform:scale(.3) rotate(0)}50%{opacity:.95;transform:scale(1) rotate(45deg)}}
+@media (prefers-reduced-motion:reduce){.nstars i{animation:none;opacity:.6}}
+.nmid>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media (max-width:374px){.notice{gap:10px;padding-left:10px}.nmid>small{font-size:13px}}
