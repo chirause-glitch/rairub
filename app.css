@@ -1099,3 +1099,5 @@ dialog h3:focus{outline:none}
 @keyframes ntwk{0%,100%{opacity:0;transform:scale(.3) rotate(0)}50%{opacity:.95;transform:scale(1) rotate(45deg)}}
 @media (prefers-reduced-motion:reduce){.nstars i{animation:none;opacity:.6}}
 .nmid>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media (max-width:374px){.notice{gap:10px;padding-left:10px}.nmid>small{font-size:13px}}
+/* เงินกันไว้จ่ายบัตร: แทรกในช่องว่างเดิม การ์ดต้องสูงเท่าเดิม */
+.homehero .hold{display:block;font-size:12px;line-height:16px;margin:-4px 0 0;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:1}.homehero .hold span{display:inline;font-size:inherit;opacity:1}.homehero.hslide>.hold+.hk{padding-top:0}
