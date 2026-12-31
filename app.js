@@ -1873,7 +1873,7 @@ const PET_BOATS = ['nt-sailboat','nt-speedboat','nt-motor-boat','nt-canoe','nt-s
 // ชุดตัวน้องในหน้าตั้งค่าการ์ด [ชื่อกลุ่ม, รูป, ชื่อใต้รูป]
 const PET_GROUPS = [
   ['สัตว์', CARD_PETS],
-  ['นักษัตร', ['rat','ox','tiger','rabbit','dragon','snake','horse','goat','monkey','rooster','dog','pig'], ['ชวด','ฉลู','ขาล','เถาะ','มะโรง','มะเส็ง','มะเมีย','มะแม','วอก','ระกา','จอ','กุน']],
+  ['นักษัตร', ['nz-rat','nz-ox','nz-tiger','nz-rabbit','nz-dragon','nz-snake','nz-horse','nz-goat','nz-monkey','nz-rooster','nz-dog','nz-pig'], ['ชวด','ฉลู','ขาล','เถาะ','มะโรง','มะเส็ง','มะเมีย','มะแม','วอก','ระกา','จอ','กุน']],
   ['ยานพาหนะ', ['automobile','racing-car','taxi','pickup-truck','bus','motorcycle','motor-scooter','bicycle','train','rocket','flying-saucer','airplane','helicopter', ...PET_BOATS]],
   ['ท้องฟ้า', ['sun-with-face','sun','full-moon-face','moon-with-face','crescent-moon','star','glowing-star','ringed-planet','comet','globe','rainbow']],
   ['เทศกาล', FEST_PETS],

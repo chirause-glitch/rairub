@@ -22,3 +22,6 @@
 
 Files named nt-*.webp are from the Noto 3D emoji font by Google (https://github.com/googlefonts/noto-emoji),
 SIL Open Font License 1.1 (see NOTO-LICENSE), converted to WebP.
+
+Files named nz-*.webp are from the Noto Emoji SVG images by Google (https://github.com/googlefonts/noto-emoji),
+Apache License 2.0 (see NOTO-SVG-LICENSE), converted to WebP.
