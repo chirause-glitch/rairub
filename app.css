@@ -1043,3 +1043,25 @@ dialog h3:focus{outline:none}
 .homehero.hslide{display:flex;flex-direction:column}.homehero.hslide>.hk{margin-top:auto;padding-top:12px}
 /* ลายไอคอนสีดำ: โหมดมืดรองพื้นขาวให้ยังเห็นเป็นสีดำ (สีขาวในโหมดสว่างรองพื้นเข้ม) */
 .wside button:not(.on) svg.li[style*="#000000"],.wgrid button:not(.on) svg.li[style*="#000000"],.wal>.wic svg.li[style*="#000000"],#wicPrev svg.li[style*="#000000"]{background:light-dark(transparent,#fff);border-radius:6px;padding:2px}
+/* บัตรเครดิต */
+.homehero .cclab{margin-top:6px}
+.homehero .ccuse{margin-top:8px}.homehero .ccuse i{display:block;height:8px;border-radius:8px;background:#ffffff33;overflow:hidden}.homehero .ccuse i b{display:block;height:100%;border-radius:8px;background:currentColor}
+.homehero.card-custom.light .ccuse i{background:#0b143326}
+.homehero .ccuse small span,.homehero .ccdue span{display:inline;font-size:inherit;opacity:1}
+.homehero .ccdue{margin-top:8px}.homehero .ccdue.late{font-weight:700;opacity:1}
+.homehero .hret.ccb{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.freerow>b{font-size:18px;font-variant-numeric:tabular-nums}.loanrow .mid b span{display:inline}
+.ccact{display:flex;gap:8px;width:100%}.wal .ccact .retbtn{flex:1}
+.ccdays{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ccBox:not([hidden]){display:grid;gap:12px}
+.ccrow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line,#8883)}.ccrow small{display:block;font-size:13px;color:var(--mut)}.ccrow>b{white-space:nowrap}
+.ccnote{background:var(--chip);border-radius:12px;padding:10px 12px}
+.ccrow>span{flex:1;min-width:0}.ccrow>b{flex:none;width:auto}.ccrow small span{display:inline}
+.wal:has(.ccact) .mid{min-width:0}.wal:has(.ccact) .mid small{display:block}
+.wal .ccinfo{width:100%;display:flex;flex-wrap:wrap;gap:2px 14px}.ccinfo small{font-size:13px;color:var(--mut)}.wal .ccact{flex-wrap:wrap}
+.instrow{display:flex;align-items:center;gap:6px}.instrow[hidden]{display:none}
+.instrow button,.instrow select{flex:none;min-height:42px;padding:4px 12px;border:0;border-radius:14px;background:var(--bg);color:inherit;font-size:14px;font-weight:600}.instrow select{font-size:16px}
+.instrow button.on{background:var(--pri);color:var(--pri-ink)}.instrow small{font-size:14px;color:var(--mut);min-width:0}
+.homehero .ccinst{display:block;margin-top:8px;padding:6px 0;min-height:32px;border:0;background:none;color:inherit;font-size:13px;text-align:left}.homehero .ccinst span{display:inline;font-size:inherit;opacity:1}
+.cclist.inl .past{opacity:.55}
+.instrow #instEach{flex:1;min-width:0;padding:2px 10px;text-align:left;line-height:1.25;overflow:hidden}#instEach small,#instEach b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#instEach small{font-size:12px;font-weight:400}
