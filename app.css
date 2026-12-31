@@ -1120,3 +1120,14 @@ dialog h3:focus{outline:none}
 .homehero .cclbl{display:block;font-size:12px;line-height:14px;opacity:.85;margin:-1px 0 -6px}.homehero.credit>strong{margin-bottom:-7px;font-size:30px;line-height:41.6px}.homehero.credit>strong>b{line-height:inherit;white-space:nowrap}
 .homehero.credit>strong.long{font-size:26px}.homehero.credit>strong.xlong{font-size:18px}
 .homehero .ccfull{height:0;position:relative}.homehero .ccfull small{position:absolute;right:0;bottom:-1px;font-size:12px;line-height:14px;opacity:.85;margin:0;white-space:nowrap}.homehero .ccfull b{font-weight:600}
+/* สรุปตามกระเป๋า: รายรับ/รายจ่ายของแต่ละใบ และแถวรวมที่ตรงกับกราฟ */
+.wf .bl>span:first-child{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wnet small{font-weight:400;font-size:12px;color:var(--mut)}
+.wfl{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(88px,max-content);gap:8px;align-items:center;margin-top:6px;font-size:13px}
+.wfl>span{color:var(--mut)}.wfl em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.wfl i{height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
+.wfl i b{display:block;height:100%;border-radius:4px;background:var(--np)}.wfl.exp i b{background:var(--nn)}
+.wmv{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font-size:12px;color:var(--mut)}
+.wsum>b{font-size:14px}
+.wtot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.wtot span{display:block;font-size:12px;color:var(--mut)}.wtot b{font-size:16px}
