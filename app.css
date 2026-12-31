@@ -1065,3 +1065,10 @@ dialog h3:focus{outline:none}
 .homehero.credit .hk small span{display:inline;font-size:inherit;opacity:1}
 .homehero .ccset{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:auto;min-height:40px;border:0;border-radius:12px;background:#ffffff24;color:inherit;font-size:14px;font-weight:600}.homehero .ccset span{font-size:14px;opacity:1}.ccset svg{width:18px;height:18px}
 .homehero.card-custom.light .ccset{background:#0b143318}
+/* หน้าแรกใต้การ์ด: แถวเตือนบัตร บัญชี 2 คน เงินให้ยืม และผู้ช่วย ห่างเท่ากัน 14px (กล่องที่ว่างไม่กินที่) */
+.hdots{margin-bottom:0}
+#homeBills:not(:empty),#homeShared:not(:empty),#homeLoans:not(:empty){margin-top:14px}
+#homeBills{display:grid;gap:10px}#homeBills:empty{display:none}
+#homeBills .loanrow,#homeLoans .loanrow{margin-top:0}
+#homeShared .hshared{margin:0;padding-bottom:0}
+#askBox{margin-top:14px}
