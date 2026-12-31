@@ -2039,6 +2039,32 @@ Object.assign(DICT.zh, {
   "เปิดแอปค้างข้ามเที่ยงคืน การเตือนและรายการประจำของวันใหม่อัปเดตเอง": "应用开着过了午夜，新一天的提醒和定期记录会自动更新。",
   "เอาแถว “ให้ยืม ยังไม่ได้คืน” ออกจากหน้าแรก ยังดูได้ที่หน้ากระเป๋า": "首页移除“借出未还”，仍可在钱包页查看。",
 });
+Object.assign(DICT.en, {
+  "ตัวเลขที่จะโชว์ (3 ตัว แตะตัวใหม่เพื่อเปลี่ยน)": "Figures to show (3, tap another to swap)",
+  "หักเองจาก": "auto-paid from",
+  "รอบต่อไปหักจากกระเป๋านี้ให้เองทุกวันที่": "From the next bill, pay automatically from this wallet on day",
+  "จ่ายบิลจากกระเป๋า": "Pay the bill from",
+  "ถึงวันจ่ายแล้วหักจากกระเป๋านี้ให้เอง": "Pay automatically from this wallet on the due day",
+  "บันทึกเป็นการโอน ไม่ติ๊ก = แอปเตือนให้กดจ่ายเอง ถ้าเงินในกระเป๋าไม่พอ แอปจะไม่หักและเตือนแทน": "Recorded as a transfer. If unticked, the app reminds you to pay. If the wallet is short, the app does not pay and reminds you instead.",
+  "รายการล่าสุดในหน้าแรกแสดงทุกกระเป๋า 10 รายการ ไม่เปลี่ยนตามการ์ดที่เลือก": "Latest entries on Home now show 10 entries from every wallet, whichever card is selected",
+  "ตั้งให้บัตรเครดิตหักเงินจากบัญชีเองเมื่อถึงวันจ่ายได้ เลือกบัญชีได้ และเงินไม่พอจะเตือนแทน": "Credit card bills can be paid automatically from a wallet you choose on the due day; if it is short you get a reminder instead",
+  "แก้ตัวเลขบนการ์ดบัตรเครดิตที่เลือกแล้วไม่ขึ้น ครบ 3 ตัวแล้วแตะตัวใหม่จะแทนตัวเก่าให้": "Fixed chosen figures not showing on the credit card; with 3 picked, tapping another swaps out the oldest",
+});
+Object.assign(DICT.zh, {
+  "ตัวเลขที่จะโชว์ (3 ตัว แตะตัวใหม่เพื่อเปลี่ยน)": "显示的数字（3 项，点新的可替换）",
+  "หักเองจาก": "自动扣款自",
+  "รอบต่อไปหักจากกระเป๋านี้ให้เองทุกวันที่": "从下期起每月自动从此钱包扣款，日期：",
+  "จ่ายบิลจากกระเป๋า": "还款钱包",
+  "ถึงวันจ่ายแล้วหักจากกระเป๋านี้ให้เอง": "到还款日自动从此钱包扣款",
+  "บันทึกเป็นการโอน ไม่ติ๊ก = แอปเตือนให้กดจ่ายเอง ถ้าเงินในกระเป๋าไม่พอ แอปจะไม่หักและเตือนแทน": "记为转账。不勾选则提醒你手动还款。钱包余额不足时不会扣款，只会提醒。",
+  "รายการล่าสุดในหน้าแรกแสดงทุกกระเป๋า 10 รายการ ไม่เปลี่ยนตามการ์ดที่เลือก": "首页最近记录显示所有钱包的 10 条，不随所选卡片变化",
+  "ตั้งให้บัตรเครดิตหักเงินจากบัญชีเองเมื่อถึงวันจ่ายได้ เลือกบัญชีได้ และเงินไม่พอจะเตือนแทน": "信用卡账单可在还款日自动从所选钱包扣款，余额不足则提醒",
+  "แก้ตัวเลขบนการ์ดบัตรเครดิตที่เลือกแล้วไม่ขึ้น ครบ 3 ตัวแล้วแตะตัวใหม่จะแทนตัวเก่าให้": "修复信用卡所选数字不显示；已选 3 项时点新的会替换最早的",
+});
+Object.assign(DICT.en, {"ในบัญชี": "In account", "กันไว้จ่ายบัตร": "set aside for card", "กันเงินไว้จ่ายบัตรแล้ว": "Card money set aside", "รูดบัตรเครดิตแล้ว ยอดบนการ์ดของกระเป๋าที่ใช้จ่ายบัตรลดทันที พร้อมบอกยอดจริงในบัญชีและเงินที่กันไว้ จ่ายบิลแล้วไม่ลดซ้ำ": "Spending on a credit card now lowers the figure on the paying wallet at once, with the real balance and the amount set aside shown; paying the bill does not lower it again"});
+Object.assign(DICT.zh, {"ในบัญชี": "账户余额", "กันไว้จ่ายบัตร": "预留还卡", "กันเงินไว้จ่ายบัตรแล้ว": "已预留还卡金额", "รูดบัตรเครดิตแล้ว ยอดบนการ์ดของกระเป๋าที่ใช้จ่ายบัตรลดทันที พร้อมบอกยอดจริงในบัญชีและเงินที่กันไว้ จ่ายบิลแล้วไม่ลดซ้ำ": "刷信用卡后，还款钱包卡片上的金额立即减少，并显示实际余额和预留金额；还款时不会重复扣减"});
+Object.assign(DICT.en, {"การ์ดบัตรเครดิตมีตัวเลข 3 ช่องแถวกลาง และปุ่มตั้งวงเงินและรอบบิลอยู่แถวล่างตลอด เมื่อมีกระเป๋าออมหรือลงทุน": "The credit card shows its 3 figures in the middle row and always keeps the limit and billing button at the bottom when you have a savings or investment wallet"});
+Object.assign(DICT.zh, {"การ์ดบัตรเครดิตมีตัวเลข 3 ช่องแถวกลาง และปุ่มตั้งวงเงินและรอบบิลอยู่แถวล่างตลอด เมื่อมีกระเป๋าออมหรือลงทุน": "有储蓄或投资钱包时，信用卡中间一行显示 3 个数字，底部始终保留额度和账单日按钮"});
 const dict = DICT[LANG] || null;
 const TH = /[฀-๿]/;
 const RUN = /[฀-๿][฀-๿A-Za-z –—\/()…“”.,!?:%0-9-]*[฀-๿A-Za-z)…”]|[฀-๿]/g;
