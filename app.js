@@ -1869,17 +1869,18 @@ const cardFx = fx => CARD_FX[fx] ? `<i class="cfx" aria-hidden="true">${CARD_FX[
 const FEST_PETS = ['santa-claus','mrs-claus','snowman','deer'];
 const cardKey = id => 'card:' + curBookId() + ':' + id;
 const CARD_PETS = ['cat-face','dog-face','rabbit-face','bear','panda','fox','tiger-face','koala','hamster','pig-face','mouse-face','monkey-face','frog','penguin','hatching-chick','owl','lion','unicorn','cow-face','turtle','dolphin'];
+const PET_BOATS = ['sailboat','pirate-ship','speedboat','canoe','ship'];
 // ชุดตัวน้องในหน้าตั้งค่าการ์ด [ชื่อกลุ่ม, รูป, ชื่อใต้รูป]
 const PET_GROUPS = [
   ['สัตว์', CARD_PETS],
-  ['12 นักษัตร', ['rat','ox','tiger','rabbit','dragon','snake','horse','goat','monkey','rooster','dog','pig'], ['ชวด','ฉลู','ขาล','เถาะ','มะโรง','มะเส็ง','มะเมีย','มะแม','วอก','ระกา','จอ','กุน']],
-  ['เรือ', ['sailboat','pirate-ship','speedboat','canoe','ship']],
-  ['ท้องฟ้า', ['sun-with-face','sun','full-moon-face','moon-with-face','crescent-moon','star','glowing-star','ringed-planet','comet','globe','rainbow','rocket','flying-saucer']],
+  ['นักษัตร', ['rat','ox','tiger','rabbit','dragon','snake','horse','goat','monkey','rooster','dog','pig'], ['ชวด','ฉลู','ขาล','เถาะ','มะโรง','มะเส็ง','มะเมีย','มะแม','วอก','ระกา','จอ','กุน']],
+  ['ยานพาหนะ', ['automobile','racing-car','taxi','pickup-truck','bus','motorcycle','motor-scooter','bicycle','train','rocket','flying-saucer','airplane','helicopter', ...PET_BOATS]],
+  ['ท้องฟ้า', ['sun-with-face','sun','full-moon-face','moon-with-face','crescent-moon','star','glowing-star','ringed-planet','comet','globe','rainbow']],
   ['เทศกาล', FEST_PETS],
 ];
 const PETS = new Set(PET_GROUPS.flatMap(g => g[1]));
-// ท่าขยับตามแบบ: เรือโคลง ดวงกลมแกว่ง ดาววิบวับ ยานลอย (ตัวอื่นใช้ท่าเดิม)
-const PET_MOVES = { sea: PET_GROUPS[2][1], sway: ['sun-with-face','sun','full-moon-face','moon-with-face','crescent-moon','ringed-planet','globe','rainbow'], twinkle: ['star','glowing-star'], fly: ['rocket','comet','flying-saucer'] };
+// ท่าขยับตามแบบ: เรือโคลง รถวิ่งกระเด้ง ดวงกลมแกว่ง ดาววิบวับ ยานลอย (ตัวอื่นใช้ท่าเดิม)
+const PET_MOVES = { sea: PET_BOATS, drive: ['automobile','racing-car','taxi','pickup-truck','bus','motorcycle','motor-scooter','bicycle','train'], sway: ['sun-with-face','sun','full-moon-face','moon-with-face','crescent-moon','ringed-planet','globe','rainbow'], twinkle: ['star','glowing-star'], fly: ['rocket','comet','flying-saucer','airplane','helicopter'] };
 const petMove = p => { const k = Object.keys(PET_MOVES).find(m => PET_MOVES[m].includes(p)); return k ? ' pm-' + k : ''; };
 const petPicker = cur => { const at = Math.max(0, PET_GROUPS.findIndex(g => g[1].includes(cur)));
   return `<div class="petsw"><span class="lbl2">ตัวน้องบนการ์ด</span><div class="pettabs">${PET_GROUPS.map(([n], i) => `<button type="button" data-pg="${i}" class="chip${i === at ? ' on' : ''}" aria-pressed="${i === at}">${n}</button>`).join('')}</div>
@@ -3566,7 +3567,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.27.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.27.0', '1 ม.ค. 2570', ['ตัวน้องบนการ์ดมีให้เลือกเพิ่ม ทั้ง 12 นักษัตร เรือใบ เรือโจรสลัด พระอาทิตย์ พระจันทร์ และดาว เลือกได้ที่ฟันเฟืองบนการ์ด', 'ตัวน้องบนการ์ดเล็กลงเล็กน้อย และขยับต่างกันตามแบบ เช่น เรือโคลงเคลงเหมือนอยู่บนคลื่น']],
+  ['0.27.0', '1 ม.ค. 2570', ['ตัวน้องบนการ์ดมีให้เลือกเพิ่ม ทั้ง 12 นักษัตร รถ จรวด เรือใบ เรือโจรสลัด พระอาทิตย์ พระจันทร์ และดาว เลือกได้ที่ฟันเฟืองบนการ์ด', 'ตัวน้องบนการ์ดเล็กลงเล็กน้อย และขยับต่างกันตามแบบ เช่น เรือโคลงเคลงเหมือนอยู่บนคลื่น']],
   ['0.26.2', '1 ม.ค. 2570', ['ส่วน “ตามกระเป๋า” ในหน้าสรุปบอกรายรับและรายจ่ายของแต่ละกระเป๋า พร้อมยอดรวมที่ตรงกับกราฟ', 'เงินโอนและเงินจ่ายบิลบัตรแยกเป็นบรรทัดเล็ก ไม่ปนกับรายรับรายจ่าย']],
   ['0.26.1', '1 ม.ค. 2570', ['หลอดวงเงินบนการ์ดบัตรเครดิตเต็มตั้งแต่แรก แล้วลดลงตามที่ใช้ ฝั่งขวาบอกวงเงินเต็ม', 'คำว่า “วงเงินเหลือ” ย้ายจากข้างชื่อบัตรมาอยู่เหนือจำนวนเงิน']],
   ['0.26.0', '1 ม.ค. 2570', ['รายการล่าสุดในหน้าแรกแสดงทุกกระเป๋า 10 รายการ ไม่เปลี่ยนตามการ์ดที่เลือก', 'รูดบัตรเครดิตแล้ว ยอดบนการ์ดของกระเป๋าที่ใช้จ่ายบัตรลดทันที พร้อมบอกยอดจริงในบัญชีและเงินที่กันไว้ จ่ายบิลแล้วไม่ลดซ้ำ', 'ตั้งให้บัตรเครดิตหักเงินจากบัญชีเองเมื่อถึงวันจ่ายได้ เลือกบัญชีได้ และเงินไม่พอจะเตือนแทน', 'การ์ดบัตรเครดิตมีตัวเลข 3 ช่องแถวกลาง และปุ่มตั้งวงเงินและรอบบิลอยู่แถวล่างตลอด เมื่อมีกระเป๋าออมหรือลงทุน', 'แก้ตัวเลขบนการ์ดบัตรเครดิตที่เลือกแล้วไม่ขึ้น ครบ 3 ตัวแล้วแตะตัวใหม่จะแทนตัวเก่าให้']],
