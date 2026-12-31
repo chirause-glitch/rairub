@@ -1568,9 +1568,11 @@ function shTile(x){
 }
 // การ์ดบัตรเครดิต: ต้องสูงเท่าการ์ดกระเป๋าใบอื่น (ชื่อ ยอด ตัวเลข 1 แถว) การ์ดทุกใบยืดตามใบที่สูงสุด อย่าเพิ่มแถว
 // ตัวเลขใหญ่ = วงเงินเหลือ (ยังไม่ตั้งวงเงิน = ยอดที่ค้าง) แตะบิล = จ่ายบิล แตะผ่อน = รายการผ่อน
+// ยังไม่ได้เลือกตัวเลขเอง และมีของผ่อนอยู่: ช่องที่ 3 เป็นผ่อนคงเหลือ
+const cardShow = (w, cf) => { const f = figShow(cf, CARD_T); if (!cf.showC && instPlans(w.name).some(p => p.left)) f[2] = 'inst'; return f; };
 function creditSlide(w, v, p, cf){
   const c = cardFigs(w, v), lim = w.limit || 0, big = lim ? c.left : v > 0 ? v : c.owe, txt = baht(big), pct = lim ? Math.min(100, c.used / lim * 100) : 0;
-  let figs = figShow(cf, CARD_T); if (!cf.showC && c.inst) figs[2] = 'inst';
+  const figs = cardShow(w, cf);
   const val = k => cf.hide ? '••••' : esc(baht(k in c ? c[k] : p[k]));
   const fig = k => { const act = k === 'inst' && c.inst ? 'insts' : (k === 'bill' || k === 'next' || k === 'owe') && c[k] > 0 ? 'paycard' : '';
     const lbl = k === 'bill' && c.bill > 0 && c.due ? `<span>${c.late ? 'เลยวันจ่าย' : 'จ่ายก่อน'}</span> ${esc(shortDay(c.due))}` : CC_FIGS[k];
@@ -1940,7 +1942,7 @@ function cardDialog(id){
   });
   const f = $('dlgForm'); bindIconDetails(f); bindTheme(f);
   // เปลี่ยนประเภทแล้ว ตัวเลขที่เลือกได้เปลี่ยนตาม
-  bindWalletType(f, () => { const st = figKind({ type: f.type.value }); $('cardFigs').innerHTML = figChecks(figNames(st), figShow(c, st)); });
+  bindWalletType(f, () => { const st = figKind({ type: f.type.value }); $('cardFigs').innerHTML = figChecks(figNames(st), st === CARD_T ? cardShow(w, c) : figShow(c, st)); });
   f.wicon.onchange = () => { $('wicDet').hidden = !f.wicon.checked; };
   bindFigs(f);
 }
