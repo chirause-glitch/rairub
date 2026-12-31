@@ -1571,7 +1571,7 @@ function shTile(x){
 // ยังไม่ได้เลือกตัวเลขเอง และมีของผ่อนอยู่: ช่องที่ 3 เป็นผ่อนคงเหลือ
 const cardShow = (w, cf) => { const f = figShow(cf, CARD_T); if (!cf.showC && instPlans(w.name).some(p => p.left)) f[2] = 'inst'; return f; };
 function creditSlide(w, v, p, cf){
-  const c = cardFigs(w, v), lim = w.limit || 0, big = lim ? c.left : v > 0 ? v : c.owe, txt = baht(big), pct = lim ? Math.min(100, c.used / lim * 100) : 0;
+  const c = cardFigs(w, v), lim = w.limit || 0, big = lim ? c.left : v > 0 ? v : c.owe, txt = baht(big), pct = lim ? Math.max(0, Math.min(100, c.left / lim * 100)) : 0; // หลอด = วงเงินที่เหลือ เต็มตอนยังไม่ใช้
   const figs = cardShow(w, cf);
   const val = k => cf.hide ? '••••' : esc(baht(k in c ? c[k] : p[k]));
   const fig = k => { const act = k === 'inst' && c.inst ? 'insts' : (k === 'bill' || k === 'next' || k === 'owe') && c[k] > 0 ? 'paycard' : '';
@@ -1581,8 +1581,8 @@ function creditSlide(w, v, p, cf){
   const unset = !lim && !w.close && !w.due && !cf.showC;
   const row = (figs.length ? `<div class="hk${unset ? ' tallonly' : ''}" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(fig).join('')}</div>` : '')
     + `<button type="button" class="ccset${unset || !figs.length ? '' : ' tallonly'}" data-cardset="${esc(w.id)}">${iconHtml('li:pen-line')}<span>ตั้งวงเงินและรอบบิล</span></button>`;
-  return `<div class="hero homehero hslide credit${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
-    <span class="ccname">${wicHtml(w)}<span>${esc(cf.label || w.name)}</span><em>· ${lim ? 'วงเงินเหลือ' : v > 0 ? 'ยอดในบัตร' : 'ค้างจ่าย'}</em></span><strong class="${lim && c.left < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && txt.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(txt)}</b>${eyeBtn(w.id, cf.hide)}</strong>${lim ? `<i class="ccbar"><b style="width:${cf.hide ? 0 : pct.toFixed(1)}%"></b></i>` : ''}${row}</div>`;
+  return `<div class="hero homehero hslide credit${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet${petMove(cardPet(w.id, cf))}" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="60" height="60" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
+    <span class="ccname">${wicHtml(w)}<span>${esc(cf.label || w.name)}</span></span><small class="cclbl">${lim ? 'วงเงินเหลือ' : v > 0 ? 'ยอดในบัตร' : 'ค้างจ่าย'}</small><strong class="${lim && c.left < 0 && !cf.hide ? 'neg' : ''}${cf.hide ? '' : txt.length > 11 ? ' xlong' : txt.length > 7 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(txt)}</b>${eyeBtn(w.id, cf.hide)}</strong>${lim ? `<div class="ccfull"><small>วงเงินเต็ม <b>${cf.hide ? '••••' : esc(baht(lim))}</b></small></div><i class="ccbar"><b style="width:${cf.hide ? 100 : pct.toFixed(1)}%"></b></i>` : ''}${row}</div>`;
 }
 const dueText = c => c.late ? `<span>เลยวันจ่ายแล้ว</span> ${esc(shortDay(c.due))}` : `<span>จ่ายภายใน</span> ${esc(shortDay(c.due))}`;
 /* แถบแจ้งเตือนใต้การ์ด: เพิ่มเรื่องใหม่ได้ที่ notices() โดยคืน
@@ -1761,7 +1761,7 @@ function renderHome(){
         const hold = holds.get(w.name) || 0, v = Math.round((real - hold) * 100) / 100; // ตัวเลขใหญ่ = เงินที่ใช้ได้หลังกันจ่ายบัตร
         const st = saveType(w), names = figNames(st), figs = figShow(cf, st), num_ = (v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v));
         const fig = k => k === 'pc' ? (p.pr > 0 ? (p.rt > 0 ? '+' : '') + nf.format(Math.round(p.rt / p.pr * 1000) / 10) + '%' : '–') : k === 'rt' || k === 'rm' ? signed(p[k]) : baht(p[k]);
-        return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
+        return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet${petMove(cardPet(w.id, cf))}" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="60" height="60" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
           <span>${wicHtml(w)}${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && num_.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(num_)}</b>${eyeBtn(w.id, cf.hide)}</strong>${hold ? `<div class="hold">${cf.hide ? '<div><small>กันเงินไว้จ่ายบัตรแล้ว</small></div>' : `<div><small>ในบัญชี</small> <b>${esc(baht(real))}</b></div><div><small>กันไว้จ่ายบัตร</small> <b>${esc(baht(hold))}</b></div>`}</div>` : ''}
           ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${names[k]}</small><b>${cf.hide ? '••••' : esc(fig(k))}</b></div>`).join('')}</div>` : ''}${st ? `<div class="hret"><button type="button" data-ret="${esc(w.name)}" data-pl="gain">${iconHtml('li:trending-up')}<span>${st === 'ออม' ? 'บันทึกดอกเบี้ย' : 'บันทึกกำไร'}</span></button><button type="button" data-ret="${esc(w.name)}" data-pl="loss">${iconHtml('li:trending-down')}<span>บันทึกขาดทุน</span></button></div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
       requestAnimationFrame(() => { car.scrollLeft = pos * car.clientWidth; });
@@ -1869,8 +1869,29 @@ const cardFx = fx => CARD_FX[fx] ? `<i class="cfx" aria-hidden="true">${CARD_FX[
 const FEST_PETS = ['santa-claus','mrs-claus','snowman','deer'];
 const cardKey = id => 'card:' + curBookId() + ':' + id;
 const CARD_PETS = ['cat-face','dog-face','rabbit-face','bear','panda','fox','tiger-face','koala','hamster','pig-face','mouse-face','monkey-face','frog','penguin','hatching-chick','owl','lion','unicorn','cow-face','turtle','dolphin'];
+const PET_BOATS = ['nt-sailboat','nt-speedboat','nt-motor-boat','nt-canoe','nt-ship'];
+// ชุดตัวน้องในหน้าตั้งค่าการ์ด [ชื่อกลุ่ม, รูป, ชื่อใต้รูป]
+const PET_GROUPS = [
+  ['สัตว์', CARD_PETS],
+  ['นักษัตร', ['nt-rat','nt-ox','nt-tiger','nt-rabbit','nt-dragon','nt-snake','nt-horse','nt-goat','nt-monkey','nt-rooster','nt-dog','nt-pig'], ['ชวด','ฉลู','ขาล','เถาะ','มะโรง','มะเส็ง','มะเมีย','มะแม','วอก','ระกา','จอ','กุน']],
+  ['ยานพาหนะ', ['automobile','racing-car','taxi','pickup-truck','bus','motorcycle','motor-scooter','bicycle','rocket','flying-saucer','airplane','helicopter', ...PET_BOATS]],
+  ['ท้องฟ้า', ['sun-with-face','sun','full-moon-face','moon-with-face','crescent-moon','star','glowing-star','ringed-planet','comet','globe','rainbow']],
+  ['เทศกาล', FEST_PETS],
+];
+const PETS = new Set(PET_GROUPS.flatMap(g => g[1]));
+// ท่าขยับตามแบบ: เรือโคลง รถวิ่งกระเด้ง ดวงกลมแกว่ง ดาววิบวับ ยานลอย (ตัวอื่นใช้ท่าเดิม)
+const PET_MOVES = { sea: PET_BOATS, drive: ['automobile','racing-car','taxi','pickup-truck','bus','motorcycle','motor-scooter','bicycle'], sway: ['sun-with-face','sun','full-moon-face','moon-with-face','crescent-moon','ringed-planet','globe','rainbow'], twinkle: ['star','glowing-star'], fly: ['rocket','comet','flying-saucer','airplane','helicopter'] };
+const petMove = p => { const k = Object.keys(PET_MOVES).find(m => PET_MOVES[m].includes(p)); return k ? ' pm-' + k : ''; };
+const petPicker = cur => { const at = Math.max(0, PET_GROUPS.findIndex(g => g[1].includes(cur)));
+  return `<div class="petsw"><span class="lbl2">ตัวน้องบนการ์ด</span><div class="pettabs">${PET_GROUPS.map(([n], i) => `<button type="button" data-pg="${i}" class="chip${i === at ? ' on' : ''}" aria-pressed="${i === at}">${n}</button>`).join('')}</div>
+    <div class="pets"><label class="pet"><input type="radio" name="pet" value="none"${cur ? '' : ' checked'}><span class="pnone">ไม่มี</span></label>${PET_GROUPS.map(([, ks, names], i) => ks.map((k, j) => `<label class="pet${names ? ' named' : ''}" data-pg="${i}"${i === at ? '' : ' hidden'}><input type="radio" name="pet" value="${k}"${cur === k ? ' checked' : ''}><img src="icons/fe/${k}.webp" alt="${names ? '' : k}" width="42" height="42" loading="lazy">${names ? `<small>${names[j]}</small>` : ''}</label>`).join('')).join('')}</div></div>`; };
+function bindPets(f){
+  const tabs = f.querySelectorAll('.pettabs button');
+  tabs.forEach(b => b.onclick = () => { tabs.forEach(t => { t.classList.toggle('on', t === b); t.setAttribute('aria-pressed', t === b); });
+    f.querySelectorAll('.pet[data-pg]').forEach(p => { p.hidden = p.dataset.pg !== b.dataset.pg; }); f.querySelector('.pets').scrollTop = 0; });
+}
 const petDefault = id => CARD_PETS[[...String(id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8];
-const cardPet = (id, c) => c.pet === 'none' ? '' : (CARD_PETS.includes(c.pet) || FEST_PETS.includes(c.pet) ? c.pet : petDefault(id));
+const cardPet = (id, c) => c.pet === 'none' ? '' : (PETS.has(c.pet) ? c.pet : petDefault(id));
 const cardStore = id => { try { return JSON.parse(localStorage.getItem(cardKey(id)) || 'null') || {}; } catch { return {}; } };
 const cardCfg = id => ({ theme: 'navy', show: ['mi','mx','dx'], hide: false, label: '', ...cardStore(id) });
 // ธีมบัตร = เอฟเฟกต์ (ปกติ/คริสต์มาส/ปีใหม่) + สีเดียวที่ใช้ร่วมกัน เลือกได้ใต้ช่องธีม
@@ -1924,7 +1945,7 @@ function cardDialog(id){
     ${fxRadios(c.fx, c.theme)}
     <label class="chk"><input type="checkbox" name="wicon"${c.noIcon ? '' : ' checked'}> แสดงไอคอนหน้าชื่อกระเป๋า</label>
     <details class="cpdet" id="wicDet"${c.noIcon ? ' hidden' : ''}><summary><i class="wic" id="wicPrev">${iconHtml(walletIcon(w))}</i> เปลี่ยนไอคอนหน้าชื่อ</summary>${pickerHtml(walletIcon(w), isHex(c.theme) ? c.theme : '#3b6fd8')}</details>
-    <div><span class="lbl2">ตัวน้องบนการ์ด</span><div class="pets"><label class="pet"><input type="radio" name="pet" value="none"${cardPet(id, c) ? '' : ' checked'}><span class="pnone">ไม่มี</span></label>${[...FEST_PETS, ...CARD_PETS].map(k => `<label class="pet"><input type="radio" name="pet" value="${k}"${cardPet(id, c) === k ? ' checked' : ''}><img src="icons/fe/${k}.webp" alt="${k}" width="44" height="44"></label>`).join('')}</div></div>
+    ${petPicker(cardPet(id, c))}
     <label><span>ข้อความบนการ์ด (เว้นว่าง = ชื่อกระเป๋า)</span><input name="label" maxlength="30" value="${esc(c.label)}"></label>
     ${walletTypeField(w.type)}
     <div><span class="lbl2">ตัวเลขที่จะโชว์ (3 ตัว แตะตัวใหม่เพื่อเปลี่ยน)</span><div id="cardFigs"></div></div>
@@ -1942,7 +1963,7 @@ function cardDialog(id){
     renderAll(); toast('บันทึกแล้ว');
     if (isCard({ type: ty }) && !isCard(w)) cardSetupDialog(id); // เพิ่งเปลี่ยนเป็นบัตรเครดิต
   });
-  const f = $('dlgForm'); bindIconDetails(f); bindTheme(f);
+  const f = $('dlgForm'); bindIconDetails(f); bindTheme(f); bindPets(f);
   // เปลี่ยนประเภทแล้ว ตัวเลขที่เลือกได้เปลี่ยนตาม
   bindWalletType(f, () => { const st = figKind({ type: f.type.value }); $('cardFigs').innerHTML = figChecks(figNames(st), st === CARD_T ? cardShow(w, c) : figShow(c, st)); });
   f.wicon.onchange = () => { $('wicDet').hidden = !f.wicon.checked; };
@@ -3081,11 +3102,28 @@ function setChatPoll(){
 }
 
 /* ---------- UI: สรุป ---------- */
-function bars(map, color){
-  const arr = [...map].filter(([,v]) => v).sort((a,b) => Math.abs(b[1]) - Math.abs(a[1]));
-  if (!arr.length) return '<div class="empty">ไม่มีข้อมูล</div>';
-  const max = Math.max(...arr.map(([,v]) => Math.abs(v)));
-  return arr.map(([k,v]) => `<div class="bar"><div class="bl"><span>${esc(k)}</span><span>${esc(baht(v))}</span></div><div class="track"><div class="fill" style="width:${(Math.abs(v)/max*100).toFixed(1)}%;background:${esc(typeof color === 'function' ? color(k,v) : color)}"></div></div></div>`).join('');
+// ตามกระเป๋า: รายรับและรายจ่ายแยกแถบ (สีและสเกลเดียวกัน) แถวรวมจึงเท่ากับตัวเลขในกราฟ
+// เงินที่ไม่ใช่รายรับรายจ่าย (โอน ให้ยืม ปรับยอด) เป็นบรรทัดเล็ก
+const WAL_MOVES = [['tin', 'โอนเข้า', 1], ['tout', 'โอนออก', -1], ['back', 'ได้คืน', 1], ['lend', 'ให้ยืม', -1], ['loss', 'ขาดทุน', -1], ['adj', 'ปรับยอด', 1]];
+function walFlows(ts){
+  const m = new Map(), add = (w, k, v) => { if (!m.has(w)) m.set(w, { inc: 0, exp: 0, tin: 0, tout: 0, back: 0, lend: 0, loss: 0, adj: 0 }); m.get(w)[k] += v; };
+  const key = { [T_INC]: 'inc', [T_EXP]: 'exp', [T_BACK]: 'back', [T_LEND]: 'lend', [T_LOSS]: 'loss', [T_ADJ]: 'adj' };
+  ts.forEach(t => {
+    if (isOldMoney(t)) return; // เงินเดิม ไม่ใช่เงินเข้าของช่วงนี้
+    if (t.type === T_TRF) { add(t.wallet, 'tout', t.amount); add(t.toWallet, 'tin', t.amount); }
+    else if (key[t.type]) add(t.wallet, key[t.type], t.amount);
+  });
+  return [...m].map(([name, o]) => { for (const k in o) o[k] = Math.round(o[k] * 100) / 100;
+    return { name, ...o, net: Math.round((o.inc - o.exp + WAL_MOVES.reduce((a, [k, , sg]) => a + sg * o[k], 0)) * 100) / 100 }; })
+    .filter(o => o.inc || o.exp || WAL_MOVES.some(([k]) => o[k])).sort((a, b) => b.inc + b.exp - a.inc - a.exp || Math.abs(b.net) - Math.abs(a.net));
+}
+function walFlowHtml(ts, F){
+  const list = walFlows(ts); if (!list.length) return '<div class="empty">ไม่มีข้อมูล</div>';
+  const max = Math.max(1, ...list.flatMap(o => [o.inc, o.exp]));
+  const line = (c, n, v) => v ? `<div class="wfl ${c}"><span>${n}</span><i><b style="width:${(v / max * 100).toFixed(1)}%"></b></i><em>${esc(baht(v))}</em></div>` : '';
+  return list.map(o => { const mv = WAL_MOVES.filter(([k]) => o[k]).map(([k, n, sg]) => `<span><span>${n}</span> ${esc(signed(sg * o[k]))}</span>`).join('');
+    return `<div class="bar wf"><div class="bl"><span>${esc(o.name)}</span><span class="wnet"><small>สุทธิ</small> ${esc(signed(o.net))}</span></div>${line('inc', 'รายรับ', o.inc)}${line('exp', 'รายจ่าย', o.exp)}${mv ? `<div class="wmv">${mv}</div>` : ''}</div>`; }).join('')
+    + `<div class="bar wf wsum"><b>รวมทุกกระเป๋า</b><div class="wtot"><div><span>รายรับ</span><b class="inc">${esc(baht(F.inc))}</b></div><div><span>รายจ่าย</span><b class="exp">${esc(baht(F.exp))}</b></div></div></div>`;
 }
 // โดนัทตามหมวด: แสดง 5 หมวดใหญ่ ที่เหลือรวมเป็น "อื่นๆ" สีตามหมวดเดิมเสมอ
 const OTHER = 'หมวดอื่นรวมกัน';
@@ -3298,15 +3336,11 @@ function renderSummary(){
   $('budgetSec').hidden = all;
   $('budgetTitle').textContent = whole ? 'งบประมาณทั้งปี' : 'งบประมาณเดือนนี้';
   const ts = liveTx().filter(t => { const m = t.date.slice(0, 7); return m >= R.from && m <= R.to; });
-  const F = flows(ts), ec = new Map(), ic = new Map(), wc = new Map();
+  const F = flows(ts), ec = new Map(), ic = new Map();
   const addm = (m,k,v) => m.set(k, (m.get(k)||0) + v);
   ts.forEach(t => {
-    if (isOldMoney(t)) return; // เงินเดิม ไม่ใช่เงินเข้าของช่วงนี้
-    if (t.type === T_EXP) { addm(ec, t.cat, t.amount); addm(wc, t.wallet, -t.amount); }
-    else if (t.type === T_INC) { addm(ic, t.cat, t.amount); addm(wc, t.wallet, t.amount); }
-    else if (t.type === T_TRF) { addm(wc, t.wallet, -t.amount); addm(wc, t.toWallet, t.amount); }
-    else if (t.type === T_ADJ || t.type === T_BACK) addm(wc, t.wallet, t.amount);
-    else if (t.type === T_LEND || t.type === T_LOSS) addm(wc, t.wallet, -t.amount);
+    if (t.type === T_EXP) addm(ec, t.cat, t.amount);
+    else if (t.type === T_INC) addm(ic, t.cat, t.amount);
   });
   const K = stash(R.from + '-01', R.to + '-31'), sub = (n, v) => `<small><span>${n}</span>${v == null ? '' : ` <em>${esc(v)}</em>`}</small>`;
   const kSub = K.old || K.add || K.loss ? sub('เงินเก่ายกมา', baht(K.old)) + sub(all ? 'เก็บเพิ่ม' : whole ? 'เก็บเพิ่มปีนี้' : 'เก็บเพิ่มเดือนนี้', signed(K.add)) + (K.loss ? sub('ขาดทุน', baht(-K.loss)) : '') : '';
@@ -3317,7 +3351,7 @@ function renderSummary(){
   $('incBars').innerHTML = donut(ic, T_INC);
   bindGroups($('expBars')); bindGroups($('incBars'));
   renderGrow(); renderNet();
-  $('walBars').innerHTML = bars(wc, (k,v) => v < 0 ? '#e8452c' : '#1f9d6b');
+  $('walBars').innerHTML = walFlowHtml(ts, F);
 }
 
 /* ---------- ส่งออก Excel / PDF ---------- */
@@ -3531,8 +3565,11 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.26.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.27.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.27.0', '1 ม.ค. 2570', ['ตัวน้องบนการ์ดมีให้เลือกเพิ่ม ทั้ง 12 นักษัตร รถ จรวด เรือ พระอาทิตย์ พระจันทร์ และดาว เลือกได้ที่ฟันเฟืองบนการ์ด', 'ตัวน้องบนการ์ดเล็กลงเล็กน้อย และขยับต่างกันตามแบบ เช่น เรือโคลงเบาๆ']],
+  ['0.26.2', '1 ม.ค. 2570', ['ส่วน “ตามกระเป๋า” ในหน้าสรุปบอกรายรับและรายจ่ายของแต่ละกระเป๋า พร้อมยอดรวมที่ตรงกับกราฟ', 'เงินโอนและเงินจ่ายบิลบัตรแยกเป็นบรรทัดเล็ก ไม่ปนกับรายรับรายจ่าย']],
+  ['0.26.1', '1 ม.ค. 2570', ['หลอดวงเงินบนการ์ดบัตรเครดิตเต็มตั้งแต่แรก แล้วลดลงตามที่ใช้ ฝั่งขวาบอกวงเงินเต็ม', 'คำว่า “วงเงินเหลือ” ย้ายจากข้างชื่อบัตรมาอยู่เหนือจำนวนเงิน']],
   ['0.26.0', '1 ม.ค. 2570', ['รายการล่าสุดในหน้าแรกแสดงทุกกระเป๋า 10 รายการ ไม่เปลี่ยนตามการ์ดที่เลือก', 'รูดบัตรเครดิตแล้ว ยอดบนการ์ดของกระเป๋าที่ใช้จ่ายบัตรลดทันที พร้อมบอกยอดจริงในบัญชีและเงินที่กันไว้ จ่ายบิลแล้วไม่ลดซ้ำ', 'ตั้งให้บัตรเครดิตหักเงินจากบัญชีเองเมื่อถึงวันจ่ายได้ เลือกบัญชีได้ และเงินไม่พอจะเตือนแทน', 'การ์ดบัตรเครดิตมีตัวเลข 3 ช่องแถวกลาง และปุ่มตั้งวงเงินและรอบบิลอยู่แถวล่างตลอด เมื่อมีกระเป๋าออมหรือลงทุน', 'แก้ตัวเลขบนการ์ดบัตรเครดิตที่เลือกแล้วไม่ขึ้น ครบ 3 ตัวแล้วแตะตัวใหม่จะแทนตัวเก่าให้']],
   ['0.25.1', '31 ธ.ค. 2569', ['การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย', 'เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก', 'แถวเตือนจ่ายบัตรและบัญชี 2 คนในหน้าแรกเว้นระยะเท่ากัน ไม่ชิดติดกันแล้ว', 'แถบแจ้งเตือนใหม่ มีน้องจากการ์ดกับกระดิ่ง นับวันถอยหลังให้ และเปลี่ยนสีตามความด่วน เหลืองใกล้ถึง ส้มวันนี้ แดงเลยกำหนด', 'แถบแจ้งเตือนเลื่อนเองและปัดเองได้ มีประกายวิบวับ เตือนเพิ่มเรื่องงบใกล้หมด (ใช้ถึง 80%) รายการประจำใกล้ถึง และเงินไม่พอจ่ายบิลบัตร', 'เปิดแอปค้างข้ามเที่ยงคืน การเตือนและรายการประจำของวันใหม่อัปเดตเอง', 'เอาแถว “ให้ยืม ยังไม่ได้คืน” ออกจากหน้าแรก ยังดูได้ที่หน้ากระเป๋า']],
   ['0.25.0', '31 ธ.ค. 2569', ['บัตรเครดิตมีวงเงิน ซื้อของแล้ววงเงินลดลง จ่ายบิลแล้ววงเงินกลับมา', 'ตั้งวันตัดรอบและวันจ่ายของบัตรแต่ละใบ การ์ดบอกบิลที่ต้องจ่ายและยอดที่ไปอยู่รอบถัดไป', 'หน้าแรกบอก “เงินใช้ได้จริง” ที่หักยอดค้างบัตรแล้ว และแจ้งเตือนตอนเปิดแอปตั้งแต่ 7 วันก่อนวันจ่าย จนกว่าจะจ่าย', 'ปุ่ม “จ่ายบิลบัตร” ใส่ยอดให้เองและบันทึกเป็นการโอน ไม่นับเป็นรายจ่ายซ้ำ พิมพ์ว่า “จ่ายบิลบัตรเครดิต 3000” ก็ได้', 'ผ่อนด้วยบัตรเครดิต เลือกได้ 2–60 เดือน ทั้งแบบ 0% และมีดอกเบี้ย วงเงินลดเต็มราคาทันที ส่วนบิลและรายจ่ายขึ้นให้เองทีละงวดทุกเดือน พิมพ์ว่า “โทรศัพท์ 12000 ผ่อน 10 เดือน” ก็ได้', 'ถ้าเคยใส่วงเงินเป็นยอดเงินของกระเป๋าบัตร แอปย้ายให้ได้ที่ “ตั้งวงเงินและรอบบิล”']],

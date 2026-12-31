@@ -572,13 +572,27 @@ body[data-tint=gold]{--t1:#5a4307;--t2:#b8901c}
 /* หน้าบัญชีของคุณ: กรอบบัญชีที่เลือก */
 .bk.on{outline:0;box-shadow:inset 0 0 0 2px var(--ink)}
 /* ตัวน้องบนบัตร */
-.cpet{position:absolute;z-index:1;right:62px;top:6px;width:72px;height:72px;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25));animation:petbob 3.2s ease-in-out infinite}
+.cpet{position:absolute;z-index:1;right:66px;top:10px;width:60px;height:60px;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25));animation:petbob 3.2s ease-in-out infinite}
 @keyframes petbob{50%{transform:translateY(-5px) rotate(-3deg)}}
-@media (prefers-reduced-motion:reduce){.cpet{animation:none}}
-.pets{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;max-height:190px;overflow-y:auto;padding:2px}
+/* ท่าขยับตามแบบ */
+.cpet.pm-sea{transform-origin:50% 85%;animation:petsea 4.2s ease-in-out infinite}
+.cpet.pm-drive{animation:petdrive 2.6s ease-in-out infinite}
+.cpet.pm-sway{animation:petsway 5s ease-in-out infinite}
+.cpet.pm-twinkle{animation:pettwinkle 2.4s ease-in-out infinite}
+.cpet.pm-fly{animation:petfly 3.4s ease-in-out infinite}
+@keyframes petdrive{0%,100%{transform:translateX(4px)}15%{transform:translate(2px,-2px) rotate(1.5deg)}30%{transform:translateX(-1px)}50%{transform:translateX(-5px)}65%{transform:translate(-3px,-2px) rotate(-1.5deg)}80%{transform:translateX(0)}}
+@keyframes petsea{0%,100%{transform:rotate(-4deg)}50%{transform:translateY(-3px) rotate(4deg)}}
+@keyframes petsway{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+@keyframes pettwinkle{0%,100%{transform:rotate(-6deg) scale(.92)}50%{transform:rotate(6deg) scale(1.06)}}
+@keyframes petfly{0%,100%{transform:translate(-3px,3px)}50%{transform:translate(3px,-4px) rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.cpet[class]{animation:none}}
+.pets{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;max-height:228px;overflow-y:auto;padding:2px}
 .pet{position:relative;display:grid;place-items:center;height:56px;border-radius:14px;background:var(--bg);cursor:pointer}
 .pet input{position:absolute;opacity:0}
 .pet img{width:42px;height:42px}
+.pet[hidden]{display:none}.pet.named{height:68px;align-content:center}.pet small{font-size:12px;line-height:1.3}
+.pettabs{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 8px}
+.pettabs button{min-height:40px;padding:6px 7px;border:0;border-radius:999px;background:var(--chip);color:inherit;font-size:14px;font-weight:600}.pettabs button.on{background:var(--pri);color:var(--pri-ink)}
 .pet .pnone{font-size:12px;color:var(--mut)}
 .pet:has(input:checked){box-shadow:inset 0 0 0 2px var(--ink);background:var(--chip)}
 .homehero:has(.cpet)>span{display:block;padding-right:130px}
@@ -1058,7 +1072,7 @@ dialog h3:focus{outline:none}
 .instrow button.on{background:var(--pri);color:var(--pri-ink)}.instrow small{font-size:14px;color:var(--mut);min-width:0}
 .cclist.inl .past{opacity:.55}
 .instrow #instEach{flex:1;min-width:0;padding:2px 10px;text-align:left;line-height:1.25;overflow:hidden}#instEach small,#instEach b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#instEach small{font-size:12px;font-weight:400}
-.homehero.credit>.ccname{display:flex;align-items:center;padding-right:44px;white-space:nowrap}.homehero.credit:has(.cpet)>.ccname{padding-right:114px}.ccname .wic{flex:none}.homehero .ccname span{font-size:inherit;opacity:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.ccname em{flex:none;margin-left:5px;font-style:normal;font-weight:400;font-size:13px}
+.homehero.credit>.ccname{display:flex;align-items:center;padding-right:44px;white-space:nowrap}.homehero.credit:has(.cpet)>.ccname{padding-right:106px}.ccname .wic{flex:none}.homehero .ccname span{font-size:inherit;opacity:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.ccname em{flex:none;margin-left:5px;font-style:normal;font-weight:400;font-size:13px}
 .homehero .ccbar{display:block;height:4px;margin:2px 0 -6px;border-radius:4px;background:#ffffff33;overflow:hidden}.homehero .ccbar b{display:block;height:100%;border-radius:4px;background:currentColor}
 .homehero.card-custom.light .ccbar{background:#0b143326}
 .homehero.credit .hk button{padding:0;border:0;background:none;color:inherit;text-align:left;font:inherit;min-width:0;position:relative}.homehero.credit .hk button::after{content:"";position:absolute;inset:-10px -4px}
@@ -1104,3 +1118,18 @@ dialog h3:focus{outline:none}
 .homehero.hslide>.hold+.hk{padding-top:0}
 #homeCar:has(.hret) .hold{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:auto 0;line-height:inherit;overflow:visible}#homeCar:has(.hret) .hold>div:only-child{grid-column:1/-1}#homeCar:has(.hret) .hold small{display:block}#homeCar:has(.hret) .hold b{font-size:16px;text-shadow:0 1px 3px #0005}#homeCar:has(.hret) .hold>div+div::before{content:none}#homeCar:has(.hret) .hold+.hk{margin-top:0}
 #homeCar:not(:has(.hret)) .tallonly{display:none}#homeCar:has(.hret) .ccset{margin-top:12px;min-height:44px;flex:none}#homeCar:has(.hret) .homehero.credit:not(:has(.hk)) .ccset{margin-top:auto}
+/* การ์ดบัตรเครดิต: ป้ายเหนือยอด และวงเงินเต็มเหนือปลายขวาของหลอด ใช้ช่องว่างเดิม ความสูงการ์ดไม่เปลี่ยน */
+.homehero .cclbl{display:block;font-size:12px;line-height:14px;opacity:.85;margin:-1px 0 -6px}.homehero.credit>strong{margin-bottom:-7px;font-size:30px;line-height:41.6px}.homehero.credit>strong>b{line-height:inherit;white-space:nowrap}
+.homehero.credit>strong.long{font-size:26px}.homehero.credit>strong.xlong{font-size:18px}
+.homehero .ccfull{height:0;position:relative}.homehero .ccfull small{position:absolute;right:0;bottom:-1px;font-size:12px;line-height:14px;opacity:.85;margin:0;white-space:nowrap}.homehero .ccfull b{font-weight:600}
+/* สรุปตามกระเป๋า: รายรับ/รายจ่ายของแต่ละใบ และแถวรวมที่ตรงกับกราฟ */
+.wf .bl>span:first-child{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wnet small{font-weight:400;font-size:12px;color:var(--mut)}
+.wfl{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(88px,max-content);gap:8px;align-items:center;margin-top:6px;font-size:13px}
+.wfl>span{color:var(--mut)}.wfl em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.wfl i{height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
+.wfl i b{display:block;height:100%;border-radius:4px;background:var(--np)}.wfl.exp i b{background:var(--nn)}
+.wmv{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font-size:12px;color:var(--mut)}
+.wsum>b{font-size:14px}
+.wtot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.wtot span{display:block;font-size:12px;color:var(--mut)}.wtot b{font-size:16px}
