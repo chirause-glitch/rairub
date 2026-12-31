@@ -575,13 +575,13 @@ body[data-tint=gold]{--t1:#5a4307;--t2:#b8901c}
 .cpet{position:absolute;z-index:1;right:66px;top:10px;width:60px;height:60px;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25));animation:petbob 3.2s ease-in-out infinite}
 @keyframes petbob{50%{transform:translateY(-5px) rotate(-3deg)}}
 /* ท่าขยับตามแบบ */
-.cpet.pm-sea{transform-origin:50% 85%;animation:petsea 3.6s ease-in-out infinite}
+.cpet.pm-sea{transform-origin:50% 85%;animation:petsea 4.2s ease-in-out infinite}
 .cpet.pm-drive{animation:petdrive 2.6s ease-in-out infinite}
 .cpet.pm-sway{animation:petsway 5s ease-in-out infinite}
 .cpet.pm-twinkle{animation:pettwinkle 2.4s ease-in-out infinite}
 .cpet.pm-fly{animation:petfly 3.4s ease-in-out infinite}
 @keyframes petdrive{0%,100%{transform:translateX(4px)}15%{transform:translate(2px,-2px) rotate(1.5deg)}30%{transform:translateX(-1px)}50%{transform:translateX(-5px)}65%{transform:translate(-3px,-2px) rotate(-1.5deg)}80%{transform:translateX(0)}}
-@keyframes petsea{0%,100%{transform:rotate(-7deg)}25%{transform:translateY(-2px)}50%{transform:rotate(7deg)}75%{transform:translateY(-2px)}}
+@keyframes petsea{0%,100%{transform:rotate(-4deg)}50%{transform:translateY(-3px) rotate(4deg)}}
 @keyframes petsway{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
 @keyframes pettwinkle{0%,100%{transform:rotate(-6deg) scale(.92)}50%{transform:rotate(6deg) scale(1.06)}}
 @keyframes petfly{0%,100%{transform:translate(-3px,3px)}50%{transform:translate(3px,-4px) rotate(4deg)}}
