@@ -1977,6 +1977,24 @@ Object.assign(DICT.zh, {
   "ใกล้ถึงวันจ่ายบัตร": "信用卡即将到还款日",
   "แตะบัตรเพื่อบันทึกว่าจ่ายแล้ว": "点按卡片记录还款",
 });
+Object.assign(DICT.en, {
+  "ผ่อนคงเหลือ": "Installments left",
+  "จ่ายก่อน": "Pay by",
+  "เลยวันจ่าย": "Past due",
+  "ถ้าลบ ยอดนี้จะหายไปจากยอดรวมทุกกระเป๋า": "If deleted, this debt no longer counts in the total of all wallets.",
+  "รูดซื้อของแล้วเลือกกระเป๋านี้ นับเป็นรายจ่ายวันที่ซื้อ ตอนจ่ายบิลแตะยอดบิลบนการ์ด": "Choose this wallet for card purchases. They count as expenses on the day you buy. To pay, tap the bill amount on the card.",
+  "การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย": "Home cards are back to their earlier size. Credit cards are as tall as other wallets. Tap the bill amount on the card to pay.",
+  "เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก": "Removed the “Safe to spend” row under the cards",
+});
+Object.assign(DICT.zh, {
+  "ผ่อนคงเหลือ": "分期剩余",
+  "จ่ายก่อน": "还款日",
+  "เลยวันจ่าย": "已逾期",
+  "ถ้าลบ ยอดนี้จะหายไปจากยอดรวมทุกกระเป๋า": "删除后此欠款不再计入钱包总额。",
+  "รูดซื้อของแล้วเลือกกระเป๋านี้ นับเป็นรายจ่ายวันที่ซื้อ ตอนจ่ายบิลแตะยอดบิลบนการ์ด": "刷卡消费时选择此钱包，按购买日计为支出。还款时点按卡片上的账单金额。",
+  "การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย": "首页卡片恢复原来大小，信用卡与其他钱包同高。点按卡片上的账单金额即可还款。",
+  "เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก": "移除卡片下方的“实际可用”",
+});
 const dict = DICT[LANG] || null;
 const TH = /[฀-๿]/;
 const RUN = /[฀-๿][฀-๿A-Za-z –—\/()…“”.,!?:%0-9-]*[฀-๿A-Za-z)…”]|[฀-๿]/g;

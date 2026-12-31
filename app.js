@@ -1528,25 +1528,24 @@ function shTile(x){
     ${debt && f.all > 0 ? `<span class="sprog"><span class="strk"><i style="width:${pct.toFixed(1)}%"></i></span><small>จ่ายแล้ว ${Math.floor(pct)}%</small></span>` : ''}
     ${figs.length ? `<span class="sfig" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<span><small>${SH_FIGS[c.kind][k]}</small><b>${cf.hide && k !== 'last' && k !== 'wait' ? '••••' : esc(shFigText(k, f[k]))}</b></span>`).join('')}</span>` : ''}</div><button type="button" class="cgear" data-shset="${esc(x.id)}" aria-label="ปรับแต่งการ์ด ${esc(x.name)}">${GEAR}</button></div>`;
 }
-// การ์ดบัตรเครดิต: ตัวเลขใหญ่ = วงเงินเหลือ (ยังไม่ตั้งวงเงิน = ยอดที่ค้าง)
+// การ์ดบัตรเครดิต: ต้องสูงเท่าการ์ดกระเป๋าใบอื่น (ชื่อ ยอด ตัวเลข 1 แถว) การ์ดทุกใบยืดตามใบที่สูงสุด อย่าเพิ่มแถว
+// ตัวเลขใหญ่ = วงเงินเหลือ (ยังไม่ตั้งวงเงิน = ยอดที่ค้าง) แตะบิล = จ่ายบิล แตะผ่อน = รายการผ่อน
 function creditSlide(w, v, p, cf){
   const c = cardFigs(w, v), lim = w.limit || 0, big = lim ? c.left : v > 0 ? v : c.owe, txt = baht(big), pct = lim ? Math.min(100, c.used / lim * 100) : 0;
-  const figs = figShow(cf, CARD_T).filter(k => w.close || (k !== 'bill' && k !== 'next')), val = k => baht(k in c ? c[k] : p[k]);
-  const btns = (c.owe > 0 ? `<button type="button" data-paycard="${esc(w.id)}">${iconHtml('li:credit-card')}<span>จ่ายบิลบัตร</span></button>` : '') + (lim && w.close && w.due ? '' : `<button type="button" data-cardset="${esc(w.id)}">${iconHtml('li:pen-line')}<span>ตั้งวงเงินและรอบบิล</span></button>`);
-  return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
-    <span>${wicHtml(w)}${esc(cf.label || w.name)}${!cf.label && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><small class="cclab">${lim ? 'วงเงินเหลือ' : v > 0 ? 'ยอดในบัตร' : 'ค้างจ่าย'}</small><strong class="${lim && c.left < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && txt.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(txt)}</b>${eyeBtn(w.id, cf.hide)}</strong>
-    ${lim ? `<div class="ccuse"><i><b style="width:${cf.hide ? 0 : pct.toFixed(1)}%"></b></i><small><span>ใช้ไป</span> ${cf.hide ? '••••' : esc(baht(c.used))} <span>จากวงเงิน</span> ${cf.hide ? '••••' : esc(baht(lim))}</small></div>` : ''}
-    ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${CC_FIGS[k]}</small><b>${cf.hide ? '••••' : esc(val(k))}</b></div>`).join('')}</div>` : ''}
-    ${c.inst ? `<button type="button" class="ccinst" data-insts="${esc(w.id)}"><span>ผ่อนที่ยังไม่ถึงงวด</span> <b>${cf.hide ? '••••' : esc(baht(c.inst))}</b> · <span>อีก ${c.instN} งวด</span> ›</button>` : ''}
-    ${c.bill > 0 && c.due ? `<small class="ccdue${c.late ? ' late' : ''}">${dueText(c)}</small>` : ''}${btns ? `<div class="hret ccb">${btns}</div>` : ''}</div>`;
+  let figs = figShow(cf, CARD_T); if (!cf.showC && c.inst) figs[2] = 'inst';
+  const val = k => cf.hide ? '••••' : esc(baht(k in c ? c[k] : p[k]));
+  const fig = k => { const act = k === 'inst' && c.inst ? 'insts' : (k === 'bill' || k === 'next' || k === 'owe') && c[k] > 0 ? 'paycard' : '';
+    const lbl = k === 'bill' && c.bill > 0 && c.due ? `<span>${c.late ? 'เลยวันจ่าย' : 'จ่ายก่อน'}</span> ${esc(shortDay(c.due))}` : CC_FIGS[k];
+    return act ? `<button type="button" data-${act}="${esc(w.id)}"><small>${lbl}</small><b>${val(k)} ›</b></button>` : `<div><small>${lbl}</small><b>${val(k)}</b></div>`; };
+  const row = !lim || !w.close ? `<button type="button" class="ccset" data-cardset="${esc(w.id)}">${iconHtml('li:pen-line')}<span>ตั้งวงเงินและรอบบิล</span></button>`
+    : figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(fig).join('')}</div>` : '';
+  return `<div class="hero homehero hslide credit${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
+    <span class="ccname">${wicHtml(w)}<span>${esc(cf.label || w.name)}</span><em>· ${lim ? 'วงเงินเหลือ' : v > 0 ? 'ยอดในบัตร' : 'ค้างจ่าย'}</em></span><strong class="${lim && c.left < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && txt.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(txt)}</b>${eyeBtn(w.id, cf.hide)}</strong>${lim ? `<i class="ccbar"><b style="width:${cf.hide ? 0 : pct.toFixed(1)}%"></b></i>` : ''}${row}</div>`;
 }
 const dueText = c => c.late ? `<span>เลยวันจ่ายแล้ว</span> ${esc(shortDay(c.due))}` : `<span>จ่ายภายใน</span> ${esc(shortDay(c.due))}`;
-// แถวใต้การ์ด: เงินใช้ได้จริงหลังหักหนี้บัตร และบิลที่ใกล้ถึงวันจ่าย (7 วัน)
-function renderFree(b){
-  const r = freeMoney(b); if (!r.cards.length) { $('homeFree').innerHTML = ''; return; }
-  const hid = [...r.wallets, ...r.cards].some(([w]) => cardCfg(w.id).hide), m = v => hid ? '••••' : esc(baht(v));
-  $('homeFree').innerHTML = `<button type="button" class="loanrow freerow" data-free="1"><i class="ic" style="${tint('#1f9d6b')}">${iconHtml('li:wallet')}</i><span class="mid"><b>เงินใช้ได้จริง</b><small><span>มี</span> ${m(r.cash)} <span>หักค้างบัตร</span> ${m(r.owe)}</small></span><b class="${r.free < 0 && !hid ? 'exp' : ''}">${m(r.free)}</b><em>›</em></button>`
-    + dueBills(r.cards).map(([w, c]) => `<button type="button" class="loanrow" data-paycard="${esc(w.id)}"><i class="ic" style="${tint(c.late ? '#e8452c' : '#f08a24')}">${iconHtml('li:credit-card')}</i><span class="mid"><b><span>จ่ายบิล</span> <span data-raw>${esc(w.name)}</span></b><small class="${c.late ? 'exp' : ''}">${dueText(c)}</small></span><b>${m(c.bill)}</b><em>›</em></button>`).join('');
+// แถวใต้การ์ด: เฉพาะบิลที่ใกล้ถึงวันจ่าย (7 วัน) หรือเลยกำหนด
+function renderBills(b){
+  $('homeBills').innerHTML = dueBills(freeMoney(b).cards).map(([w, c]) => `<button type="button" class="loanrow" data-paycard="${esc(w.id)}"><i class="ic" style="${tint(c.late ? '#e8452c' : '#f08a24')}">${iconHtml('li:credit-card')}</i><span class="mid"><b><span>จ่ายบิล</span> <span data-raw>${esc(w.name)}</span></b><small class="${c.late ? 'exp' : ''}">${dueText(c)}</small></span><b>${cardCfg(w.id).hide ? '••••' : esc(baht(c.bill))}</b><em>›</em></button>`).join('');
 }
 // เปิดแอปแล้วใกล้ถึงวันจ่ายบัตร (7 วัน) หรือเลยกำหนด: เตือนวันละครั้ง ส่วนแถวในหน้าแรกอยู่จนกว่าจะจ่าย
 function billRemind(tries = 0){
@@ -1559,14 +1558,6 @@ function billRemind(tries = 0){
     <div class="dact"><button class="btn primary" value="no" formnovalidate>ไว้ทีหลัง</button></div>`, v => { if (s(v).startsWith('p:')) payCardDialog(v.slice(2)); });
 }
 const dueBills = (cards = freeMoney().cards) => { const soon = ymd(new Date(Date.now() + 7 * 864e5)); return cards.filter(([, c]) => c.bill > 0 && c.due && c.due <= soon); };
-function freeDialog(){
-  const r = freeMoney(), inst = r.cards.reduce((a, [, c]) => a + c.inst, 0), row = (n, v, sub, cls = '') => `<div class="ccrow"><span><b data-raw>${esc(n)}</b>${sub ? `<small>${sub}</small>` : ''}</span><b class="${cls}">${esc(baht(v))}</b></div>`;
-  dialog(`<h3>เงินใช้ได้จริง ${esc(baht(r.free))}</h3>
-    <div class="cclist">${r.wallets.map(([w, v]) => row(w.name, v)).join('')}${r.cards.map(([w, c]) => row(w.name, -c.owe, w.close && c.owe ? `<span>บิลที่ต้องจ่าย</span> ${esc(baht(c.bill))}${c.due && c.bill ? ` · ${dueText(c)}` : ''} · <span>รอบถัดไป</span> ${esc(baht(c.next))}` : '', c.owe ? 'exp' : '')).join('')}</div>
-    ${inst ? `<p class="ccnote"><span>ผ่อนที่ยังไม่ถึงงวด</span> <b>${esc(baht(inst))}</b> <span>ยังไม่หัก จะหักทีละงวดเมื่อถึงเดือนนั้น</span></p>` : ''}
-    <p>หักยอดที่ค้างบัตรทั้งหมดให้แล้ว ทั้งบิลที่ออกแล้วและที่รูดหลังตัดรอบ ไม่นับวงเงินบัตร เงินออม และเงินลงทุน</p>
-    <div class="dact"><button class="btn primary" value="no">ปิด</button></div>`, () => {});
-}
 // จ่ายบิล = โอนเข้าบัตร ไม่นับเป็นรายจ่ายซ้ำ
 function payCardDialog(id){
   const w = S.wallets.get(id); if (!w) return;
@@ -1669,7 +1660,7 @@ function renderHome(){
   const shPos = ($('homeShared').querySelector('.hshared') || {}).scrollLeft || 0;
   $('homeShared').innerHTML = (sh.length ? `<div class="hshared${sh.length > 1 ? ' many' : ''}">${sh.map(shTile).join('')}</div>` : '');
   if (shPos) $('homeShared').querySelector('.hshared').scrollLeft = shPos;
-  renderFree(b);
+  renderBills(b);
   const ow = owing();
   $('homeLoans').innerHTML = (ow.length ? `<button type="button" class="loanrow" ${ow.length === 1 ? `data-loan="${esc(ow[0].name)}"` : 'data-loans="1"'}><i class="ic" style="${tint('#6b4fd8')}">${iconHtml('li:hand-coins')}</i><span class="mid"><b>ให้ยืม ยังไม่ได้คืน</b><small data-raw>${esc(ow.map(o => o.name).join(', '))}</small></span><b>${esc(baht(sumLeft(ow)))}</b><em>›</em></button>` : '');
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
@@ -1756,7 +1747,7 @@ const SAVE_FIGS = {
   'ลงทุน': { pr: 'เงินต้น', rt: 'กำไร/ขาดทุน', add: 'เดือนนี้ลงเพิ่ม', rm: 'กำไรเดือนนี้', pc: 'กำไรคิดเป็น %', op: 'ยอดยกมา' }
 };
 // บัตรเครดิต เก็บแยกใน cardCfg.showC
-const CARD_T = 'บัตรเครดิต', CC_FIGS = { bill: 'บิลที่ต้องจ่าย', next: 'รอบถัดไป', mx: 'เดือนนี้รูดไป', dx: 'วันนี้รูดไป', owe: 'ค้างทั้งหมด', tr: 'เดือนนี้จ่ายบิล' };
+const CARD_T = 'บัตรเครดิต', CC_FIGS = { bill: 'บิลที่ต้องจ่าย', next: 'รอบถัดไป', mx: 'เดือนนี้รูดไป', dx: 'วันนี้รูดไป', owe: 'ค้างทั้งหมด', inst: 'ผ่อนคงเหลือ', tr: 'เดือนนี้จ่ายบิล' };
 const figKind = w => isCard(w) ? CARD_T : saveType(w), figSlot = st => st === CARD_T ? 'showC' : st ? 'showS' : 'show';
 const figNames = st => st === CARD_T ? CC_FIGS : SAVE_FIGS[st] || CARD_FIGS;
 const figShow = (c, st) => (st ? c[figSlot(st)] || Object.keys(figNames(st)).slice(0, 3) : c.show.map(k => k === 'sv' ? 'tr' : k)).filter(k => figNames(st)[k]).slice(0, 3); // sv = ชื่อเดิมก่อน 0.24
@@ -1907,7 +1898,7 @@ function deleteWalletDialog(id){
   const recs = [...S.rec.values()].filter(x => !x.deleted && (x.wallet === w.name || x.toWallet === w.name)).length;
   const goals = [...S.goals.values()].filter(g => !g.hidden && g.wallet === w.name).map(g => `“${g.name}”`).join(' ');
   dialog(`<h3>ลบกระเป๋า “${esc(w.name)}”?</h3>
-    ${isCard(w) ? bal < 0 ? `<p class="exp"><b><span>ยังค้างบัตรอยู่</span> ${esc(baht(-bal))}</b> <span>ถ้าลบ ยอดนี้จะไม่ถูกหักจากเงินใช้ได้จริง</span></p>` : '' : bal ? `<p class="exp"><b>ยังมียอดเงิน ${esc(baht(bal))}</b> ถ้าเงินยังอยู่จริง ควรโอนไปกระเป๋าอื่นก่อน (กดยกเลิก แล้วบันทึกแบบ “โอน”)</p>` : ''}
+    ${isCard(w) ? bal < 0 ? `<p class="exp"><b><span>ยังค้างบัตรอยู่</span> ${esc(baht(-bal))}</b> <span>ถ้าลบ ยอดนี้จะหายไปจากยอดรวมทุกกระเป๋า</span></p>` : '' : bal ? `<p class="exp"><b>ยังมียอดเงิน ${esc(baht(bal))}</b> ถ้าเงินยังอยู่จริง ควรโอนไปกระเป๋าอื่นก่อน (กดยกเลิก แล้วบันทึกแบบ “โอน”)</p>` : ''}
     <p>${used ? `มี ${used} รายการที่ใช้กระเป๋านี้ รายการเหล่านั้นยังอยู่ในประวัติและสรุปตามเดิม กระเป๋าจะถูกซ่อนจากหน้าแรกและการบันทึก` : 'กระเป๋านี้ยังไม่มีรายการ จะถูกลบออก'}${recs ? ` · มีรายการประจำ ${recs} รายการที่ใช้กระเป๋านี้ ควรแก้ด้วย` : ''}</p>
     ${goals ? `<p>เป้าหมายออมที่นับจากกระเป๋านี้: <span data-raw>${esc(goals)}</span></p><p>เป้าหมายยังอยู่ แต่ยอดออมจะเป็น 0 จนกว่าจะเลือกกระเป๋าใหม่</p>` : ''}
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, async v => {
@@ -1919,7 +1910,7 @@ function deleteWalletDialog(id){
 }
 // ประเภทกระเป๋า พร้อมคำอธิบายว่ามีผลกับหน้าสรุปยังไง
 const WALLET_TYPES = ['ธนาคาร', 'เงินสด', 'บัตรเครดิต', 'ออม', 'ลงทุน', 'อื่นๆ'];
-const TYPE_HINT = { 'บัตรเครดิต': 'รูดซื้อของแล้วเลือกกระเป๋านี้ นับเป็นรายจ่ายวันที่ซื้อ ตอนจ่ายบิลใช้ปุ่ม “จ่ายบิลบัตร”', 'ออม': 'โอนเข้ากระเป๋านี้ = เงินออม ไม่นับเป็นรายจ่าย และขึ้นยอดออมในหน้าสรุปให้เอง', 'ลงทุน': 'โอนเข้ากระเป๋านี้ = เงินลงทุน ไม่นับเป็นรายจ่าย และขึ้นยอดลงทุนในหน้าสรุปให้เอง' };
+const TYPE_HINT = { 'บัตรเครดิต': 'รูดซื้อของแล้วเลือกกระเป๋านี้ นับเป็นรายจ่ายวันที่ซื้อ ตอนจ่ายบิลแตะยอดบิลบนการ์ด', 'ออม': 'โอนเข้ากระเป๋านี้ = เงินออม ไม่นับเป็นรายจ่าย และขึ้นยอดออมในหน้าสรุปให้เอง', 'ลงทุน': 'โอนเข้ากระเป๋านี้ = เงินลงทุน ไม่นับเป็นรายจ่าย และขึ้นยอดลงทุนในหน้าสรุปให้เอง' };
 function walletTypeField(cur){
   const c = figKind({ type: cur }) || cur || '', list = !c || WALLET_TYPES.includes(c) ? WALLET_TYPES : [c, ...WALLET_TYPES];
   return `<label><span>ประเภท</span><select name="type">${list.map(x => `<option value="${esc(x === c ? cur : x)}"${x === c ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><p class="typehint" id="typeHint"></p>`;
@@ -3423,8 +3414,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.25.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.25.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.25.1', '31 ธ.ค. 2569', ['การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย', 'เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก']],
   ['0.25.0', '31 ธ.ค. 2569', ['บัตรเครดิตมีวงเงิน ซื้อของแล้ววงเงินลดลง จ่ายบิลแล้ววงเงินกลับมา', 'ตั้งวันตัดรอบและวันจ่ายของบัตรแต่ละใบ การ์ดบอกบิลที่ต้องจ่ายและยอดที่ไปอยู่รอบถัดไป', 'หน้าแรกบอก “เงินใช้ได้จริง” ที่หักยอดค้างบัตรแล้ว และแจ้งเตือนตอนเปิดแอปตั้งแต่ 7 วันก่อนวันจ่าย จนกว่าจะจ่าย', 'ปุ่ม “จ่ายบิลบัตร” ใส่ยอดให้เองและบันทึกเป็นการโอน ไม่นับเป็นรายจ่ายซ้ำ พิมพ์ว่า “จ่ายบิลบัตรเครดิต 3000” ก็ได้', 'ผ่อนด้วยบัตรเครดิต เลือกได้ 2–60 เดือน ทั้งแบบ 0% และมีดอกเบี้ย วงเงินลดเต็มราคาทันที ส่วนบิลและรายจ่ายขึ้นให้เองทีละงวดทุกเดือน พิมพ์ว่า “โทรศัพท์ 12000 ผ่อน 10 เดือน” ก็ได้', 'ถ้าเคยใส่วงเงินเป็นยอดเงินของกระเป๋าบัตร แอปย้ายให้ได้ที่ “ตั้งวงเงินและรอบบิล”']],
   ['0.24.3', '27 ธ.ค. 2569', ['รายการล่าสุดในหน้าแรกแบ่งตามวันเหมือนหน้าประวัติ มีวันที่ วันในสัปดาห์ เวลา และยอดของวัน']],
   ['0.24.2', '27 ธ.ค. 2569', ['ช่องเงินออมในหน้าสรุปโชว์เงินออมทั้งหมด ตรงกับกราฟสะสม ทั้งรายเดือน ทั้งปี และทั้งหมด', 'แยกให้เห็นว่าเป็นเงินเก่ายกมาเท่าไร และเก็บเพิ่มในช่วงนี้เท่าไร เงินเก่าไม่ทำให้คงเหลือลดลง', 'แตะหมวดในหน้าสรุปเพื่อดูรายการข้างใน ทั้งหมวดในกลุ่มและหมวดเดี่ยว แล้วแตะรายการเพื่อแก้ได้เลย']],
@@ -3786,7 +3778,6 @@ function bind(){
     const il = e.target.closest('[data-insts]'); if (il) return instListDialog(il.dataset.insts);
     const pc = e.target.closest('[data-paycard]'); if (pc) return payCardDialog(pc.dataset.paycard);
     const ct = e.target.closest('[data-cardset]'); if (ct) return cardSetupDialog(ct.dataset.cardset);
-    if (e.target.closest('[data-free]')) return freeDialog();
     const adj = e.target.closest('[data-adj]'); if (adj) return adjustDialog(adj.dataset.adj);
     const wd = e.target.closest('[data-wdel]'); if (wd) return deleteWalletDialog(wd.dataset.wdel);
     const ge = e.target.closest('[data-gedit]'); if (ge) return groupDialog(ge.dataset.gedit);
