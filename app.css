@@ -1104,3 +1104,7 @@ dialog h3:focus{outline:none}
 .homehero.hslide>.hold+.hk{padding-top:0}
 #homeCar:has(.hret) .hold{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:auto 0;line-height:inherit;overflow:visible}#homeCar:has(.hret) .hold>div:only-child{grid-column:1/-1}#homeCar:has(.hret) .hold small{display:block}#homeCar:has(.hret) .hold b{font-size:16px;text-shadow:0 1px 3px #0005}#homeCar:has(.hret) .hold>div+div::before{content:none}#homeCar:has(.hret) .hold+.hk{margin-top:0}
 #homeCar:not(:has(.hret)) .tallonly{display:none}#homeCar:has(.hret) .ccset{margin-top:12px;min-height:44px;flex:none}#homeCar:has(.hret) .homehero.credit:not(:has(.hk)) .ccset{margin-top:auto}
+/* การ์ดบัตรเครดิต: ป้ายเหนือยอด และวงเงินเต็มเหนือปลายขวาของหลอด ใช้ช่องว่างเดิม ความสูงการ์ดไม่เปลี่ยน */
+.homehero .cclbl{display:block;font-size:12px;line-height:14px;opacity:.85;margin:-1px 0 -6px}.homehero.credit>strong{margin-bottom:-7px;font-size:30px;line-height:41.6px}.homehero.credit>strong>b{line-height:inherit;white-space:nowrap}
+.homehero.credit>strong.long{font-size:26px}.homehero.credit>strong.xlong{font-size:18px}
+.homehero .ccfull{height:0;position:relative}.homehero .ccfull small{position:absolute;right:0;bottom:-1px;font-size:12px;line-height:14px;opacity:.85;margin:0;white-space:nowrap}.homehero .ccfull b{font-weight:600}

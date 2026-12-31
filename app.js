@@ -1571,7 +1571,7 @@ function shTile(x){
 // ยังไม่ได้เลือกตัวเลขเอง และมีของผ่อนอยู่: ช่องที่ 3 เป็นผ่อนคงเหลือ
 const cardShow = (w, cf) => { const f = figShow(cf, CARD_T); if (!cf.showC && instPlans(w.name).some(p => p.left)) f[2] = 'inst'; return f; };
 function creditSlide(w, v, p, cf){
-  const c = cardFigs(w, v), lim = w.limit || 0, big = lim ? c.left : v > 0 ? v : c.owe, txt = baht(big), pct = lim ? Math.min(100, c.used / lim * 100) : 0;
+  const c = cardFigs(w, v), lim = w.limit || 0, big = lim ? c.left : v > 0 ? v : c.owe, txt = baht(big), pct = lim ? Math.max(0, Math.min(100, c.left / lim * 100)) : 0; // หลอด = วงเงินที่เหลือ เต็มตอนยังไม่ใช้
   const figs = cardShow(w, cf);
   const val = k => cf.hide ? '••••' : esc(baht(k in c ? c[k] : p[k]));
   const fig = k => { const act = k === 'inst' && c.inst ? 'insts' : (k === 'bill' || k === 'next' || k === 'owe') && c[k] > 0 ? 'paycard' : '';
@@ -1582,7 +1582,7 @@ function creditSlide(w, v, p, cf){
   const row = (figs.length ? `<div class="hk${unset ? ' tallonly' : ''}" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(fig).join('')}</div>` : '')
     + `<button type="button" class="ccset${unset || !figs.length ? '' : ' tallonly'}" data-cardset="${esc(w.id)}">${iconHtml('li:pen-line')}<span>ตั้งวงเงินและรอบบิล</span></button>`;
   return `<div class="hero homehero hslide credit${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="80" height="80" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
-    <span class="ccname">${wicHtml(w)}<span>${esc(cf.label || w.name)}</span><em>· ${lim ? 'วงเงินเหลือ' : v > 0 ? 'ยอดในบัตร' : 'ค้างจ่าย'}</em></span><strong class="${lim && c.left < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && txt.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(txt)}</b>${eyeBtn(w.id, cf.hide)}</strong>${lim ? `<i class="ccbar"><b style="width:${cf.hide ? 0 : pct.toFixed(1)}%"></b></i>` : ''}${row}</div>`;
+    <span class="ccname">${wicHtml(w)}<span>${esc(cf.label || w.name)}</span></span><small class="cclbl">${lim ? 'วงเงินเหลือ' : v > 0 ? 'ยอดในบัตร' : 'ค้างจ่าย'}</small><strong class="${lim && c.left < 0 && !cf.hide ? 'neg' : ''}${cf.hide ? '' : txt.length > 11 ? ' xlong' : txt.length > 7 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(txt)}</b>${eyeBtn(w.id, cf.hide)}</strong>${lim ? `<div class="ccfull"><small>วงเงินเต็ม <b>${cf.hide ? '••••' : esc(baht(lim))}</b></small></div><i class="ccbar"><b style="width:${cf.hide ? 100 : pct.toFixed(1)}%"></b></i>` : ''}${row}</div>`;
 }
 const dueText = c => c.late ? `<span>เลยวันจ่ายแล้ว</span> ${esc(shortDay(c.due))}` : `<span>จ่ายภายใน</span> ${esc(shortDay(c.due))}`;
 /* แถบแจ้งเตือนใต้การ์ด: เพิ่มเรื่องใหม่ได้ที่ notices() โดยคืน
@@ -3531,8 +3531,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.26.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.26.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.26.1', '1 ม.ค. 2570', ['หลอดวงเงินบนการ์ดบัตรเครดิตเต็มตั้งแต่แรก แล้วลดลงตามที่ใช้ ฝั่งขวาบอกวงเงินเต็ม', 'คำว่า “วงเงินเหลือ” ย้ายจากข้างชื่อบัตรมาอยู่เหนือจำนวนเงิน']],
   ['0.26.0', '1 ม.ค. 2570', ['รายการล่าสุดในหน้าแรกแสดงทุกกระเป๋า 10 รายการ ไม่เปลี่ยนตามการ์ดที่เลือก', 'รูดบัตรเครดิตแล้ว ยอดบนการ์ดของกระเป๋าที่ใช้จ่ายบัตรลดทันที พร้อมบอกยอดจริงในบัญชีและเงินที่กันไว้ จ่ายบิลแล้วไม่ลดซ้ำ', 'ตั้งให้บัตรเครดิตหักเงินจากบัญชีเองเมื่อถึงวันจ่ายได้ เลือกบัญชีได้ และเงินไม่พอจะเตือนแทน', 'การ์ดบัตรเครดิตมีตัวเลข 3 ช่องแถวกลาง และปุ่มตั้งวงเงินและรอบบิลอยู่แถวล่างตลอด เมื่อมีกระเป๋าออมหรือลงทุน', 'แก้ตัวเลขบนการ์ดบัตรเครดิตที่เลือกแล้วไม่ขึ้น ครบ 3 ตัวแล้วแตะตัวใหม่จะแทนตัวเก่าให้']],
   ['0.25.1', '31 ธ.ค. 2569', ['การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย', 'เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก', 'แถวเตือนจ่ายบัตรและบัญชี 2 คนในหน้าแรกเว้นระยะเท่ากัน ไม่ชิดติดกันแล้ว', 'แถบแจ้งเตือนใหม่ มีน้องจากการ์ดกับกระดิ่ง นับวันถอยหลังให้ และเปลี่ยนสีตามความด่วน เหลืองใกล้ถึง ส้มวันนี้ แดงเลยกำหนด', 'แถบแจ้งเตือนเลื่อนเองและปัดเองได้ มีประกายวิบวับ เตือนเพิ่มเรื่องงบใกล้หมด (ใช้ถึง 80%) รายการประจำใกล้ถึง และเงินไม่พอจ่ายบิลบัตร', 'เปิดแอปค้างข้ามเที่ยงคืน การเตือนและรายการประจำของวันใหม่อัปเดตเอง', 'เอาแถว “ให้ยืม ยังไม่ได้คืน” ออกจากหน้าแรก ยังดูได้ที่หน้ากระเป๋า']],
   ['0.25.0', '31 ธ.ค. 2569', ['บัตรเครดิตมีวงเงิน ซื้อของแล้ววงเงินลดลง จ่ายบิลแล้ววงเงินกลับมา', 'ตั้งวันตัดรอบและวันจ่ายของบัตรแต่ละใบ การ์ดบอกบิลที่ต้องจ่ายและยอดที่ไปอยู่รอบถัดไป', 'หน้าแรกบอก “เงินใช้ได้จริง” ที่หักยอดค้างบัตรแล้ว และแจ้งเตือนตอนเปิดแอปตั้งแต่ 7 วันก่อนวันจ่าย จนกว่าจะจ่าย', 'ปุ่ม “จ่ายบิลบัตร” ใส่ยอดให้เองและบันทึกเป็นการโอน ไม่นับเป็นรายจ่ายซ้ำ พิมพ์ว่า “จ่ายบิลบัตรเครดิต 3000” ก็ได้', 'ผ่อนด้วยบัตรเครดิต เลือกได้ 2–60 เดือน ทั้งแบบ 0% และมีดอกเบี้ย วงเงินลดเต็มราคาทันที ส่วนบิลและรายจ่ายขึ้นให้เองทีละงวดทุกเดือน พิมพ์ว่า “โทรศัพท์ 12000 ผ่อน 10 เดือน” ก็ได้', 'ถ้าเคยใส่วงเงินเป็นยอดเงินของกระเป๋าบัตร แอปย้ายให้ได้ที่ “ตั้งวงเงินและรอบบิล”']],
