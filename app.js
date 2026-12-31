@@ -1543,17 +1543,32 @@ function creditSlide(w, v, p, cf){
     <span class="ccname">${wicHtml(w)}<span>${esc(cf.label || w.name)}</span><em>· ${lim ? 'วงเงินเหลือ' : v > 0 ? 'ยอดในบัตร' : 'ค้างจ่าย'}</em></span><strong class="${lim && c.left < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && txt.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(txt)}</b>${eyeBtn(w.id, cf.hide)}</strong>${lim ? `<i class="ccbar"><b style="width:${cf.hide ? 0 : pct.toFixed(1)}%"></b></i>` : ''}${row}</div>`;
 }
 const dueText = c => c.late ? `<span>เลยวันจ่ายแล้ว</span> ${esc(shortDay(c.due))}` : `<span>จ่ายภายใน</span> ${esc(shortDay(c.due))}`;
-// แถวใต้การ์ด: เฉพาะบิลที่ใกล้ถึงวันจ่าย (7 วัน) หรือเลยกำหนด
-function renderBills(b){
-  $('homeBills').innerHTML = dueBills(freeMoney(b).cards).map(([w, c]) => `<button type="button" class="loanrow" data-paycard="${esc(w.id)}"><i class="ic" style="${tint(c.late ? '#e8452c' : '#f08a24')}">${iconHtml('li:credit-card')}</i><span class="mid"><b><span>จ่ายบิล</span> <span data-raw>${esc(w.name)}</span></b><small class="${c.late ? 'exp' : ''}">${dueText(c)}</small></span><b>${cardCfg(w.id).hide ? '••••' : esc(baht(c.bill))}</b><em>›</em></button>`).join('');
+/* แถบแจ้งเตือนใต้การ์ด: เพิ่มเรื่องใหม่ได้ที่ notices() โดยคืน
+   { days: อีกกี่วัน (0 = วันนี้, ติดลบ = เลยมาแล้ว), pic: ชื่อรูปใน icons/fe, title, sub: HTML, attr: data-* ที่เปิดตอนแตะ, val: ค่าปุ่มในหน้าต่างเตือน }
+   สีและตัวนับวันมาจาก days เอง: ใกล้ถึง = เหลือง, วันนี้ = ส้ม, เลยกำหนด = แดง */
+const NT_WORDS = { th: ['อีก', 'วัน', 'เลย', 'วันนี้'], en: ['in', 'days', 'late', 'Today'], zh: ['还有', '天', '逾期', '今天'] }[I18.LANG] || ['in', 'days', 'late', 'Today'];
+const daysTo = d => Math.round((Date.parse(d) - Date.parse(today())) / 864e5);
+function notices(b = balances()){
+  return dueBills(freeMoney(b).cards).map(([w, c]) => { const cf = cardCfg(w.id), days = daysTo(c.due);
+    return { days, pic: cardPet(w.id, cf), title: `<span>จ่ายบิล</span> <span data-raw>${esc(cf.label || w.name)}</span>`,
+      sub: `<b>${cf.hide ? '฿ ••••' : esc(baht(c.bill))}</b> <span>${days < 0 ? 'ครบกำหนด' : 'ภายใน'}</span> ${esc(shortDay(c.due))}`, attr: `data-paycard="${esc(w.id)}"`, val: 'p:' + w.id }; }).sort((x, y) => x.days - y.days);
+}
+// pick = ใช้ในหน้าต่าง (ปุ่มส่งค่า val) ไม่ใส่ = แถบในหน้าแรก
+const noticeHtml = (n, pick) => { const lv = n.days < 0 ? 'late' : n.days ? 'soon' : 'now', [pre, day, late, now] = NT_WORDS;
+  return `<button ${pick ? `value="${esc(n.val)}" formnovalidate` : `type="button" ${n.attr}`} class="notice ${lv}"><span class="npic">${n.pic ? `<img src="icons/fe/${esc(n.pic)}.webp" alt="" width="52" height="52"><img class="nbell" src="icons/fe/bell.webp" alt="" width="26" height="26">` : '<img class="nbell big" src="icons/fe/bell.webp" alt="" width="46" height="46">'}</span>
+    <span class="nmid"><b>${n.title}</b><small>${n.sub}</small></span><span class="nday" data-raw>${n.days ? `<small>${n.days < 0 ? late : pre}</small><b>${Math.abs(n.days)}</b><small>${day === 'days' && Math.abs(n.days) === 1 ? 'day' : day}</small>` : `<b class="nw">${now}</b>`}</span></button>`; };
+const NT_MAX = 2; // เกินนี้พับไว้ แตะเพื่อดูทั้งหมด
+function renderNotices(b){
+  const ns = notices(b), more = ns.length - NT_MAX, html = (S.ntAll ? ns : ns.slice(0, NT_MAX)).map(n => noticeHtml(n)).join('') + (more > 0 ? `<button type="button" class="nmore" data-ntall="1">${S.ntAll ? 'ย่อ' : `<span>ดูอีก</span> ${more} <span>เรื่อง</span>`}</button>` : '');
+  const el = $('homeNotices'); if (el._html !== html) { el._html = html; el.innerHTML = html; } // ไม่วาดซ้ำ ภาพเคลื่อนไหวจะได้ไม่สะดุด
 }
 // เปิดแอปแล้วใกล้ถึงวันจ่ายบัตร (7 วัน) หรือเลยกำหนด: เตือนวันละครั้ง ส่วนแถวในหน้าแรกอยู่จนกว่าจะจ่าย
 function billRemind(tries = 0){
   if (S.syncing && tries < 8) return setTimeout(() => billRemind(tries + 1), 1000); // รอซิงค์ก่อน เผื่อจ่ายจากเครื่องอื่นแล้ว
   const key = 'billRemind:' + curBookId(), td = today(); if (S.view !== 'home' || pendingJoin() || document.querySelector('dialog[open]') || localStorage.getItem(key) === td) return;
-  const due = dueBills(); if (!due.length) return; localStorage.setItem(key, td);
-  dialog(`<h3>${due.some(([, c]) => c.late) ? 'เลยวันจ่ายบัตรแล้ว' : 'ใกล้ถึงวันจ่ายบัตร'}</h3>
-    <div class="bklist">${due.map(([w, c]) => `<button class="bk" value="p:${esc(w.id)}" formnovalidate><b><span data-raw>${esc(w.name)}</span>${cardCfg(w.id).hide ? '' : ' ' + esc(baht(c.bill))}</b><small class="${c.late ? 'exp' : ''}">${dueText(c)}</small></button>`).join('')}</div>
+  const ns = notices(); if (!ns.length) return; localStorage.setItem(key, td);
+  dialog(`<h3>${ns.some(n => n.days < 0) ? 'เลยวันจ่ายบัตรแล้ว' : 'ใกล้ถึงวันจ่ายบัตร'}</h3>
+    <div class="nlist">${ns.map(n => noticeHtml(n, true)).join('')}</div>
     <p>แตะบัตรเพื่อบันทึกว่าจ่ายแล้ว</p>
     <div class="dact"><button class="btn primary" value="no" formnovalidate>ไว้ทีหลัง</button></div>`, v => { if (s(v).startsWith('p:')) payCardDialog(v.slice(2)); });
 }
@@ -1660,7 +1675,7 @@ function renderHome(){
   const shPos = ($('homeShared').querySelector('.hshared') || {}).scrollLeft || 0;
   $('homeShared').innerHTML = (sh.length ? `<div class="hshared${sh.length > 1 ? ' many' : ''}">${sh.map(shTile).join('')}</div>` : '');
   if (shPos) $('homeShared').querySelector('.hshared').scrollLeft = shPos;
-  renderBills(b);
+  renderNotices(b);
   const ow = owing();
   $('homeLoans').innerHTML = (ow.length ? `<button type="button" class="loanrow" ${ow.length === 1 ? `data-loan="${esc(ow[0].name)}"` : 'data-loans="1"'}><i class="ic" style="${tint('#6b4fd8')}">${iconHtml('li:hand-coins')}</i><span class="mid"><b>ให้ยืม ยังไม่ได้คืน</b><small data-raw>${esc(ow.map(o => o.name).join(', '))}</small></span><b>${esc(baht(sumLeft(ow)))}</b><em>›</em></button>` : '');
   const hw = S.wallets.get(S.homeWal), wn = hw ? hw.name : '';
@@ -3416,7 +3431,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.25.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.25.1', '31 ธ.ค. 2569', ['การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย', 'เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก', 'แถวเตือนจ่ายบัตร บัญชี 2 คน และเงินให้ยืมในหน้าแรกเว้นระยะเท่ากัน ไม่ชิดติดกันแล้ว']],
+  ['0.25.1', '31 ธ.ค. 2569', ['การ์ดหน้าแรกกลับมาขนาดเท่าเดิม การ์ดบัตรเครดิตสูงเท่ากระเป๋าใบอื่น แตะยอดบิลบนการ์ดเพื่อจ่าย', 'เอาแถว “เงินใช้ได้จริง” ใต้การ์ดออก', 'แถวเตือนจ่ายบัตร บัญชี 2 คน และเงินให้ยืมในหน้าแรกเว้นระยะเท่ากัน ไม่ชิดติดกันแล้ว', 'แถบแจ้งเตือนใหม่ มีน้องจากการ์ดกับกระดิ่ง นับวันถอยหลังให้ และเปลี่ยนสีตามความด่วน เหลืองใกล้ถึง ส้มวันนี้ แดงเลยกำหนด']],
   ['0.25.0', '31 ธ.ค. 2569', ['บัตรเครดิตมีวงเงิน ซื้อของแล้ววงเงินลดลง จ่ายบิลแล้ววงเงินกลับมา', 'ตั้งวันตัดรอบและวันจ่ายของบัตรแต่ละใบ การ์ดบอกบิลที่ต้องจ่ายและยอดที่ไปอยู่รอบถัดไป', 'หน้าแรกบอก “เงินใช้ได้จริง” ที่หักยอดค้างบัตรแล้ว และแจ้งเตือนตอนเปิดแอปตั้งแต่ 7 วันก่อนวันจ่าย จนกว่าจะจ่าย', 'ปุ่ม “จ่ายบิลบัตร” ใส่ยอดให้เองและบันทึกเป็นการโอน ไม่นับเป็นรายจ่ายซ้ำ พิมพ์ว่า “จ่ายบิลบัตรเครดิต 3000” ก็ได้', 'ผ่อนด้วยบัตรเครดิต เลือกได้ 2–60 เดือน ทั้งแบบ 0% และมีดอกเบี้ย วงเงินลดเต็มราคาทันที ส่วนบิลและรายจ่ายขึ้นให้เองทีละงวดทุกเดือน พิมพ์ว่า “โทรศัพท์ 12000 ผ่อน 10 เดือน” ก็ได้', 'ถ้าเคยใส่วงเงินเป็นยอดเงินของกระเป๋าบัตร แอปย้ายให้ได้ที่ “ตั้งวงเงินและรอบบิล”']],
   ['0.24.3', '27 ธ.ค. 2569', ['รายการล่าสุดในหน้าแรกแบ่งตามวันเหมือนหน้าประวัติ มีวันที่ วันในสัปดาห์ เวลา และยอดของวัน']],
   ['0.24.2', '27 ธ.ค. 2569', ['ช่องเงินออมในหน้าสรุปโชว์เงินออมทั้งหมด ตรงกับกราฟสะสม ทั้งรายเดือน ทั้งปี และทั้งหมด', 'แยกให้เห็นว่าเป็นเงินเก่ายกมาเท่าไร และเก็บเพิ่มในช่วงนี้เท่าไร เงินเก่าไม่ทำให้คงเหลือลดลง', 'แตะหมวดในหน้าสรุปเพื่อดูรายการข้างใน ทั้งหมวดในกลุ่มและหมวดเดี่ยว แล้วแตะรายการเพื่อแก้ได้เลย']],
@@ -3776,6 +3791,7 @@ function bind(){
     const gl = e.target.closest('[data-goal]'); if (gl) return goalDialog(gl.dataset.goal);
     const rb = e.target.closest('[data-ret]'); if (rb) return retDialog(rb.dataset.ret, null, rb.dataset.pl);
     const il = e.target.closest('[data-insts]'); if (il) return instListDialog(il.dataset.insts);
+    if (e.target.closest('[data-ntall]')) { S.ntAll = !S.ntAll; return renderNotices(); }
     const pc = e.target.closest('[data-paycard]'); if (pc) return payCardDialog(pc.dataset.paycard);
     const ct = e.target.closest('[data-cardset]'); if (ct) return cardSetupDialog(ct.dataset.cardset);
     const adj = e.target.closest('[data-adj]'); if (adj) return adjustDialog(adj.dataset.adj);

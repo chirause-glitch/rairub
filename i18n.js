@@ -1997,6 +1997,22 @@ Object.assign(DICT.zh, {
 });
 Object.assign(DICT.en, { "แถวเตือนจ่ายบัตร บัญชี 2 คน และเงินให้ยืมในหน้าแรกเว้นระยะเท่ากัน ไม่ชิดติดกันแล้ว": "The card reminder, 2-person accounts and loans on Home are now evenly spaced" });
 Object.assign(DICT.zh, { "แถวเตือนจ่ายบัตร บัญชี 2 คน และเงินให้ยืมในหน้าแรกเว้นระยะเท่ากัน ไม่ชิดติดกันแล้ว": "首页的还款提醒、双人账户和借出款现在间距一致" });
+Object.assign(DICT.en, {
+  "ครบกำหนด": "was due",
+  "ภายใน": "by",
+  "ดูอีก": "Show",
+  "เรื่อง": "more",
+  "ย่อ": "Show less",
+  "แถบแจ้งเตือนใหม่ มีน้องจากการ์ดกับกระดิ่ง นับวันถอยหลังให้ และเปลี่ยนสีตามความด่วน เหลืองใกล้ถึง ส้มวันนี้ แดงเลยกำหนด": "New reminder bar with your card pet and a bell. It counts down the days and changes color: yellow for soon, orange for today, red for overdue.",
+});
+Object.assign(DICT.zh, {
+  "ครบกำหนด": "到期日",
+  "ภายใน": "截止",
+  "ดูอีก": "再看",
+  "เรื่อง": "条",
+  "ย่อ": "收起",
+  "แถบแจ้งเตือนใหม่ มีน้องจากการ์ดกับกระดิ่ง นับวันถอยหลังให้ และเปลี่ยนสีตามความด่วน เหลืองใกล้ถึง ส้มวันนี้ แดงเลยกำหนด": "全新提醒栏：卡片小动物配铃铛，倒数天数并按紧急程度变色，黄色即将到期、橙色今天、红色逾期。",
+});
 const dict = DICT[LANG] || null;
 const TH = /[฀-๿]/;
 const RUN = /[฀-๿][฀-๿A-Za-z –—\/()…“”.,!?:%0-9-]*[฀-๿A-Za-z)…”]|[฀-๿]/g;
