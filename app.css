@@ -1133,3 +1133,17 @@ dialog h3:focus{outline:none}
 .wsum>b{font-size:14px}
 .wtot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
 .wtot span{display:block;font-size:12px;color:var(--mut)}.wtot b{font-size:16px}
+/* ป้ายงวดผ่อน */
+.item .mid .instag{display:flex;flex-wrap:wrap;overflow:visible;align-items:center;gap:4px 6px;margin-top:3px}.instag em,.instag i{font-style:normal;font-size:12px;line-height:18px;border-radius:6px;padding:0 7px;white-space:nowrap}.instag em{background:#6b4fd826;color:light-dark(#5336c4,#c3b5ff);font-weight:600}.instag i{border:1px solid currentColor;opacity:.75}
+/* 0.28: หน้าสรุป แถบช่วงเวลาค้างใต้หัวแอป การ์ดตัวเลขใบเดียว */
+#v-summary{overflow-anchor:none}
+.sumbar{position:sticky;top:var(--toph,60px);z-index:6;margin:-12px -14px 4px;padding:4px 14px 8px;background:var(--bg)}
+.sumbar .monthbar{margin:0}.sumbar .sumseg{margin:0}
+@media (max-height:480px){.sumbar{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;align-items:center}}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+.flow .frow.main{font-size:16px}.flow .frow.main b{font-size:20px}
+.flow .frow.left b{font-size:24px;line-height:1.25}
+.flow .frow.kept{border-top:1px solid var(--line)}
+.flow .fsub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 14px;margin-top:-6px;font-size:12px;color:var(--mut)}
+.wsum .bl small{color:var(--mut);font-size:13px}
+#walBars .wsum .bl b{font-size:15px}
