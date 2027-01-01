@@ -992,6 +992,7 @@ dialog.ask form{gap:14px}dialog.ask .dact .btn{flex:1}
 .loanrow .mid{flex:1;min-width:0}.loanrow .mid b,.loanrow .mid small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .loanrow .mid small{color:var(--mut);font-size:13px}.loanrow em{font-style:normal;color:var(--mut)}
 .wal.paid{opacity:.6}
+.badbtn{margin:8px 0 0}
 .loantx{max-height:40vh;overflow-y:auto;background:var(--bg)}
 dialog .kpis div{background:var(--bg)}
 #loanHead{scroll-margin-top:76px}

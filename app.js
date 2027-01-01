@@ -13,6 +13,8 @@ const T_LOSS = 'ขาดทุน', RET_RE = /ดอกเบี้ย|ปั�
 // เรายืมคนอื่น / เราคืนเขา: ไม่นับเป็นรายรับรายจ่าย ชื่อคนเก็บในช่องหมวด ไม่มีกระเป๋า = ยืมมาก่อนเริ่มใช้แอป
 const T_BOR = 'ยืมมา', T_REP = 'คืนหนี้', isBor = ty => ty === T_BOR || ty === T_REP;
 const isLoan = ty => ty === T_LEND || ty === T_BACK, isMove = ty => ty === T_TRF || isLoan(ty);
+// ให้ยืมแล้วไม่ได้คืน = รายจ่ายที่ไม่มีกระเป๋า (เงินออกไปตั้งแต่ตอนให้ยืมแล้ว) ผูกกับคนยืมด้วย recId
+const BAD_ID = 'ไม่ได้คืน:', BAD_NAME = 'ให้ยืมที่ไม่ได้คืน', badOf = t => t.type === T_EXP && String(t.recId || '').startsWith(BAD_ID) ? t.recId.slice(BAD_ID.length) : '';
 const T_GRP = 'กลุ่ม'; // แถวในแท็บหมวดที่เก็บชื่อ ไอคอน สี ของกลุ่มใหญ่ (คอลัมน์กลุ่ม = ชื่อเดิมของกลุ่ม)
 const COLORS = ['#e8452c','#f08a24','#d6a400','#1f9d6b','#2aa7ad','#3b6fd8','#6b4fd8','#b5479b','#7a5c3e','#5a6390','#0b8f8f','#c2185b'];
 
@@ -584,11 +586,11 @@ const isRet = t => t.type === T_INC && RET_RE.test(t.cat);
 // left = รายรับ − รายจ่าย − ออม/ลงทุน − ให้ยืม + ได้คืน + ยืมมา − คืนหนี้ (ขาดทุนไม่เกี่ยว เพราะหักจากเงินที่ออมไปแล้ว)
 function flows(ts){
   const ty = new Map([...S.wallets.values()].map(w => [w.name, saveType(w)]));
-  const f = { inc: 0, exp: 0, save: 0, invest: 0, lend: 0, back: 0, bor: 0, rep: 0, saveRet: 0, investRet: 0, saveLoss: 0, investLoss: 0, loss: 0 };
+  const f = { inc: 0, exp: 0, save: 0, invest: 0, lend: 0, back: 0, bor: 0, rep: 0, bad: 0, saveRet: 0, investRet: 0, saveLoss: 0, investLoss: 0, loss: 0 };
   const add = (name, v, part = '') => { const k = ty.get(name); if (k) f[(k === 'ออม' ? 'save' : 'invest') + part] += v; };
   ts.forEach(t => {
     if (t.type === T_INC) { f.inc += t.amount; add(t.wallet, t.amount, isRet(t) ? 'Ret' : ''); }
-    else if (t.type === T_EXP) { f.exp += t.amount; add(t.wallet, -t.amount); }
+    else if (t.type === T_EXP) { f.exp += t.amount; if (badOf(t)) f.bad += t.amount; else add(t.wallet, -t.amount); }
     else if (t.type === T_LEND) { f.lend += t.amount; add(t.wallet, -t.amount); }
     else if (t.type === T_BACK) { f.back += t.amount; add(t.wallet, t.amount); }
     else if (isBor(t.type)) { if (!t.wallet) return; const k = t.type === T_BOR; f[k ? 'bor' : 'rep'] += t.amount; add(t.wallet, k ? t.amount : -t.amount); }
@@ -597,7 +599,7 @@ function flows(ts){
   });
   for (const k in f) f[k] = Math.round(f[k] * 100) / 100;
   f.ret = Math.round((f.saveRet + f.investRet) * 100) / 100; f.saved = f.save + f.invest + f.ret;
-  f.usable = f.inc - f.saved - f.lend + f.back + f.bor - f.rep; f.left = f.usable - f.exp;
+  f.usable = f.inc - f.saved - f.lend + f.back + f.bor - f.rep + f.bad; f.left = f.usable - f.exp;
   return f;
 }
 // เงินออมและลงทุนของช่วงหนึ่ง (วันที่ from ถึง to) เฉพาะกระเป๋าที่ยังใช้อยู่ ให้ตรงกับกราฟสะสมเสมอ
@@ -768,18 +770,19 @@ function walletFigs(){
 // ใครยืมไปเท่าไร คืนแล้วเท่าไร (skip = ไม่นับรายการที่กำลังแก้)
 function loans(skip){
   const m = new Map();
-  liveTx().forEach(t => { if (!isLoan(t.type) || t.id === skip) return;
-    const o = m.get(t.cat) || { name: t.cat, lent: 0, back: 0, last: '', wallet: '' };
-    if (t.type === T_LEND) { o.lent += t.amount; o.wallet = t.wallet; } else o.back += t.amount;
-    if (t.date > o.last) o.last = t.date; m.set(t.cat, o); });
-  m.forEach(o => { o.left = Math.round((o.lent - o.back) * 100) / 100; });
+  liveTx().forEach(t => { const bad = badOf(t), who = bad || t.cat; if ((!bad && !isLoan(t.type)) || t.id === skip) return;
+    const o = m.get(who) || { name: who, lent: 0, back: 0, bad: 0, last: '', wallet: '' };
+    if (bad) o.bad += t.amount; else if (t.type === T_LEND) { o.lent += t.amount; o.wallet = t.wallet; } else o.back += t.amount;
+    if (t.date > o.last) o.last = t.date; m.set(who, o); });
+  m.forEach(o => { o.left = Math.round((o.lent - o.back - o.bad) * 100) / 100; });
   return m;
 }
 // แก้หรือลบรายการให้ยืมแล้วยอดจะน้อยกว่าที่เขาคืนมาแล้วไหม: คืนข้อความเตือน ('' = ทำได้)  next = รายการหลังแก้ ไม่ใส่ = ลบ
 function loanShort(old, next){
   if (!old || old.type !== T_LEND || old.deleted) return '';
-  const o = loans(old.id).get(old.cat) || { left: 0, back: 0 }, same = next && next.type === T_LEND && next.cat === old.cat ? next.amount : 0;
+  const o = loans(old.id).get(old.cat) || { left: 0, back: 0, bad: 0 }, same = next && next.type === T_LEND && next.cat === old.cat ? next.amount : 0;
   if (same >= old.amount || Math.round((o.left + same) * 100) >= 0) return '';
+  if (o.bad) return old.cat + ' มียอดที่ไม่ได้คืน ' + baht(o.bad) + ' ยกเลิกยอดนั้นก่อน';
   return old.cat + ' คืนมาแล้ว ' + baht(o.back) + (next ? ' ยอดให้ยืมต้องไม่น้อยกว่าที่คืน' : ' ลบรายการได้คืนก่อน');
 }
 // ชื่อเดิมที่ต่างแค่ตัวพิมพ์เล็กใหญ่ (Max / max) = คนเดียวกัน
@@ -878,6 +881,7 @@ function startEdit(id){
   if (t.type === T_LOSS) return retDialog(t.wallet, t);
   if (instOf(t)) return instDialog(instOf(t).id);
   if (isBor(t.type)) return borDialog(t.type, t.cat, t);
+  if (badOf(t)) return badUndoDialog(badOf(t), t);
   if ($('dlg').open) $('dlg').close();
   S.editing = id; S.type = t.type; S.cat = isLoan(t.type) ? '' : t.cat; S.person = isLoan(t.type) ? t.cat : ''; S.wallet = t.wallet; S.toWallet = t.toWallet;
   $('amount').value = String(t.amount); $('note').value = t.note; $('date').value = t.date; $('time').value = t.time || '';
@@ -2013,7 +2017,7 @@ function renderWallets(){
 }
 // เงินให้ยืม: ใครค้างเท่าไร แตะเพื่อดูประวัติและบันทึกตอนได้คืน
 function renderLoans(){
-  $('loanList').innerHTML = loanList().map(o => `<button type="button" class="wal${o.left > 0 ? '' : ' paid'}" data-loan="${esc(o.name)}"><span class="mid"><b data-raw>${esc(o.name)}</b><small>ให้ยืม ${esc(baht(o.lent))} · คืนแล้ว ${esc(baht(o.back))}</small></span><span class="bal">${o.left > 0 ? `${esc(baht(o.left))}<small>ค้างอยู่</small>` : o.left < 0 ? `${esc(baht(-o.left))}<small>คืนเกิน</small>` : '<small>คืนครบแล้ว</small>'}</span></button>`).join('')
+  $('loanList').innerHTML = loanList().map(o => `<button type="button" class="wal${o.left > 0 ? '' : ' paid'}" data-loan="${esc(o.name)}"><span class="mid"><b data-raw>${esc(o.name)}</b><small>ให้ยืม ${esc(baht(o.lent))} · คืนแล้ว ${esc(baht(o.back))}${o.bad && (o.left > 0 || o.back) ? ` · ไม่ได้คืน ${esc(baht(o.bad))}` : ''}</small></span><span class="bal">${o.left > 0 ? `${esc(baht(o.left))}<small>ค้างอยู่</small>` : o.bad && !o.left ? `${esc(baht(o.bad))}<small>ไม่ได้คืน</small>` : o.left < 0 ? `${esc(baht(-o.left))}<small>คืนเกิน</small>` : '<small>คืนครบแล้ว</small>'}</span></button>`).join('')
     || '<div class="empty">ยังไม่มีเงินให้ยืม กด + แล้วเลือก “โอน” จากนั้น “ให้ยืม”</div>';
 }
 function openLoan(type, o){
@@ -2023,11 +2027,44 @@ function openLoan(type, o){
 }
 function loanDialog(name){
   const o = loans().get(name); if (!o) return;
-  const list = sortTx(liveTx().filter(t => isLoan(t.type) && t.cat === name)), p = pendingIds();
+  const list = sortTx(liveTx().filter(t => (isLoan(t.type) && t.cat === name) || badOf(t) === name)), p = pendingIds();
   dialog(`<h3 data-raw>${esc(name)}</h3>
     <div class="kpis"><div><span>ให้ยืม</span><b>${esc(baht(o.lent))}</b></div><div><span>คืนแล้ว</span><b>${esc(baht(o.back))}</b></div><div><span>ค้างอยู่</span><b>${esc(baht(Math.max(0, o.left)))}</b></div></div>
+    ${o.bad ? `<p><span>ไม่ได้คืน</span> <b>${esc(baht(o.bad))}</b> <span>นับเป็นรายจ่ายแล้ว</span></p>` : ''}
     <div class="list loantx">${list.map(t => itemHtml({ ...t, wallet: dayLabel(t.date), note: [t.wallet, t.note].filter(Boolean).join(' · ') }, p)).join('')}</div>
-    <div class="dact"><button class="btn" value="no">ปิด</button><button class="btn" value="lend">ให้ยืมเพิ่ม</button>${o.left > 0 ? '<button class="btn primary" value="back">ได้คืน</button>' : ''}</div>`, v => { if (v === 'lend') openLoan(T_LEND, o); if (v === 'back') openLoan(T_BACK, o); });
+    ${o.left > 0 ? '<button class="btn wide badbtn" value="bad">ไม่ได้คืนแล้ว</button>' : ''}${o.bad ? '<button class="btn wide badbtn" value="undo">เขากลับมาคืนเงิน</button>' : ''}
+    <div class="dact"><button class="btn" value="no">ปิด</button><button class="btn" value="lend">ให้ยืมเพิ่ม</button>${o.left > 0 ? '<button class="btn primary" value="back">ได้คืน</button>' : ''}</div>`, v => { if (v === 'bad') badDialog(name); if (v === 'undo') badUndoDialog(name); if (v === 'lend') openLoan(T_LEND, o); if (v === 'back') openLoan(T_BACK, o); });
+}
+// ไม่ได้คืนแล้ว: ยอดที่ค้าง (ทั้งหมดหรือบางส่วน) กลายเป็นรายจ่าย ไม่หักกระเป๋าซ้ำ
+function badDialog(name){
+  const o = loans().get(name); if (!o || !(o.left > 0)) return; const cs = catList(T_EXP).map(c => c.name), def = cs.find(c => /อื่น|other|其他/i.test(c)) || cs[0] || '';
+  dialog(`<h3><span data-raw>${esc(name)}</span> <span>ไม่ได้คืนแล้ว</span></h3>
+    <label><span>ยอดที่ไม่ได้คืน</span><input name="amt" inputmode="decimal" required value="${esc(String(o.left))}"></label>
+    <label><span>นับเป็นรายจ่ายหมวด</span><select name="cat">${cs.map(c => `<option value="${esc(c)}"${c === def ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <label><span>วันที่</span><input type="date" name="date" required max="${today()}" value="${today()}"></label>
+    <p>ยอดนี้จะเป็นรายจ่ายของวันที่เลือก เงินในกระเป๋าไม่ลดซ้ำ เพราะออกไปตั้งแต่ตอนให้ยืมแล้ว</p>
+    <p class="exp small" id="badErr" aria-live="polite"></p>
+    <div class="dact"><button class="btn" value="no" formnovalidate>ยกเลิก</button><button class="btn danger" value="ok">นับเป็นรายจ่าย</button></div>`, async (v, f) => {
+    if (v !== 'ok') return; const amount = parseAmount(f.amt.value), now = nowStamp(), cat = f.cat.value, date = f.date.value || today();
+    if (!(amount > 0) || amount > (loans().get(name) || { left: 0 }).left) return;
+    await saveObj('tx', { id: uid(), createdAt: now, updatedAt: now, time: now.slice(11, 16), status: ST_OK, deleted: false, date, type: T_EXP, amount, cat, wallet: '', toWallet: '', note: 'ให้ยืมแล้วไม่ได้คืน · ' + name, recId: BAD_ID + name });
+    renderAll(); const bw = budgetWarn(cat, date.slice(0, 7)); toast('นับเป็นรายจ่ายแล้ว ' + baht(amount) + (bw ? ' · ' + bw : ''), !!bw);
+  });
+  const f = $('dlgForm'), ok = f.querySelector('[value=ok]');
+  f.amt.oninput = () => { const a = parseAmount(f.amt.value), over = a > o.left; ok.disabled = !(a > 0) || over; $('badErr').textContent = over ? 'ค้างอยู่แค่ ' + baht(o.left) : ''; };
+}
+// ยกเลิก "ไม่ได้คืน": ยอดกลับไปค้างเหมือนเดิม  one = เฉพาะรายการที่แตะ ไม่ใส่ = ทุกรายการของคนนี้ แล้วเปิดหน้าได้คืนต่อ
+function badUndoDialog(name, one){
+  const ts = one ? [one] : liveTx().filter(t => badOf(t) === name), sum = Math.round(ts.reduce((a, t) => a + t.amount, 0) * 100) / 100; if (!ts.length) return;
+  dialog(`<h3><span>ยกเลิกยอดที่ไม่ได้คืนของ</span> <span data-raw>${esc(name)}</span></h3>
+    <p><b>${esc(baht(sum))}</b>${one ? ` · ${esc(dayLabel(one.date))} · <span>${esc(one.cat)}</span>` : ''}</p>
+    <p>รายจ่ายนี้จะหายไป และยอดกลับมาเป็นเงินที่เขาค้างอยู่ จากนั้นบันทึก “ได้คืน” ได้ตามปกติ</p>
+    <div class="dact"><button class="btn" value="no">ปิด</button>${one ? '<button class="btn danger" value="undo">ยกเลิกยอดนี้</button>' : ''}<button class="btn primary" value="back">บันทึกได้คืน</button></div>`, async v => {
+    if (v !== 'undo' && v !== 'back') return;
+    for (const t of ts) await saveObj('tx', { ...S.tx.get(t.id), deleted: true, updatedAt: nowStamp() });
+    renderAll(); toast('ยอดกลับมาค้างเหมือนเดิมแล้ว');
+    if (v === 'back') { openLoan(T_BACK, loans().get(name)); $('amount').value = String(sum); updateAmt(); }
+  });
 }
 // เรียงลำดับกระเป๋า: บัตรหน้าแรกและรายการกระเป๋าเรียงตามนี้ (ลำดับเก็บในชีตด้วย)
 function orderWalletsDialog(){
@@ -3347,6 +3384,7 @@ function walFlows(ts){
   const key = { [T_INC]: 'inc', [T_EXP]: 'exp', [T_BACK]: 'back', [T_LEND]: 'lend', [T_BOR]: 'bor', [T_REP]: 'rep', [T_LOSS]: 'loss', [T_ADJ]: 'adj' };
   ts.forEach(t => {
     if (isOldMoney(t) || (isBor(t.type) && !t.wallet)) return; // เงินเดิม ไม่ใช่เงินเข้าของช่วงนี้
+    if (badOf(t)) return add(BAD_NAME, 'exp', t.amount);
     if (t.type === T_TRF) { add(t.wallet, 'tout', t.amount); add(t.toWallet, 'tin', t.amount); }
     else if (key[t.type]) add(t.wallet, key[t.type], t.amount);
   });
@@ -3359,7 +3397,7 @@ function walFlowHtml(ts, F, label){
   const line = (c, n, v) => v ? `<div class="wfl ${c}"><span>${n}</span><i><b style="width:${(v / max * 100).toFixed(1)}%"></b></i><em>${esc(baht(v))}</em></div>` : '';
   return `<div class="bar wf wsum"><div class="bl"><b>รวมทุกกระเป๋า</b><small>${esc(label)}</small></div><div class="wtot"><div><span>รายรับ</span><b class="inc">${esc(baht(F.inc))}</b></div><div><span>รายจ่าย</span><b class="exp">${esc(baht(F.exp))}</b></div></div></div>`
     + (list.map(o => { const mv = WAL_MOVES.filter(([k]) => o[k]).map(([k, n, sg]) => `<span><span>${n}</span> ${esc(signed(sg * o[k]))}</span>`).join('');
-    return `<div class="bar wf"><div class="bl"><span>${esc(o.name)}</span><span class="wnet"><small>สุทธิ</small> ${esc(signed(o.net))}</span></div>${line('inc', 'รายรับ', o.inc)}${line('exp', 'รายจ่าย', o.exp)}${mv ? `<div class="wmv">${mv}</div>` : ''}</div>`; }).join('') || '<div class="empty">ไม่มีรายการในช่วงนี้</div>');
+    return `<div class="bar wf"><div class="bl"><span>${esc(o.name)}</span>${o.name === BAD_NAME ? '<span class="wnet"><small>ไม่หักกระเป๋าซ้ำ</small></span>' : `<span class="wnet"><small>สุทธิ</small> ${esc(signed(o.net))}</span>`}</div>${line('inc', 'รายรับ', o.inc)}${line('exp', 'รายจ่าย', o.exp)}${mv ? `<div class="wmv">${mv}</div>` : ''}</div>`; }).join('') || '<div class="empty">ไม่มีรายการในช่วงนี้</div>');
 }
 // โดนัทตามหมวด: แสดง 5 หมวดใหญ่ ที่เหลือรวมเป็น "อื่นๆ" สีตามหมวดเดิมเสมอ
 const OTHER = 'หมวดอื่นรวมกัน';
@@ -3563,7 +3601,7 @@ function netRead(i){
 }
 // เงินไปไหนบ้าง: เริ่มจากรายรับจริง หักออม/ลงทุนและให้ยืม เหลือเงินที่ใช้ได้ แล้วหักรายจ่าย (% คิดจากรายรับจริงเสมอ)
 function flowRows(F){
-  if (!F.save && !F.invest && !F.ret && !F.loss && !F.lend && !F.back && !F.bor && !F.rep) return [];
+  if (!F.save && !F.invest && !F.ret && !F.loss && !F.lend && !F.back && !F.bor && !F.rep && !F.bad) return [];
   const rows = [['รายรับจริง', F.inc, 'sum']];
   if (F.save) rows.push([F.save > 0 ? 'ออม' : 'ถอนเงินออม', -F.save]);
   if (F.invest) rows.push([F.invest > 0 ? 'ลงทุน' : 'ถอนเงินลงทุน', -F.invest]);
@@ -3572,6 +3610,7 @@ function flowRows(F){
   if (F.back) rows.push(['ได้คืน', F.back]);
   if (F.bor) rows.push(['ยืมมา', F.bor]);
   if (F.rep) rows.push(['คืนหนี้', -F.rep]);
+  if (F.bad) rows.push(['ไม่ได้คืน (หักไปแล้วตอนให้ยืม)', F.bad]);
   return [...rows, ['ใช้ได้จริง', F.usable, 'sum'], ['รายจ่าย', -F.exp], ['คงเหลือ', F.left, 'sum'], ...(F.loss ? [['ขาดทุน (ไม่นับเป็นรายจ่าย)', -F.loss, 'loss']] : [])];
 }
 // การ์ดบนสุดของหน้าสรุป มีที่เดียว: รายรับ ไปไหนบ้าง แล้วคงเหลือ  เงินที่เก็บไม่ใส่เครื่องหมายลบ เพราะไม่ได้หายไปไหน (+ = เงินที่กลับเข้ามา)
@@ -3585,6 +3624,7 @@ function sumCardHtml(F, K, all, whole){
   return row('รายรับ', baht(F.inc), { cls: 'main', c: 'inc' }) + row('รายจ่าย', baht(F.exp), { cls: 'main', c: 'exp', note: pct(F.exp) })
     + kept('save', 'เก็บเข้าเงินออม', 'ถอนเงินออม', 'รวมดอกเบี้ย', 'ดอกเบี้ยที่เก็บไว้ในเงินออม') + kept('invest', 'เก็บเข้าเงินลงทุน', 'ถอนเงินลงทุน', 'รวมกำไร', 'กำไรที่เก็บไว้ในเงินลงทุน')
     + (F.lend ? row('ให้ยืม', baht(F.lend), { note: pct(F.lend) }) : '') + (F.back ? row('ได้คืน', signed(F.back)) : '') + (F.bor ? row('ยืมมา', signed(F.bor)) : '') + (F.rep ? row('คืนหนี้', baht(F.rep), { note: pct(F.rep) }) : '')
+    + (F.bad ? row('ไม่ได้คืน (หักไปแล้วตอนให้ยืม)', signed(F.bad)) : '')
     + row('คงเหลือ', baht(F.left), { cls: 'sum left', c: F.left < 0 ? 'exp' : 'inc' })
     + (F.loss ? row('ขาดทุน (ไม่นับเป็นรายจ่าย)', baht(-F.loss), { cls: 'loss' }) : '')
     + (K.all || K.old || K.add || K.loss ? row(K.name, baht(K.all), { cls: 'kept', c: 'svc', subs: (both ? sub('ออม', baht(K['ออม'])) + sub('ลงทุน', baht(K['ลงทุน'])) : '')
@@ -3672,14 +3712,14 @@ function buildReport(pr){
   const wadd = (k, i, o) => { const x = wl.get(k) || [0, 0]; x[0] += i; x[1] += o; wl.set(k, x); };
   ts.forEach(t => { const m = t.date.slice(0, 7); if (!mo.has(m)) mo.set(m, []); mo.get(m).push(t);
     if (t.type === T_INC) { add(ic, t.cat, t.amount); wadd(t.wallet, t.amount, 0); }
-    else if (t.type === T_EXP) { add(ec, t.cat, t.amount); wadd(t.wallet, 0, t.amount); }
+    else if (t.type === T_EXP) { add(ec, t.cat, t.amount); if (!badOf(t)) wadd(t.wallet, 0, t.amount); }
     else if (isBor(t.type) && !t.wallet) return;
     else if (t.type === T_LEND || t.type === T_LOSS || t.type === T_REP) wadd(t.wallet, 0, t.amount);
     else if (t.type === T_BACK || t.type === T_BOR) wadd(t.wallet, t.amount, 0);
     else if (t.type === T_TRF) { wadd(t.wallet, 0, t.amount); wadd(t.toWallet, t.amount, 0); }
     else if (t.type === T_ADJ && !isOldMoney(t)) { if (t.amount > 0) wadd(t.wallet, t.amount, 0); else wadd(t.wallet, 0, -t.amount); } });
   const sorted = m => [...m].sort((a, b) => b[1] - a[1]);
-  return { pr, ts, F, K: stash(pr.from, pr.to), inc: F.inc, exp: F.exp, owe: owing(), ec: sorted(ec), ic: sorted(ic), wl: [...wl].sort((a, b) => a[0].localeCompare(b[0], 'th')), mo: [...mo].sort((a, b) => a[0].localeCompare(b[0])).map(([m, l]) => { const f = flows(l); return [monthLabel(m), f.inc, f.exp, f.saved, Math.round((f.lend - f.back - f.bor + f.rep) * 100) / 100, f.left]; }) };
+  return { pr, ts, F, K: stash(pr.from, pr.to), inc: F.inc, exp: F.exp, owe: owing(), ec: sorted(ec), ic: sorted(ic), wl: [...wl].sort((a, b) => a[0].localeCompare(b[0], 'th')), mo: [...mo].sort((a, b) => a[0].localeCompare(b[0])).map(([m, l]) => { const f = flows(l); return [monthLabel(m), f.inc, f.exp, f.saved, Math.round((f.lend - f.back - f.bor + f.rep - f.bad) * 100) / 100, f.left]; }) };
 }
 const moHead = ['เดือน','รายรับ','รายจ่าย','ออม/ลงทุน','ให้ยืม/คืนหนี้สุทธิ','คงเหลือ'];
 const rawHead = ['วันที่','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','กระเป๋าปลายทาง','โน้ต'];
@@ -3691,7 +3731,7 @@ function excelFor(R, raw){
   if (raw) return xlsx([rawSheet]);
   const pct = v => R.exp ? Math.round(v / R.exp * 1000) / 10 : 0;
   const rows = [[B('สรุปรายรับรายจ่าย')], [R.pr.label], ['พิมพ์เมื่อ ' + nowStamp()], [],
-    [B('รายรับ'), R.inc], [B('รายจ่าย'), R.exp], [B('ออม/ลงทุนเพิ่ม'), R.F.saved], [B('ให้ยืม'), R.F.lend], [B('ได้คืน'), R.F.back], ...(R.F.bor || R.F.rep ? [[B('ยืมมา'), R.F.bor], [B('คืนหนี้'), R.F.rep]] : []), [B('คงเหลือ'), R.F.left], ...(R.F.ret ? [[B('ผลตอบแทน (รวมในรายรับและออม/ลงทุนแล้ว)'), R.F.ret]] : []), ...(R.F.loss ? [[B('ขาดทุน (ไม่นับเป็นรายจ่าย)'), R.F.loss]] : []), ...keptRows(R.K).map(([k, v]) => [B(k), v]), []];
+    [B('รายรับ'), R.inc], [B('รายจ่าย'), R.exp], [B('ออม/ลงทุนเพิ่ม'), R.F.saved], [B('ให้ยืม'), R.F.lend], [B('ได้คืน'), R.F.back], ...(R.F.bor || R.F.rep ? [[B('ยืมมา'), R.F.bor], [B('คืนหนี้'), R.F.rep]] : []), ...(R.F.bad ? [[B('ไม่ได้คืน (หักไปแล้วตอนให้ยืม)'), R.F.bad]] : []), [B('คงเหลือ'), R.F.left], ...(R.F.ret ? [[B('ผลตอบแทน (รวมในรายรับและออม/ลงทุนแล้ว)'), R.F.ret]] : []), ...(R.F.loss ? [[B('ขาดทุน (ไม่นับเป็นรายจ่าย)'), R.F.loss]] : []), ...keptRows(R.K).map(([k, v]) => [B(k), v]), []];
   if (R.owe.length) { rows.push([B('ให้ยืม ยังไม่ได้คืนตอนนี้')], ['ชื่อ','ค้างอยู่'].map(B)); R.owe.forEach(o => rows.push([o.name, o.left])); rows.push([]); }
   if (R.mo.length > 1) { rows.push([B('รายเดือน')], moHead.map(B)); R.mo.forEach(x => rows.push(x)); rows.push([]); }
   rows.push([B('รายจ่ายตามหมวด')], ['หมวด','จำนวนเงิน','% ของรายจ่าย'].map(B)); groupCats(R.ec, T_EXP).forEach(o => { rows.push([o.subs.length ? B(o.name) : o.name, o.v, pct(o.v)]); o.subs.forEach(([k, v]) => rows.push(['   - ' + k, v, pct(v)])); }); rows.push([]);
@@ -3827,8 +3867,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.29.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.29.2', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.29.2', '2 ม.ค. 2570', ['เงินที่ให้ยืมแล้วเขาไม่คืน กด “ไม่ได้คืนแล้ว” ที่ชื่อคนยืม ยอดที่เหลือจะเป็นรายจ่าย เงินในกระเป๋าไม่ถูกหักซ้ำ', 'ถ้าเขากลับมาคืนทีหลัง กดยกเลิกแล้วบันทึกได้คืนได้']],
   ['0.29.1', '2 ม.ค. 2570', ['กราฟหน้าสรุปแยกให้ยืมและได้คืนเป็นแท่งสีส้มของตัวเอง ไม่ปนกับแท่งรายรับ', 'คำอธิบายสีใต้กราฟบอกชัดว่าเป็นของแท่งออมและลงทุน']],
   ['0.29.0', '2 ม.ค. 2570', ['หน้าใหม่ “ต้องจ่าย” รวมรายการประจำ รายการล่วงหน้า บิลบัตรเครดิต ผ่อน และหนี้สินไว้ที่เดียว ดูได้ทั้งเดือนนี้และทั้งหมด', 'หน้าแรกมีแถบ “ต้องจ่าย” ใต้เป้าหมายออม บอกว่าเดือนนี้เหลือต้องจ่ายเท่าไหร่ และหนี้สินทั้งหมดเหลือเท่าไหร่', 'บันทึกผ่อนรถ ผ่อนบ้าน เงินกู้ และเงินที่ยืมคนอื่นได้ ถ้าผ่อนมาก่อนแล้วใส่จำนวนงวดที่จ่ายไปแล้วได้', 'หน้าบันทึก: เลือกบัตรเครดิตแล้วเป็นจ่ายเต็มอย่างเดียว ผ่อนผ่านบัตรเพิ่มได้ที่หน้า “ต้องจ่าย”']],
   ['0.28.3', '2 ม.ค. 2570', ['แก้หรือลบรายการให้ยืมจนยอดน้อยกว่าที่คืนมาแล้วไม่ได้ ยอดค้างจึงไม่ผิด', 'แก้รายการของกระเป๋าที่ลบไปแล้ว เงินไม่ย้ายไปกระเป๋าอื่นเอง', 'รายการโอนบอกชื่อกระเป๋าปลายทางครบ ไม่ถูกตัด', 'ชื่อคนยืมที่ต่างแค่ตัวพิมพ์เล็กใหญ่นับเป็นคนเดียวกัน']],
