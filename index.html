@@ -150,25 +150,26 @@
 
     <!-- สรุป -->
     <section id="v-summary" class="view" hidden>
-      <div class="monthbar">
-        <button class="iconbtn" data-month="-1" aria-label="เดือนก่อน">‹</button>
-        <button type="button" class="monthlbl" id="sumLbl"></button>
-        <button class="iconbtn" data-month="1" aria-label="เดือนถัดไป">›</button>
+      <div class="sumbar" id="sumBar">
+        <div class="monthbar">
+          <button class="iconbtn" data-month="-1" aria-label="เดือนก่อน">‹</button>
+          <button type="button" class="monthlbl" id="sumLbl"></button>
+          <button class="iconbtn" data-month="1" aria-label="เดือนถัดไป">›</button>
+        </div>
+        <div class="seg sumseg" id="sumSeg"></div>
       </div>
-      <div class="seg sumseg" id="sumSeg"></div>
-      <div class="kpis four" id="kpis"></div>
-      <div class="bars flow" id="flow" hidden></div>
+      <div class="bars flow" id="flow"></div>
       <div id="budgetSec"><div class="subrow"><h2 class="sub" id="budgetTitle">งบประมาณเดือนนี้</h2><button id="btnBudget" type="button" class="linkbtn">ตั้งงบ</button></div>
       <div id="budgetBars" class="bars"></div></div>
       <div class="subrow"><h2 class="sub">รายจ่ายตามหมวด</h2><button id="btnGroups" type="button" class="linkbtn">จัดกลุ่ม</button></div>
       <div id="expBars" class="bars"></div>
-      <h2 class="sub">รายรับตามหมวด</h2>
+      <div class="subrow"><h2 class="sub">รายรับตามหมวด</h2><button id="btnIncGroups" type="button" class="linkbtn">จัดกลุ่ม</button></div>
       <div id="incBars" class="bars"></div>
       <h2 class="sub" id="growTitle"></h2>
       <div id="growChart" class="bars netchart"></div>
       <h2 class="sub" id="netTitle">ยอดสุทธิ 12 เดือน (รับ − จ่าย)</h2>
       <div id="netChart" class="bars netchart"></div>
-      <h2 class="sub">ตามกระเป๋า</h2>
+      <div class="subrow"><h2 class="sub">รายรับรายจ่ายแต่ละกระเป๋า</h2><button id="btnWalBack" type="button" class="linkbtn" hidden></button></div>
       <div id="walBars" class="bars"></div>
       <button id="btnExport" class="btn ghost wide">ส่งออก Excel / PDF</button>
     </section>
