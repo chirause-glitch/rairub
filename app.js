@@ -559,19 +559,18 @@ const bindGroup = f => { if (f.grp) f.grp.onchange = () => { $('grpNew').hidden 
 // เลือกหมวดเข้ากลุ่มชื่อเดียวกับที่เคยลบ = เอากลุ่มนั้นกลับมา
 const reviveGroup = async key => { if (key && groupGone(key)) await restoreGroup({ ...groupRec(key), name: keyName(key) }); };
 const groupVal = (f, type) => !f.grp ? '' : f.grp.value === NEW_GROUP ? groupKeyOf(f.grpname.value.trim(), type) : f.grp.value;
+/* ---------- กติกากลาง: ทุกหน้าใช้ชุดนี้ อย่าคิดเครื่องหมายหรือบวกยอดเองในหน้าอื่น ----------
+   moves(t)      รายการนี้ทำให้กระเป๋าไหนเพิ่มหรือลดเท่าไร (สูตรยอดปัจจุบันในชีต formulas() ต้องตรงกับชุดนี้)
+   sumOf(ts, ty) ยอดรวมของประเภทหนึ่ง  catSums(ts, ty) ยอดแยกตามหมวด  flows(ts) ภาพรวมของช่วงเวลา */
+const PLUS = [T_INC, T_BACK, T_BOR, T_ADJ], MINUS = [T_EXP, T_LEND, T_LOSS, T_REP];
+const moves = t => (t.type === T_TRF ? [[t.wallet, -t.amount], [t.toWallet, t.amount]] : PLUS.includes(t.type) ? [[t.wallet, t.amount]] : MINUS.includes(t.type) ? [[t.wallet, -t.amount]] : []).filter(([n]) => n);
+const sumOf = (ts, type) => Math.round(ts.reduce((a, t) => a + (t.type === type ? t.amount : 0), 0) * 100) / 100;
+const catSums = (ts, type) => { const m = new Map(); ts.forEach(t => { if (t.type === type) m.set(t.cat, Math.round(((m.get(t.cat) || 0) + t.amount) * 100) / 100); }); return m; };
 const pendingIds = () => new Set(S.queue.filter(q => q.kind === 'tx').map(q => q.id));
 function balances(){
   const b = new Map(); walletList().forEach(w => b.set(w.name, w.opening||0));
   [...S.wallets.values()].forEach(w => { if (!b.has(w.name)) b.set(w.name, w.opening||0); });
-  const add = (n, v) => { if (n) b.set(n, (b.get(n)||0) + v); };
-  liveTx().forEach(t => {
-    if (t.type === T_INC) add(t.wallet, t.amount);
-    else if (t.type === T_EXP) add(t.wallet, -t.amount);
-    else if (t.type === T_TRF) { add(t.wallet, -t.amount); add(t.toWallet, t.amount); }
-    else if (t.type === T_ADJ) add(t.wallet, t.amount);
-    else if (t.type === T_LEND || t.type === T_LOSS || t.type === T_REP) add(t.wallet, -t.amount);
-    else if (t.type === T_BACK || t.type === T_BOR) add(t.wallet, t.amount);
-  });
+  liveTx().forEach(t => moves(t).forEach(([n, v]) => b.set(n, (b.get(n) || 0) + v)));
   return b;
 }
 /* ---------- เงินออม ลงทุน และให้ยืม ----------
@@ -612,9 +611,7 @@ function stash(from, to){
     if (t.type === T_ADJ) return put(t.wallet, t.amount, 'old'); // เงินที่มีอยู่ก่อนแล้ว ไม่ว่าจะปรับยอดวันไหน
     if (t.date > to) return;
     const part = t.date < from ? 'old' : t.type === T_LOSS ? 'loss' : 'add';
-    if (t.type === T_INC || t.type === T_BACK || t.type === T_BOR) put(t.wallet, t.amount, part);
-    else if (t.type === T_TRF) { put(t.wallet, -t.amount, part); put(t.toWallet, t.amount, part); }
-    else put(t.wallet, -t.amount, part);
+    moves(t).forEach(([n, v]) => put(n, v, part));
   });
   for (const k in r) r[k] = Math.round(r[k] * 100) / 100;
   r.all = Math.round((r.old + r.add - r.loss) * 100) / 100;
@@ -630,6 +627,12 @@ const shortDay = d => dm(+d.slice(8), +d.slice(5, 7));
 const cardList = () => walletList().filter(isCard);
 // owe = ค้างทั้งหมด, bill = บิลที่ออกแล้วและยังไม่ได้จ่าย, next = รูดหลังตัดรอบ ไปอยู่บิลถัดไป, left = วงเงินเหลือ
 // ของที่ซื้อในวันตัดรอบอยู่ในบิลรอบนั้น บิลออกวันถัดไป  เงินที่จ่ายเข้าหลังตัดรอบหักจากบิลก่อน
+// บิลที่ตัดรอบวัน close และยังไม่ได้จ่าย: ยอดค้าง ณ วันตัดรอบ ลบเงินที่เข้าบัตรหลังจากนั้น
+function billLeft(w, close){
+  let at = w.opening || 0, paid = 0;
+  liveTx().forEach(t => { const v = moves(t).reduce((a, [n, x]) => a + (n === w.name ? x : 0), 0); if (t.date <= close) at += v; else if (v > 0) paid += v; });
+  return Math.round(Math.max(0, -at - paid) * 100) / 100;
+}
 function cardFigs(w, bal){
   const td = today(), y = +td.slice(0, 4), m = +td.slice(5, 7) - 1, r2 = v => Math.round(v * 100) / 100;
   if (bal == null) bal = balances().get(w.name) || 0;
@@ -640,13 +643,7 @@ function cardFigs(w, bal){
   if (w.close) {
     o.nextClose = dayIn(y, m, w.close); o.close = dayIn(y, m - 1, w.close);
     if (o.nextClose < td) { o.close = o.nextClose; o.nextClose = dayIn(y, m + 1, w.close); }
-    let at = w.opening || 0, paid = 0;
-    liveTx().forEach(t => {
-      let v = 0; if (t.wallet === w.name) v += t.type === T_INC || t.type === T_BACK || t.type === T_BOR || t.type === T_ADJ ? t.amount : -t.amount;
-      if (t.type === T_TRF && t.toWallet === w.name) v += t.amount;
-      if (t.date <= o.close) at += v; else if (v > 0) paid += v;
-    });
-    o.bill = r2(Math.min(o.owe, Math.max(0, -at - paid))); o.next = r2(o.owe - o.bill);
+    o.bill = Math.min(o.owe, billLeft(w, o.close)); o.next = r2(o.owe - o.bill);
   }
   if (w.due) {
     const from = o.close || td, fy = +from.slice(0, 4), fm = +from.slice(5, 7) - 1;
@@ -722,13 +719,7 @@ const autoOn = w => !!(w.auto && w.due && w.payer && payFrom(w) === w.payer);
 function billAt(w, due){
   const y = +due.slice(0, 4), m = +due.slice(5, 7) - 1; let close = due;
   if (w.close) { close = dayIn(y, m, w.close); if (close >= due) close = dayIn(y, m - 1, w.close); }
-  let at = w.opening || 0, paid = 0;
-  liveTx().forEach(t => {
-    let v = 0; if (t.wallet === w.name) v += t.type === T_INC || t.type === T_BACK || t.type === T_BOR || t.type === T_ADJ ? t.amount : -t.amount;
-    if (t.type === T_TRF && t.toWallet === w.name) v += t.amount;
-    if (t.date <= close) at += v; else if (v > 0) paid += v;
-  });
-  return Math.round(Math.max(0, -at - paid) * 100) / 100;
+  return billLeft(w, close);
 }
 // ถึงวันจ่ายแล้วบันทึกโอนจากกระเป๋าที่ตั้งไว้เข้าบัตร รอบละครั้ง (id คงที่ต่อรอบ) เงินไม่พอ = ไม่หัก ปล่อยให้เตือนต่อ
 async function runAutoPay(){
@@ -751,18 +742,13 @@ async function runAutoPay(){
 function walletFigs(){
   const td = today(), mo = td.slice(0, 7);
   const m = new Map(walletList().map(w => [w.name, { kind: saveType(w), mi: 0, mx: 0, dx: 0, tr: 0, op: w.opening || 0, pr: w.opening || 0, add: 0, rt: 0, rm: 0 }]));
-  liveTx().forEach(t => {
+  planTx().forEach(t => {
     const now = t.date.startsWith(mo), p = m.get(t.wallet), a = t.amount;
-    const principal = (o, v) => { if (!o) return; o.pr += v; if (now) o.add += v; };
-    const ret = v => { p.rt += v; if (now) p.rm += v; };
-    if (t.type === T_TRF) { const q = m.get(t.toWallet); principal(p, -a); principal(q, a); if (now) { if (p) p.tr -= a; if (q) q.tr += a; } return; }
-    if (!p) return;
-    if (t.type === T_INC) { if (now) p.mi += a; if (isRet(t)) ret(a); else principal(p, a); }
-    else if (t.type === T_EXP) { if (now) p.mx += a; if (t.date === td) p.dx += a; principal(p, -a); }
-    else if (t.type === T_LEND || t.type === T_REP) principal(p, -a);
-    else if (t.type === T_BACK || t.type === T_BOR) principal(p, a);
-    else if (t.type === T_LOSS) ret(-a);
-    else if (t.type === T_ADJ && p.kind) { p.op += a; p.pr += a; }
+    if (p && now) { if (t.type === T_INC) p.mi += a; if (t.type === T_EXP) { p.mx += a; if (t.date === td) p.dx += a; } }
+    if (t.date > td && instOf(t)) return; // งวดผ่อนล่วงหน้า: นับเป็นรายจ่ายของเดือนเหมือนหน้าสรุป แต่ยังไม่กระทบยอดเงิน
+    if (p && (isRet(t) || t.type === T_LOSS)) { const v = t.type === T_LOSS ? -a : a; p.rt += v; if (now) p.rm += v; return; }
+    if (t.type === T_ADJ) { if (p && p.kind) { p.op += a; p.pr += a; } return; }
+    moves(t).forEach(([n, v]) => { const o = m.get(n); if (!o) return; o.pr += v; if (now) { o.add += v; if (t.type === T_TRF) o.tr += v; } });
   });
   m.forEach(p => { for (const k in p) if (k !== 'kind') p[k] = Math.round(p[k] * 100) / 100; p.net = Math.round((p.mi - p.mx) * 100) / 100; });
   return m;
@@ -899,6 +885,27 @@ async function saveEntry(){
   if (savingEntry) return; savingEntry = true;
   try { await saveEntry_(); } finally { savingEntry = false; }
 }
+// จดเองแล้วตรงกับรอบของรายการประจำหรือค่างวดที่ยังไม่ได้จ่าย: หารอบที่ใกล้วันที่จดที่สุด จะได้นับเป็นรอบนั้น ไม่ขึ้นให้จ่ายซ้ำ
+// ตรง = ประเภทและหมวดเดียวกัน (โอน = กระเป๋าต้นทางปลายทางเดียวกัน) และชื่อรายการอยู่ในโน้ต หรือยอดต่างกันไม่เกิน 10%
+function dueMatch(t){
+  if (![T_EXP, T_INC, T_TRF].includes(t.type)) return null;
+  const note = s(t.note).trim().toLowerCase(), far = (x, y) => Math.abs(Date.parse(x) - Date.parse(y)) / 864e5; let best = null;
+  [...S.rec.values()].forEach(rc => {
+    if (rc.off || rc.type !== t.type || (t.type === T_TRF ? rc.wallet !== t.wallet || rc.toWallet !== t.toWallet : rc.cat !== t.cat)) return;
+    const name = s(rc.name).trim().toLowerCase(), named = !!name && note.includes(name); if (!named && Math.abs(rc.amount - t.amount) > rc.amount * .1) return;
+    const cyc = rc.unit === 'วัน' ? rc.every : rc.unit === 'สัปดาห์' ? rc.every * 7 : 30, near = Math.min(15, Math.floor(cyc / 2)); // ไม่เกินครึ่งรอบ จะได้ไม่ไปตรงกับรอบอื่น
+    for (let k = 0; k < 5000; k++) { const d = occ(rc, k); if (!inRange(rc, k, d)) break; const n = far(d, t.date); if (n > near) { if (d > t.date) break; continue; }
+      const old = occTx(rc, d); if (old && (old.deleted || txPaid(old))) continue;
+      if (!best || named > best.named || (named === best.named && n < best.n)) best = { rc, d, n, named, old }; }
+  });
+  return best;
+}
+// หน้าต่างถาม 2 ทาง: คืน 'yes' / 'no' ปิดไปเฉยๆ = ''
+function askTwo(html, no, yes){
+  return new Promise(done => { const d = document.createElement('dialog'); d.className = 'ask';
+    d.innerHTML = `<form method="dialog">${html}<div class="dact"><button class="btn" value="no">${no}</button><button class="btn primary" value="yes">${yes}</button></div></form>`;
+    d.addEventListener('close', () => { d.remove(); done(d.returnValue); }); document.body.append(d); d.showModal(); });
+}
 async function saveEntry_(){
   const gen = S.entryGen;
   const amount = parseAmount($('amount').value.replace(/[+\-]$/, ''));
@@ -914,8 +921,14 @@ async function saveEntry_(){
   Object.assign(base, { status: ST_OK, date: $('date').value || today(), type: S.type, amount, cat: loan ? person : S.type === T_TRF ? '' : S.cat,
     wallet: S.wallet, toWallet: S.type === T_TRF ? S.toWallet : '', note: $('note').value.trim(), time: $('time').value || (S.editing ? base.time || '' : nowStamp().slice(11, 16)), updatedAt: nowStamp() });
   const short = S.editing && loanShort(S.tx.get(S.editing), base); if (short) { toast(short, true); return; }
-  const was = !!S.editing && S.tx.get(S.editing).status !== ST_WAIT;
+  const was = !!S.editing && S.tx.get(S.editing).status !== ST_WAIT, hit = S.editing ? null : dueMatch(base);
+  if (hit) {
+    const v = await askTwo(`<h3>${base.type === T_INC ? 'รายรับประจำรอบนี้ใช่ไหม' : base.type === T_TRF ? 'โอนประจำรอบนี้ใช่ไหม' : 'จ่ายรอบนี้ใช่ไหม'}</h3><p><b data-raw>${esc(hit.rc.name)}</b> · <span data-raw>${esc(dayLabel(hit.d))}</span></p><p>ถ้าใช่ จะนับเป็นรอบนี้เลย แอปไม่บันทึกหรือเตือนซ้ำ</p>`, 'ไม่ใช่ แยกกัน', 'ใช่');
+    if (!v) return; // ปิดไปเฉยๆ: กลับไปหน้าบันทึก ยังไม่บันทึก
+    if (v === 'yes') { const cur = occTx(hit.rc, hit.d); if (!txPaid(cur)) Object.assign(base, { id: occId(hit.rc, hit.d), recId: hit.rc.id, createdAt: (cur && cur.createdAt) || base.createdAt, note: base.note || hit.rc.note || hit.rc.name }); }
+  }
   await saveObj('tx', base);
+  if (base.recId && !S.editing) { const rc = S.rec.get(base.recId), nx = rc && nextOcc(rc, today()); if (rc && nx !== rc.next) await saveObj('rec', { ...rc, next: nx }); }
   if (!isMove(base.type) && base.note && (S.quickNote || !S.editing)) qRemember(base.note, base.type, base.cat);
   S.quickNote = ''; $('quickHint').hidden = true;
   resetForm(); renderAll(); if (S.view === 'entry' && S.entryGen === gen) closeEntry();
@@ -1406,7 +1419,7 @@ function dateTimeDialog(d0, t0, done){
 /* ---------- งบประมาณรายหมวด ---------- */
 // งบต่อปี: ที่ตั้งไว้เอง ถ้าไม่ได้ตั้งใช้งบต่อเดือน × 12
 const yearBudget = c => c.budgetY || Math.round((c.budget || 0) * 1200) / 100;
-function spentBy(ym){ const m = new Map(); planTx().forEach(t => { if (t.type === T_EXP && t.date.startsWith(ym)) m.set(t.cat, (m.get(t.cat)||0) + t.amount); }); return m; }
+const spentBy = ym => catSums(planTx().filter(t => t.date.startsWith(ym)), T_EXP);
 function budgetWarn(cat, ym){
   const c = catList(T_EXP).find(c => c.name === cat); if (!c) return '';
   const check = (b, period, name) => { if (!b) return ''; const used = spentBy(period).get(cat) || 0, pct = used / b * 100;
@@ -1527,8 +1540,8 @@ function daysHtml(list, max = Infinity){
   list.slice(0, max).forEach(t => { if (!days.has(t.date)) days.set(t.date, []); days.get(t.date).push(t); });
   return [...days].map(([d, ts]) => {
     const all = list.filter(t => t.date === d);
-    const exp = all.filter(t => t.type === T_EXP).reduce((a,t) => a + t.amount, 0);
-    const inc = all.filter(t => t.type === T_INC).reduce((a,t) => a + t.amount, 0);
+    const exp = sumOf(all, T_EXP);
+    const inc = sumOf(all, T_INC);
     const [y,m,dd] = d.split('-').map(Number), wd = WD[new Date(y,m-1,dd).getDay()];
     return `<div class="day"><div class="dayhead"><b>${esc(dm(dd, m))}</b><span class="wd">${wd}</span><span class="dsum">${inc?`<span class="inc">+${esc(nf.format(inc))}</span>`:''}${exp?`<span class="exp">−${esc(nf.format(exp))}</span>`:''}</span></div>${ts.map(t => `<div class="trow"><span class="tm">${esc(txTime(t))}</span>${itemHtml(t,p)}</div>`).join('')}</div>`;
   }).join('');
@@ -1539,7 +1552,7 @@ function renderHistory(){
   $('cal').hidden = !S.histCal; $('btnCal').classList.toggle('on', S.histCal);
   if (S.histCal) renderCal();
   $('dayFilter').hidden = !S.histDay; if (S.histDay) $('dayFilterLbl').textContent = 'เฉพาะ ' + dayLabel(S.histDay);
-  let mi = 0, me_ = 0; planTx().forEach(t => { if (!t.date.startsWith(S.month)) return; if (t.type === T_INC) mi += t.amount; if (t.type === T_EXP) me_ += t.amount; });
+  const mts = planTx().filter(t => t.date.startsWith(S.month)), mi = sumOf(mts, T_INC), me_ = sumOf(mts, T_EXP);
   $('histKpi').innerHTML = `<div><span>${esc(TH_MONTHS[+S.month.slice(5)-1])} รายจ่าย</span><b class="exp">${baht(me_)}</b></div><div><span>${esc(TH_MONTHS[+S.month.slice(5)-1])} รายรับ</span><b class="inc">${baht(mi)}</b></div>`;
   const q = $('search').value.trim().toLowerCase();
   const list = sortTx(planTx().filter(t => t.date.startsWith(S.histDay || S.month) && (!q || [t.cat,t.wallet,t.toWallet,t.note,t.type].join(' ').toLowerCase().includes(q))));
@@ -1806,7 +1819,7 @@ function renderHome(){
 const ASK_CHIPS = ['สรุปรายรับรายจ่ายเดือนนี้', 'ช่วงนี้ใช้เงินเป็นยังไง', 'ลดค่าใช้จ่ายตรงไหนได้บ้าง', 'เดือนนี้ใช้เกินงบไหม', 'เทียบกับเดือนที่แล้ว'];
 const ASK_LANG = { th: 'ภาษาไทย', en: 'English', zh: '简体中文' };
 function finSummary(){
-  const td = today(), ym = td.slice(0, 7), tx = liveTx(), r2 = v => Math.round(v * 100) / 100;
+  const td = today(), ym = td.slice(0, 7), tx = planTx(), r2 = v => Math.round(v * 100) / 100;
   const months = []; { const d = new Date(td + 'T00:00:00'); d.setDate(1); for (let k = 0; k < 6; k++) { months.unshift(d.toISOString().slice(0, 7) === ym ? ym : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); d.setMonth(d.getMonth() - 1); } }
   const m = new Map(months.map(x => [x, { month: x, income: 0, expense: 0, count: 0, expenseByCategory: {}, incomeByCategory: {} }]));
   tx.forEach(t => { const o = m.get(t.date.slice(0, 7)); if (!o) return;
@@ -1817,7 +1830,7 @@ function finSummary(){
     return o; });
   const b = balances(), d = new Date(td + 'T00:00:00'), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   const thisM = m.get(ym) || {}, budgets = catList(T_EXP).filter(c => c.budget).map(c => ({ category: c.name, budget: c.budget, spent: r2((thisM.expenseByCategory || {})[c.name] || 0) }));
-  const days = {}; tx.forEach(t => { if (t.type === T_EXP && t.date > new Date(d.getTime() - 14 * 864e5).toISOString().slice(0, 10)) days[t.date] = r2((days[t.date] || 0) + t.amount); });
+  const days = {}; tx.forEach(t => { if (t.type === T_EXP && t.date <= td && t.date > new Date(d.getTime() - 14 * 864e5).toISOString().slice(0, 10)) days[t.date] = r2((days[t.date] || 0) + t.amount); });
   for (const o of mm) { const f = flows(tx.filter(t => t.date.startsWith(o.month))); Object.assign(o, { savedOrInvested: f.saved, returnsIncludedInIncomeAndSaved: f.ret, investmentLossNotInExpense: f.loss, lentOut: f.lend, loanRepaid: f.back, borrowed: f.bor, borrowedRepaid: f.rep, leftOver: r2(f.left) }); }
   const fm = freeMoney(b);
   return { creditCards: fm.cards.map(([w, c]) => ({ name: w.name, creditLimit: w.limit || null, owedTotal: c.owe, currentBillUnpaid: c.bill, billDue: c.due || null, onNextBill: c.next, futureInstallmentsNotYetDue: c.inst })), spendableAfterCardDebt: fm.free, loansStillOwedToUser: r2(sumLeft(owing())), userDebts: debts().list.map(o => ({ name: o.name, left: o.left })), stillToPayThisMonth: monthDue().left, today: td, dayOfMonth: d.getDate(), daysInMonth: dim, currency: 'THB', months: mm, expenseLast14Days: days,
@@ -2085,14 +2098,20 @@ function deleteWalletDialog(id){
   const w = S.wallets.get(id); if (!w) return;
   if (walletList().length <= 1) { toast('ต้องมีอย่างน้อย 1 กระเป๋า', true); return; }
   const bal = balances().get(w.name) || 0, used = liveTx().filter(t => t.wallet === w.name || t.toWallet === w.name).length;
-  const recs = [...S.rec.values()].filter(x => !x.deleted && (x.wallet === w.name || x.toWallet === w.name)).length;
+  const recs = [...S.rec.values()].filter(x => !x.off && (x.wallet === w.name || x.toWallet === w.name)), pays = cardList().filter(x => x.id !== id && x.payer === w.name); // ยังใช้กระเป๋านี้อยู่: ย้ายให้ในครั้งเดียว
+  const other = walletList().filter(x => x.id !== id), def = other.find(x => !isCard(x) && !saveType(x)) || other[0];
   const goals = [...S.goals.values()].filter(g => !g.hidden && g.wallet === w.name).map(g => `“${g.name}”`).join(' ');
   dialog(`<h3>ลบกระเป๋า “${esc(w.name)}”?</h3>
     ${isCard(w) ? bal < 0 ? `<p class="exp"><b><span>ยังค้างบัตรอยู่</span> ${esc(baht(-bal))}</b> <span>ถ้าลบ ยอดนี้จะหายไปจากยอดรวมทุกกระเป๋า</span></p>` : '' : bal ? `<p class="exp"><b>ยังมียอดเงิน ${esc(baht(bal))}</b> ถ้าเงินยังอยู่จริง ควรโอนไปกระเป๋าอื่นก่อน (กดยกเลิก แล้วบันทึกแบบ “โอน”)</p>` : ''}
-    <p>${used ? `มี ${used} รายการที่ใช้กระเป๋านี้ รายการเหล่านั้นยังอยู่ในประวัติและสรุปตามเดิม กระเป๋าจะถูกซ่อนจากหน้าแรกและการบันทึก` : 'กระเป๋านี้ยังไม่มีรายการ จะถูกลบออก'}${recs ? ` · มีรายการประจำ ${recs} รายการที่ใช้กระเป๋านี้ ควรแก้ด้วย` : ''}</p>
+    <p>${used ? `มี ${used} รายการที่ใช้กระเป๋านี้ รายการเหล่านั้นยังอยู่ในประวัติและสรุปตามเดิม กระเป๋าจะถูกซ่อนจากหน้าแรกและการบันทึก` : 'กระเป๋านี้ยังไม่มีรายการ จะถูกลบออก'}</p>
+    ${recs.length || pays.length ? `<label><span>รายการที่ยังใช้กระเป๋านี้ ให้ย้ายไปที่</span><select name="mv">${walOpts(other, def.name)}<option value="">ไม่ย้าย ปิดรายการเหล่านี้</option></select></label><p data-raw>${esc([...recs.map(x => x.name), ...pays.map(x => I18.T('บิลบัตร') + ' ' + x.name)].join(', '))}</p>` : ''}
     ${goals ? `<p>เป้าหมายออมที่นับจากกระเป๋านี้: <span data-raw>${esc(goals)}</span></p><p>เป้าหมายยังอยู่ แต่ยอดออมจะเป็น 0 จนกว่าจะเลือกกระเป๋าใหม่</p>` : ''}
-    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, async v => {
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, async (v, f) => {
     if (v !== 'yes') return;
+    const to = f.mv ? f.mv.value : '', sw = n => n === w.name ? to : n;
+    for (const x of recs) { const nr = { ...x, wallet: sw(x.wallet), toWallet: sw(x.toWallet) }; if (!to || (x.type === T_TRF && nr.wallet === nr.toWallet)) { await saveObj('rec', { ...x, off: true }); continue; }
+      await saveObj('rec', nr); for (const t of waitingTx()) if (t.recId === x.id) await saveObj('tx', { ...t, wallet: sw(t.wallet), toWallet: sw(t.toWallet), updatedAt: nowStamp() }); }
+    for (const c of pays) await saveObj('wallets', { ...c, ...(to && !isCard(other.find(x => x.name === to)) ? { payer: to } : { payer: '', auto: '' }) });
     await saveObj('wallets', { ...w, hidden: true });
     if (S.homeWal === id) S.homeWal = ''; $('homeCar').dataset.sig = '';
     renderAll(); toast('ลบกระเป๋าแล้ว');
@@ -3439,7 +3458,7 @@ const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new
 const yearLabel = y => (YO ? 'ปี ' : '') + (+y + YO);
 // เดือนแรกถึงเดือนสุดท้ายของช่วงที่มีเดือนที่เลือกอยู่
 function allRange(){
-  const now = today().slice(0, 7), ms = liveTx().map(t => t.date.slice(0, 7)).sort(), first = ms[0] || now, last = ms[ms.length - 1] || now;
+  const now = today().slice(0, 7), ms = planTx().map(t => t.date.slice(0, 7)).sort(), first = ms[0] || now, last = ms[ms.length - 1] || now;
   return { from: first < now ? first : now, to: last > now ? last : now };
 }
 function sumRange(){
@@ -3550,8 +3569,7 @@ function renderGrow(){
     if (m > ms[growN - 1]) return;
     if (isRet(t) || t.type === T_LOSS) { const k = kindOf.get(t.wallet); if (k) step[at.get(m) || 0][k + 'Ret'] += t.type === T_LOSS ? -t.amount : t.amount; }
     const o = step[at.get(m) || 0], add = (n, v) => { const k = kindOf.get(n); if (k) o[k] += v; };
-    if (t.type === T_INC || t.type === T_BACK || t.type === T_BOR) add(t.wallet, t.amount); else if (t.type === T_EXP || t.type === T_LEND || t.type === T_LOSS || t.type === T_REP) add(t.wallet, -t.amount);
-    else if (t.type === T_TRF) { add(t.wallet, -t.amount); add(t.toWallet, t.amount); } });
+    moves(t).forEach(([n, v]) => add(n, v)); });
   growData = [];
   for (let i = 0; i <= growN; i++) { const m = i ? ms[i - 1] : ''; if (i > 1 && m > now && !step.slice(i).some(o => kinds.some(k => o[k]))) break; // เดือนที่ยังมาไม่ถึงไม่ต้องลากเส้น
     for (const k in base) base[k] = Math.round((base[k] + step[i][k]) * 100) / 100; growData.push({ m, ...base }); }
@@ -3640,12 +3658,7 @@ function renderSummary(){
   $('v-summary').classList.toggle('sumall', all); $('sumLbl').disabled = all; // ทั้งหมด: ไม่มีช่วงให้เลื่อน และไม่มีงบ (งบตั้งเป็นเดือนหรือปี)
   $('budgetSec').hidden = all;
   $('budgetTitle').textContent = whole ? 'งบประมาณทั้งปี' : 'งบประมาณเดือนนี้';
-  const ts = rangeTx(R), F = flows(ts), ec = new Map(), ic = new Map();
-  const addm = (m,k,v) => m.set(k, (m.get(k)||0) + v);
-  ts.forEach(t => {
-    if (t.type === T_EXP) addm(ec, t.cat, t.amount);
-    else if (t.type === T_INC) addm(ic, t.cat, t.amount);
-  });
+  const ts = rangeTx(R), F = flows(ts), ec = catSums(ts, T_EXP), ic = catSums(ts, T_INC);
   $('flow').innerHTML = sumCardHtml(F, stash(R.from + '-01', R.to + '-31'), all, whole);
   $('budgetBars').innerHTML = budgetHtml(whole ? S.month.slice(0, 4) : S.month);
   $('expBars').innerHTML = donut(ec, T_EXP);
@@ -3707,17 +3720,11 @@ function periodOf(kind, f){
 }
 function buildReport(pr){
   const ts = planTx().filter(t => t.date >= pr.from && t.date <= pr.to).sort((a,b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
-  const F = flows(ts), ec = new Map(), ic = new Map(), wl = new Map(), mo = new Map();
-  const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+  const F = flows(ts), ec = catSums(ts, T_EXP), ic = catSums(ts, T_INC), wl = new Map(), mo = new Map();
   const wadd = (k, i, o) => { const x = wl.get(k) || [0, 0]; x[0] += i; x[1] += o; wl.set(k, x); };
   ts.forEach(t => { const m = t.date.slice(0, 7); if (!mo.has(m)) mo.set(m, []); mo.get(m).push(t);
-    if (t.type === T_INC) { add(ic, t.cat, t.amount); wadd(t.wallet, t.amount, 0); }
-    else if (t.type === T_EXP) { add(ec, t.cat, t.amount); if (!badOf(t)) wadd(t.wallet, 0, t.amount); }
-    else if (isBor(t.type) && !t.wallet) return;
-    else if (t.type === T_LEND || t.type === T_LOSS || t.type === T_REP) wadd(t.wallet, 0, t.amount);
-    else if (t.type === T_BACK || t.type === T_BOR) wadd(t.wallet, t.amount, 0);
-    else if (t.type === T_TRF) { wadd(t.wallet, 0, t.amount); wadd(t.toWallet, t.amount, 0); }
-    else if (t.type === T_ADJ && !isOldMoney(t)) { if (t.amount > 0) wadd(t.wallet, t.amount, 0); else wadd(t.wallet, 0, -t.amount); } });
+    if (isOldMoney(t)) return; // เงินเดิม ไม่ใช่เงินเข้าของช่วงนี้
+    moves(t).forEach(([n, v]) => wadd(n, Math.max(0, v), Math.max(0, -v))); });
   const sorted = m => [...m].sort((a, b) => b[1] - a[1]);
   return { pr, ts, F, K: stash(pr.from, pr.to), inc: F.inc, exp: F.exp, owe: owing(), ec: sorted(ec), ic: sorted(ic), wl: [...wl].sort((a, b) => a[0].localeCompare(b[0], 'th')), mo: [...mo].sort((a, b) => a[0].localeCompare(b[0])).map(([m, l]) => { const f = flows(l); return [monthLabel(m), f.inc, f.exp, f.saved, Math.round((f.lend - f.back - f.bor + f.rep - f.bad) * 100) / 100, f.left]; }) };
 }
@@ -3867,8 +3874,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.29.2', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.30.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.30.0', '2 ม.ค. 2570', ['จดเองแล้วตรงกับรายการประจำหรือค่างวดที่ยังไม่ได้จ่าย แอปถามครั้งเดียวว่าเป็นรอบนี้ใช่ไหม ตอบใช่แล้วไม่ขึ้นให้จ่ายซ้ำ', 'ลบกระเป๋าแล้วย้ายรายการประจำและบิลบัตรที่ใช้กระเป๋านั้นไปกระเป๋าอื่นได้ในครั้งเดียว', 'ยอด “ทั้งหมด” ในหน้าสรุปเท่ากับทุกปีรวมกัน รวมงวดผ่อนล่วงหน้า', 'ตัวเลข “เดือนนี้รูดไป” บนการ์ดบัตร และตัวเลขที่ผู้ช่วย AI ใช้ ตรงกับหน้าสรุป']],
   ['0.29.2', '2 ม.ค. 2570', ['เงินที่ให้ยืมแล้วเขาไม่คืน กด “ไม่ได้คืนแล้ว” ที่ชื่อคนยืม ยอดที่เหลือจะเป็นรายจ่าย เงินในกระเป๋าไม่ถูกหักซ้ำ', 'ถ้าเขากลับมาคืนทีหลัง กดยกเลิกแล้วบันทึกได้คืนได้']],
   ['0.29.1', '2 ม.ค. 2570', ['กราฟหน้าสรุปแยกให้ยืมและได้คืนเป็นแท่งสีส้มของตัวเอง ไม่ปนกับแท่งรายรับ', 'คำอธิบายสีใต้กราฟบอกชัดว่าเป็นของแท่งออมและลงทุน']],
   ['0.29.0', '2 ม.ค. 2570', ['หน้าใหม่ “ต้องจ่าย” รวมรายการประจำ รายการล่วงหน้า บิลบัตรเครดิต ผ่อน และหนี้สินไว้ที่เดียว ดูได้ทั้งเดือนนี้และทั้งหมด', 'หน้าแรกมีแถบ “ต้องจ่าย” ใต้เป้าหมายออม บอกว่าเดือนนี้เหลือต้องจ่ายเท่าไหร่ และหนี้สินทั้งหมดเหลือเท่าไหร่', 'บันทึกผ่อนรถ ผ่อนบ้าน เงินกู้ และเงินที่ยืมคนอื่นได้ ถ้าผ่อนมาก่อนแล้วใส่จำนวนงวดที่จ่ายไปแล้วได้', 'หน้าบันทึก: เลือกบัตรเครดิตแล้วเป็นจ่ายเต็มอย่างเดียว ผ่อนผ่านบัตรเพิ่มได้ที่หน้า “ต้องจ่าย”']],
