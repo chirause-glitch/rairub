@@ -1017,9 +1017,9 @@ dialog .kpis div{background:var(--bg)}
 .chead.three b{font-size:17px}.chead small b{display:inline;font-size:inherit!important}
 .sumall .monthbar .iconbtn{visibility:hidden}.sumall .monthlbl{opacity:1;color:inherit}.sumall .monthlbl::after{display:none}
 .chead small span,.chead small b,.chead.three small b{display:inline;font-size:13px}
-:root{--ln:light-dark(color-mix(in srgb,var(--np) 32%,var(--card)),color-mix(in srgb,var(--np) 45%,#fff));--bk:light-dark(#00713d,#00804a);--sv-hi:light-dark(#0a3fc4,#0f4fe0);--iv-hi:light-dark(#4b0a9e,#5f12c4);--sv-lo:light-dark(color-mix(in srgb,var(--sv) 30%,var(--card)),color-mix(in srgb,var(--sv) 45%,#fff));--iv-lo:light-dark(color-mix(in srgb,var(--iv) 28%,var(--card)),color-mix(in srgb,var(--iv) 45%,#fff))}
-.netchart .b-lend{fill:var(--ln);stroke:var(--np);stroke-width:.7}.netchart .b-back{fill:var(--bk)}
-.chead i.lend{background:var(--ln);box-shadow:inset 0 0 0 1.5px var(--np)}.chead i.back{background:var(--bk)}
+:root{--lo:light-dark(#d97706,#f0a030);--ln:light-dark(color-mix(in srgb,var(--lo) 35%,var(--card)),color-mix(in srgb,var(--lo) 45%,#fff));--bk:var(--lo);--sv-hi:light-dark(#0a3fc4,#0f4fe0);--iv-hi:light-dark(#4b0a9e,#5f12c4);--sv-lo:light-dark(color-mix(in srgb,var(--sv) 30%,var(--card)),color-mix(in srgb,var(--sv) 45%,#fff));--iv-lo:light-dark(color-mix(in srgb,var(--iv) 28%,var(--card)),color-mix(in srgb,var(--iv) 45%,#fff))}
+.netchart .b-lend{fill:var(--ln);stroke:var(--lo);stroke-width:.7}.netchart .b-back{fill:var(--bk)}
+.chead i.lend{background:var(--ln);box-shadow:inset 0 0 0 1.5px var(--lo)}.chead i.back{background:var(--bk)}
 /* แท่งออม/ลงทุน: เข้ม = ผลตอบแทน อ่อน = ขาดทุน */
 .netchart .b-iv{fill:var(--iv)}.netchart .b-sv-hi{fill:var(--sv-hi)}.netchart .b-iv-hi{fill:var(--iv-hi)}
 .netchart .b-sv-lo{fill:var(--sv-lo);stroke:var(--sv);stroke-width:.7}.netchart .b-iv-lo{fill:var(--iv-lo);stroke:var(--iv);stroke-width:.7}

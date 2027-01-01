@@ -3446,18 +3446,18 @@ function renderNet(){
   netData = keys.map(k => ({ k, ...flows(by.get(k)) }));
   const has = k => netData.some(d => d[k] || d[k + 'Ret'] || d[k + 'Loss']);
   // แต่ละแท่ง: ชั้นที่ซ้อนขึ้นจากเส้นศูนย์ และชั้นที่หล่นลงใต้เส้นศูนย์
-  const incBar = d => { const cut = Math.min(d.inc, d.lend); return [[[d.inc - cut, 'b-pos'], [cut, 'b-lend'], [d.back, 'b-back']], [[d.lend - cut, 'b-lend']]]; };
+  const incBar = d => [[[d.inc, 'b-pos']], []], loanBar = d => [[[d.back, 'b-back']], [[d.lend, 'b-lend']]]; // ให้ยืมแยกแท่ง ไม่ปนกับรายรับ: เงินออกอยู่ใต้เส้นศูนย์ ได้คืนอยู่เหนือเส้น
   const savBar = (k, c) => d => [[[Math.max(0, d[k]), c], [d[k + 'Ret'], c + '-hi']], [[Math.max(0, -d[k]), c], [d[k + 'Loss'], c + '-lo']]];
-  const kinds = [incBar, d => [[[d.exp, 'b-neg']], []], ...(has('save') ? [savBar('save', 'b-sv')] : []), ...(has('invest') ? [savBar('invest', 'b-iv')] : [])], nk = kinds.length;
+  const kinds = [incBar, d => [[[d.exp, 'b-neg']], []], ...(has('save') ? [savBar('save', 'b-sv')] : []), ...(has('invest') ? [savBar('invest', 'b-iv')] : []), ...(netData.some(d => d.lend || d.back) ? [loanBar] : [])], nk = kinds.length;
   const cols = netData.map(d => kinds.map(f => f(d))), sum = l => l.reduce((a, x) => a + x[0], 0);
   // 4 แท่งต่อเดือนแคบไปสำหรับมือถือ: กราฟกว้างกว่าจอแล้วเลื่อนซ้ายขวา แกนตัวเลขอยู่กับที่
-  const PW = CW - CL - CR, slot = Math.max(PW / n, nk > 3 ? 36 : 0), W = slot * n, wide = W > PW + 1, gap = 1, bw = Math.min(18, (slot - 4.5) / nk - gap);
+  const PW = CW - CL - CR, slot = Math.max(PW / n, nk > 4 ? 44 : nk > 3 ? 36 : 0), W = slot * n, wide = W > PW + 1, gap = 1, bw = Math.min(18, (slot - 4.5) / nk - gap);
   const Q = chartScale(cols.flat().flatMap(([up, dn]) => [sum(up), -sum(dn)]), 0, W), x0 = i => slot * (i + .5) - (nk * (bw + gap) - gap) / 2;
   const title = (nk > 2 ? 'รายรับ รายจ่าย และเงินออม ' : 'รายรับและรายจ่าย ') + (byYear ? 'รายปี' : '12 เดือน'), ret = netData.some(d => d.ret || d.loss);
   $('netTitle').textContent = title;
   $('netChart').innerHTML = `<div class="chead three" id="netRead"></div><div class="nplot${wide ? ' wide' : ''}"><svg class="yax" viewBox="0 0 ${CL} ${CH}" style="width:${(CL / (CW - CR) * 100).toFixed(3)}%" aria-hidden="true">${Q.labels}</svg><div class="nscroll" id="netScroll"><svg class="plot" viewBox="0 0 ${W.toFixed(2)} ${CH}" style="width:${(W / PW * 100).toFixed(3)}%" role="img" aria-label="${title}">${Q.lines}
     ${netData.map((d, i) => `<g class="mcol"><rect x="${(slot * i + 1).toFixed(1)}" y="${CT - 6}" width="${(slot - 2).toFixed(1)}" height="${CH - CT + 4}" rx="7" class="hit"/>${cols[i].map((b, j) => stackBar(x0(i) + j * (bw + gap), bw, Q.Y, b)).join('')}<text x="${(slot * (i + .5)).toFixed(1)}" y="${CH - 6}" text-anchor="middle" class="ax">${byYear ? +d.k + YO : TH_MONTHS[+d.k.slice(5) - 1]}</text></g>`).join('')}</svg></div></div>
-    ${ret ? '<p class="small muted grownote">สีเข้ม = กำไรหรือดอกเบี้ย · สีอ่อน = ขาดทุน</p>' : ''}`;
+    ${ret ? '<p class="small muted grownote">ออม/ลงทุน: เข้ม = กำไร ดอกเบี้ย · อ่อน = ขาดทุน</p>' : ''}`;
   // เริ่มต้นตรงกับช่วงด้านบน: รายเดือน = เดือนที่ดูอยู่ (แท่งสุดท้าย), ทั้งปีและทั้งหมด = รวมทั้งช่วง
   const sig = R.n + keys[0] + keys[n - 1], now = keys.indexOf(today().slice(0, len)), def = R.n === 1 ? n - 1 : -1;
   netAll = { k: '', label: R.label, ...flows(rangeTx(R)) };
@@ -3475,9 +3475,9 @@ const CW = 340, CH = 190, CL = 30, CR = 6, CT = 14, CB = 24;
 const shortNum = v => Math.abs(v) >= 1e6 ? +(v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1000 ? +(v / 1000).toFixed(1) + 'k' : String(+v.toFixed(2));
 function chartScale(vals, x1 = CL, x2 = CW - CR){
   const hi0 = Math.max(0, ...vals), lo0 = Math.min(0, ...vals), raw = ((hi0 - lo0) || 1000) / 4, p10 = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map(k => k * p10).find(k => k >= raw), hi = Math.max(step, Math.ceil(hi0 / step) * step), lo = Math.floor(lo0 / step) * step;
+  const step = [1, 2, 2.5, 5, 10].map(k => k * p10).find(k => k >= raw), hi = Math.max(step, Math.ceil(hi0 / step) * step), lo = lo0 < 0 && -lo0 < step * .6 ? lo0 - step * .08 : Math.floor(lo0 / step) * step; // ใต้ศูนย์นิดเดียว: ไม่เผื่อที่ว่างทั้งช่อง
   const Y = v => CT + (hi - v) / (hi - lo) * (CH - CT - CB); let lines = '', labels = '';
-  for (let k = Math.round(lo / step); k <= Math.round(hi / step); k++) { const v = k * step, y = Y(v).toFixed(1);
+  for (let k = Math.ceil(lo / step - 1e-9); k <= Math.round(hi / step); k++) { const v = k * step, y = Y(v).toFixed(1);
     lines += `<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" class="grid${k ? '' : ' base'}"/>`; labels += `<text x="${CL - 6}" y="${(+y + 3).toFixed(1)}" text-anchor="end" class="ax">${shortNum(v)}</text>`; }
   return { Y, lines, labels };
 }
@@ -3553,8 +3553,8 @@ function netRead(i){
   const net = Math.round((d.inc - d.exp) * 100) / 100, loan = netData.some(x => x.lend || x.back), label = i < 0 ? d.label : d.k.length === 4 ? yearLabel(d.k) : monthLabel(d.k);
   const sav = (k, c, name) => netData.some(x => x[k] || x[k + 'Ret'] || x[k + 'Loss']) ? headCell(c, name, baht(d[k]), (d[k + 'Ret'] ? headSub(c + '-hi', k === 'save' ? 'ดอกเบี้ย' : 'กำไร', '+' + baht(d[k + 'Ret'])) : '') + (d[k + 'Loss'] ? headSub(c + '-lo', 'ขาดทุน', baht(-d[k + 'Loss'])) : '')) : '';
   $('netRead').innerHTML = `<small>${esc(label)} · <span>รับ − จ่าย</span> <b class="${net < 0 ? 'exp' : 'inc'}">${esc(signed(net))}</b></small>`
-    + headCell('pos', 'รายรับ', baht(d.inc)) + (loan ? headCell('lend', 'ให้ยืม', baht(d.lend)) + headCell('back', 'ได้คืน', baht(d.back)) : '')
-    + headCell('neg', 'รายจ่าย', baht(d.exp)) + sav('save', 'sv', 'ออม') + sav('invest', 'iv', 'ลงทุน');
+    + headCell('pos', 'รายรับ', baht(d.inc)) + headCell('neg', 'รายจ่าย', baht(d.exp)) + sav('save', 'sv', 'ออม') + sav('invest', 'iv', 'ลงทุน')
+    + (loan ? headCell('lend', 'ให้ยืม', baht(d.lend)) + headCell('back', 'ได้คืน', baht(d.back)) : '');
   $('netChart').querySelectorAll('.mcol').forEach((g, k) => g.classList.toggle('on', k === i));
   // รายกระเป๋าด้านล่างเป็นช่วงเดียวกับที่กราฟบอกเสมอ
   const back = $('btnWalBack'); back.hidden = i === netPos.def;
@@ -3827,8 +3827,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.29.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.29.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.29.1', '2 ม.ค. 2570', ['กราฟหน้าสรุปแยกให้ยืมและได้คืนเป็นแท่งสีส้มของตัวเอง ไม่ปนกับแท่งรายรับ', 'คำอธิบายสีใต้กราฟบอกชัดว่าเป็นของแท่งออมและลงทุน']],
   ['0.29.0', '2 ม.ค. 2570', ['หน้าใหม่ “ต้องจ่าย” รวมรายการประจำ รายการล่วงหน้า บิลบัตรเครดิต ผ่อน และหนี้สินไว้ที่เดียว ดูได้ทั้งเดือนนี้และทั้งหมด', 'หน้าแรกมีแถบ “ต้องจ่าย” ใต้เป้าหมายออม บอกว่าเดือนนี้เหลือต้องจ่ายเท่าไหร่ และหนี้สินทั้งหมดเหลือเท่าไหร่', 'บันทึกผ่อนรถ ผ่อนบ้าน เงินกู้ และเงินที่ยืมคนอื่นได้ ถ้าผ่อนมาก่อนแล้วใส่จำนวนงวดที่จ่ายไปแล้วได้', 'หน้าบันทึก: เลือกบัตรเครดิตแล้วเป็นจ่ายเต็มอย่างเดียว ผ่อนผ่านบัตรเพิ่มได้ที่หน้า “ต้องจ่าย”']],
   ['0.28.3', '2 ม.ค. 2570', ['แก้หรือลบรายการให้ยืมจนยอดน้อยกว่าที่คืนมาแล้วไม่ได้ ยอดค้างจึงไม่ผิด', 'แก้รายการของกระเป๋าที่ลบไปแล้ว เงินไม่ย้ายไปกระเป๋าอื่นเอง', 'รายการโอนบอกชื่อกระเป๋าปลายทางครบ ไม่ถูกตัด', 'ชื่อคนยืมที่ต่างแค่ตัวพิมพ์เล็กใหญ่นับเป็นคนเดียวกัน']],
   ['0.28.2', '2 ม.ค. 2570', ['เอาปุ่มรูปแป้นคีย์บอร์ดและช่องพิมพ์ด่วนออกจากหน้าบันทึก']],
