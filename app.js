@@ -783,8 +783,6 @@ function toTime(v){ if (typeof v === 'number' && v < 1) { const m = Math.round(v
 const walletIcon = w => cardCfg(w.id).icon || walletIconAuto(w);
 const wicHtml = w => cardCfg(w.id).noIcon ? '' : `<i class="wic">${iconHtml(walletIcon(w))}</i>`; // ปิดไอคอนได้รายกระเป๋า
 const walletIconAuto = w => { const t = s(w.type) + ' ' + s(w.name); return 'li:' + (/บัตร|เครดิต|card/i.test(t) ? 'credit-card' : /ธนาคาร|bank/i.test(t) ? 'landmark' : /ลงทุน|invest|投资/i.test(t) ? 'trending-up' : /ออม|sav/i.test(t) ? 'piggy-bank' : /เงินสด|cash/i.test(t) ? 'banknote' : 'wallet'); };
-// ช่องพิมพ์บันทึกด่วน: เปิด/ปิดด้วยปุ่มแป้นพิมพ์มุมขวาบน จำค่าไว้ในเครื่อง
-function showQuick(){ const on = localStorage.getItem('quickOpen') === '1'; $('quickForm').hidden = !on; $('btnQuickOpen').classList.toggle('on', on); $('btnQuickOpen').setAttribute('aria-expanded', on); if (!on) $('quickHint').hidden = true; }
 function renderEntry(){
   document.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.type === (isMove(S.type) ? T_TRF : S.type)));
   const isTrf = isMove(S.type), loan = isLoan(S.type);
@@ -3608,8 +3606,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.28.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.28.2', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.28.2', '2 ม.ค. 2570', ['เอาปุ่มรูปแป้นคีย์บอร์ดและช่องพิมพ์ด่วนออกจากหน้าบันทึก']],
   ['0.28.1', '1 ม.ค. 2570', ['รายการล่าสุดในหน้าแรกแสดง 10 รายการของเดือนนี้เหมือนหน้าประวัติ รวมงวดผ่อนของเดือนนี้ที่ยังไม่ถึงวัน']],
   ['0.28.0', '1 ม.ค. 2570', ['ตัวเลขด้านบนของหน้าสรุปรวมเป็นการ์ดเดียว ไม่บอกยอดซ้ำ', 'แถบเลือกเดือน และรายเดือน ทั้งปี ทั้งหมด ค้างอยู่ด้านบนตอนเลื่อนลงมา', 'รายรับตามหมวดจัดกลุ่มได้เหมือนรายจ่าย', 'แตะเดือนไหนในกราฟแท่ง แม้เดือนที่ยังไม่มีรายการ ยอดแต่ละกระเป๋าด้านล่างเปลี่ยนตาม', '“ตามกระเป๋า” เปลี่ยนชื่อเป็น “รายรับรายจ่ายแต่ละกระเป๋า” และยอดรวมทุกกระเป๋าย้ายมาอยู่บนสุด']],
   ['0.27.1', '1 ม.ค. 2570', ['งวดผ่อนของเดือนหน้าและเดือนต่อ ๆ ไปขึ้นในประวัติ ปฏิทิน และสรุปของเดือนนั้นล่วงหน้า', 'รายการผ่อนมีป้ายบอกว่าเป็นงวดที่เท่าไหร่จากทั้งหมดกี่งวด', 'ยอดกันไว้จ่ายบัตรรวมค่างวดผ่อนของเดือนนี้แล้ว']],
@@ -3918,7 +3917,7 @@ function bind(){
   $('quickForm').onsubmit = e => { e.preventDefault(); runQuick(); };
   $('btnMic').onclick = micToggle; $('btnMic').hidden = !SHOW_MIC;
   $('btnScan').onclick = scanStart; $('btnScan').hidden = !SHOW_SCAN;
-  showQuick(); $('btnQuickOpen').onclick = () => { const on = $('quickForm').hidden; localStorage.setItem('quickOpen', on ? '1' : '0'); showQuick(); if (on) { window.scrollTo(0,0); $('quick').focus(); } };
+  localStorage.removeItem('quickOpen'); // ช่องพิมพ์ด่วนซ่อนไว้ ไม่มีปุ่มเปิดแล้ว (0.28.2)
   applyNav();
   // ช่องบันทึกด่วนเป็นหลายบรรทัด (รับข้อความสแกนได้) กด Enter = กรอก, Shift+Enter = ขึ้นบรรทัดใหม่
   const qa = $('quick'), qGrow = () => { qa.style.height = 'auto'; qa.style.height = Math.min(qa.scrollHeight, 160) + 'px'; };

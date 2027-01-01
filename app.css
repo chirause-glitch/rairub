@@ -695,10 +695,8 @@ svg.li{width:62%;height:62%;display:block;fill:none;stroke:currentColor;stroke-w
 [data-theme=sepia] #v-home::before{background:linear-gradient(#f8e8d1,var(--bg))}
 
 /* 0.18: หน้าบันทึกพอดีจอเดียว หมวดอยู่บน แป้นอยู่ล่าง วันที่และกระเป๋าเป็นแถวเลื่อนเหนือแป้น */
-#typeSeg,#btnQuickOpen{display:none}
+#typeSeg{display:none}
 .entrymode #typeSeg{display:grid;flex:1;max-width:340px;margin:0 auto}
-.entrymode #btnQuickOpen{display:grid}
-#btnQuickOpen.on{background:var(--card)}
 .entrymode #viewTitle,.entrymode #syncBadge{display:none}
 #typeSeg button{min-height:38px;padding:0 4px;white-space:nowrap}
 .top .back{width:44px;padding:0;margin-left:-4px;justify-content:center;border-radius:14px;background:color-mix(in oklab,var(--ink) 8%,transparent)}
