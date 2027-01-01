@@ -1135,4 +1135,3 @@ dialog h3:focus{outline:none}
 .wtot span{display:block;font-size:12px;color:var(--mut)}.wtot b{font-size:16px}
 /* ป้ายงวดผ่อน */
 .item .mid .instag{display:flex;flex-wrap:wrap;overflow:visible;align-items:center;gap:4px 6px;margin-top:3px}.instag em,.instag i{font-style:normal;font-size:12px;line-height:18px;border-radius:6px;padding:0 7px;white-space:nowrap}.instag em{background:#6b4fd826;color:light-dark(#5336c4,#c3b5ff);font-weight:600}.instag i{border:1px solid currentColor;opacity:.75}
-#homeCar:not(:has(.hret)) .hinst{display:none}
