@@ -394,6 +394,8 @@ async function pull(id){
 /* ---------- ข้อมูลที่ใช้แสดงผล ---------- */
 // งวดผ่อนที่ยังไม่ถึงวัน ยังไม่นับเป็นรายจ่ายหรือหนี้ที่ต้องจ่าย (ดู instPlans)
 const liveTx = () => { const td = today(); return [...S.tx.values()].filter(t => !t.deleted && t.status !== ST_WAIT && !(t.date > td && instOf(t))); };
+// รวมงวดผ่อนล่วงหน้าด้วย ใช้กับหน้าที่ดูเป็นช่วงเวลา (ประวัติ ปฏิทิน สรุป งบ รายงาน) เหมือนรายการที่จดลงวันล่วงหน้า  ยอดเงินและบิลใช้ liveTx
+const planTx = () => [...S.tx.values()].filter(t => !t.deleted && t.status !== ST_WAIT);
 const waitingTx = () => [...S.tx.values()].filter(t => !t.deleted && t.status === ST_WAIT).sort((a,b) => a.date.localeCompare(b.date));
 const catList = type => [...S.cats.values()].filter(c => c.type === type && !c.hidden).sort((a,b) => a.order - b.order);
 const walletList = () => [...S.wallets.values()].filter(w => !w.hidden).sort((a,b) => a.order - b.order);
@@ -679,11 +681,16 @@ function payFrom(card){
   const ws = walletList().filter(w => !isCard(w)), last = sortTx(liveTx().filter(t => t.type === T_TRF && t.toWallet === card.name)).find(t => ws.some(w => w.name === t.wallet));
   return last ? last.wallet : (ws.find(w => /ธนาคาร|บัญชี|bank/i.test(w.name + w.type)) || ws.find(w => !saveType(w)) || ws[0] || {}).name || '';
 }
-// เงินที่ต้องกันไว้จ่ายบัตร แยกตามกระเป๋าที่ใช้จ่าย: ยอดค้างที่รูดไปแล้ว (ไม่รวมผ่อนที่ยังไม่ถึงงวด)
+// เงินที่ต้องกันไว้จ่ายบัตร แยกตามกระเป๋าที่ใช้จ่าย: ยอดค้างที่รูดไปแล้ว + งวดผ่อนของเดือนนี้ที่ยังไม่ถึงวัน
+// งวดที่ถึงวันแล้วย้ายไปอยู่ในยอดค้างเอง จึงไม่นับซ้ำ งวดของเดือนต่อ ๆ ไปยังไม่กัน  .inst = ค่างวดเดือนนี้ที่รวมอยู่ในยอดกัน
 // ใช้แค่ตอนแสดงผล ยอดจริงในกระเป๋าและการปรับยอดไม่เปลี่ยน จ่ายบิลแล้วยอดจริงกับยอดกันลดพร้อมกัน ตัวเลขใหญ่จึงไม่ลดซ้ำ
 function cardHolds(b = balances()){
-  const m = new Map();
-  cardList().forEach(w => { const o = Math.max(0, -(b.get(w.name) || 0)), n = o && payFrom(w); if (n) m.set(n, Math.round(((m.get(n) || 0) + o) * 100) / 100); });
+  const m = new Map(), td = today(), mo = td.slice(0, 7), r2 = v => Math.round(v * 100) / 100; m.inst = new Map();
+  cardList().forEach(w => {
+    let all = 0, soon = 0; instPlans(w.name).forEach(p => p.txs.forEach(t => { if (!t.date.startsWith(mo)) return; all += t.amount; if (t.date > td) soon += t.amount; }));
+    const o = Math.max(0, soon - (b.get(w.name) || 0)), n = o && payFrom(w); if (!n) return;
+    m.set(n, r2((m.get(n) || 0) + o)); m.inst.set(n, r2((m.inst.get(n) || 0) + Math.min(all, o)));
+  });
   return m;
 }
 // หักบัญชีเอง: w.auto = วันที่เปิดใช้ รอบที่ครบกำหนดก่อนวันนั้นไม่ย้อนหักให้
@@ -851,8 +858,8 @@ function itemHtml(t, pend){
   const color = loan ? '#6b4fd8' : isTrf ? '#2aa7ad' : isAdj ? '#5a6390' : loss ? '#8b2be2' : catColor(t.cat, t.type);
   const sign = t.type === T_INC || (isAdj && t.amount > 0) ? 'inc' : isTrf || loan ? '' : 'exp';
   const amt = isAdj ? baht(t.amount) : (t.type === T_INC ? '+' : t.type === T_EXP || loss ? '−' : '') + '฿' + nf.format(t.amount);
-  const ins = instOf(t), sub = [isTrf || isAdj ? '' : t.wallet, ins ? `ผ่อน ${ins.k}/${ins.n}` : '', t.note, isAdj ? t.wallet : ''].filter(Boolean).join(' · ');
-  return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="${tint(color)}">${loan?iconHtml(t.type===T_LEND?'li:hand-coins':'li:undo-2'):isTrf?'⇄':isAdj?'±':loss?iconHtml('li:trending-down'):catIcon(t.cat, t.type)}</i><span class="mid"><b>${loan ? `${t.type} · <span data-raw>${esc(t.cat)}</span>` : esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small></span><span class="amt ${sign}">${esc(amt)}</span></button>`;
+  const ins = instOf(t), sub = [isTrf || isAdj ? '' : t.wallet, t.note, isAdj ? t.wallet : ''].filter(Boolean).join(' · ');
+  return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="${tint(color)}">${loan?iconHtml(t.type===T_LEND?'li:hand-coins':'li:undo-2'):isTrf?'⇄':isAdj?'±':loss?iconHtml('li:trending-down'):catIcon(t.cat, t.type)}</i><span class="mid"><b>${loan ? `${t.type} · <span data-raw>${esc(t.cat)}</span>` : esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small>${ins ? `<small class="instag"><em><span>ผ่อน งวดที่</span> ${ins.k}/${ins.n}</em>${t.date > today() ? '<i>ล่วงหน้า</i>' : ''}</small>` : ''}</span><span class="amt ${sign}">${esc(amt)}</span></button>`;
 }
 function resetForm(){
   S.editing = null; S.inst = S.instRate = S.instPay = 0; $('amount').value = ''; $('note').value = ''; $('date').value = today(); $('time').value = ''; S.cat = ''; S.person = ''; updateAmt();
@@ -1386,7 +1393,7 @@ function dateTimeDialog(d0, t0, done){
 /* ---------- งบประมาณรายหมวด ---------- */
 // งบต่อปี: ที่ตั้งไว้เอง ถ้าไม่ได้ตั้งใช้งบต่อเดือน × 12
 const yearBudget = c => c.budgetY || Math.round((c.budget || 0) * 1200) / 100;
-function spentBy(ym){ const m = new Map(); liveTx().forEach(t => { if (t.type === T_EXP && t.date.startsWith(ym)) m.set(t.cat, (m.get(t.cat)||0) + t.amount); }); return m; }
+function spentBy(ym){ const m = new Map(); planTx().forEach(t => { if (t.type === T_EXP && t.date.startsWith(ym)) m.set(t.cat, (m.get(t.cat)||0) + t.amount); }); return m; }
 function budgetWarn(cat, ym){
   const c = catList(T_EXP).find(c => c.name === cat); if (!c) return '';
   const check = (b, period, name) => { if (!b) return ''; const used = spentBy(period).get(cat) || 0, pct = used / b * 100;
@@ -1490,7 +1497,7 @@ function askDeleteAdj(t){
 function renderCal(){
   const [y,m] = S.month.split('-').map(Number), n = daysIn(y, m-1), first = new Date(y, m-1, 1).getDay(), td = today();
   const ex = new Map(), ic = new Map();
-  liveTx().forEach(t => { if (!t.date.startsWith(S.month)) return; if (t.type === T_EXP) ex.set(t.date, (ex.get(t.date)||0) + t.amount); if (t.type === T_INC) ic.set(t.date, (ic.get(t.date)||0) + t.amount); });
+  planTx().forEach(t => { if (!t.date.startsWith(S.month)) return; if (t.type === T_EXP) ex.set(t.date, (ex.get(t.date)||0) + t.amount); if (t.type === T_INC) ic.set(t.date, (ic.get(t.date)||0) + t.amount); });
   const max = Math.max(1, ...ex.values());
   const short = v => v >= 100000 ? Math.round(v/1000) + 'k' : v >= 10000 ? (v/1000).toFixed(1).replace(/\.0$/,'') + 'k' : nf.format(Math.round(v));
   let h = ['อา','จ','อ','พ','พฤ','ศ','ส'].map(d => `<span class="cw">${d}</span>`).join('') + '<span></span>'.repeat(first);
@@ -1519,10 +1526,10 @@ function renderHistory(){
   $('cal').hidden = !S.histCal; $('btnCal').classList.toggle('on', S.histCal);
   if (S.histCal) renderCal();
   $('dayFilter').hidden = !S.histDay; if (S.histDay) $('dayFilterLbl').textContent = 'เฉพาะ ' + dayLabel(S.histDay);
-  let mi = 0, me_ = 0; liveTx().forEach(t => { if (!t.date.startsWith(S.month)) return; if (t.type === T_INC) mi += t.amount; if (t.type === T_EXP) me_ += t.amount; });
+  let mi = 0, me_ = 0; planTx().forEach(t => { if (!t.date.startsWith(S.month)) return; if (t.type === T_INC) mi += t.amount; if (t.type === T_EXP) me_ += t.amount; });
   $('histKpi').innerHTML = `<div><span>${esc(TH_MONTHS[+S.month.slice(5)-1])} รายจ่าย</span><b class="exp">${baht(me_)}</b></div><div><span>${esc(TH_MONTHS[+S.month.slice(5)-1])} รายรับ</span><b class="inc">${baht(mi)}</b></div>`;
   const q = $('search').value.trim().toLowerCase();
-  const list = sortTx(liveTx().filter(t => t.date.startsWith(S.histDay || S.month) && (!q || [t.cat,t.wallet,t.toWallet,t.note,t.type].join(' ').toLowerCase().includes(q))));
+  const list = sortTx(planTx().filter(t => t.date.startsWith(S.histDay || S.month) && (!q || [t.cat,t.wallet,t.toWallet,t.note,t.type].join(' ').toLowerCase().includes(q))));
   if (!list.length) { $('historyList').innerHTML = `<div class="empty">ไม่มีรายการใน${S.histDay ? 'วันนี้' : 'เดือนนี้'}</div>`; return; }
   $('historyList').innerHTML = daysHtml(list);
 }
@@ -1753,7 +1760,7 @@ function renderHome(){
     let idx = ws.findIndex(w => w.id === S.homeWal); if (idx < 0) { idx = 0; S.homeWal = ws[0].id; }
     const addCard = navCenter(), onAdd = addCard && !!S.homeAdd, pos = onAdd ? ws.length : idx, last = ws.length - (addCard ? 0 : 1);
     const per = walletFigs();
-    const holds = cardHolds(b), sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + (holds.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id)) + (isCard(w) ? JSON.stringify([w.limit, cardFigs(w, b.get(w.name) || 0)]) : '')).join('|') + (addCard ? '|+' : '');
+    const holds = cardHolds(b), sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + (holds.get(w.name) || 0) + ':' + (holds.inst.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id)) + (isCard(w) ? JSON.stringify([w.limit, cardFigs(w, b.get(w.name) || 0)]) : '')).join('|') + (addCard ? '|+' : '');
     const car = $('homeCar');
     if (car.dataset.sig !== sig) {
       car.dataset.sig = sig;
@@ -1762,7 +1769,7 @@ function renderHome(){
         const st = saveType(w), names = figNames(st), figs = figShow(cf, st), num_ = (v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v));
         const fig = k => k === 'pc' ? (p.pr > 0 ? (p.rt > 0 ? '+' : '') + nf.format(Math.round(p.rt / p.pr * 1000) / 10) + '%' : '–') : k === 'rt' || k === 'rm' ? signed(p[k]) : baht(p[k]);
         return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet${petMove(cardPet(w.id, cf))}" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="60" height="60" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
-          <span>${wicHtml(w)}${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && num_.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(num_)}</b>${eyeBtn(w.id, cf.hide)}</strong>${hold ? `<div class="hold">${cf.hide ? '<div><small>กันเงินไว้จ่ายบัตรแล้ว</small></div>' : `<div><small>ในบัญชี</small> <b>${esc(baht(real))}</b></div><div><small>กันไว้จ่ายบัตร</small> <b>${esc(baht(hold))}</b></div>`}</div>` : ''}
+          <span>${wicHtml(w)}${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && num_.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(num_)}</b>${eyeBtn(w.id, cf.hide)}</strong>${hold ? `<div class="hold">${cf.hide ? '<div><small>กันเงินไว้จ่ายบัตรแล้ว</small></div>' : `<div><small>ในบัญชี</small> <b>${esc(baht(real))}</b></div><div><small>กันไว้จ่ายบัตร</small> <b>${esc(baht(hold))}</b></div>${holds.inst.get(w.name) ? `<div class="hinst"><small>รวมผ่อนเดือนนี้</small> <b>${esc(baht(holds.inst.get(w.name)))}</b></div>` : ''}`}</div>` : ''}
           ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${names[k]}</small><b>${cf.hide ? '••••' : esc(fig(k))}</b></div>`).join('')}</div>` : ''}${st ? `<div class="hret"><button type="button" data-ret="${esc(w.name)}" data-pl="gain">${iconHtml('li:trending-up')}<span>${st === 'ออม' ? 'บันทึกดอกเบี้ย' : 'บันทึกกำไร'}</span></button><button type="button" data-ret="${esc(w.name)}" data-pl="loss">${iconHtml('li:trending-down')}<span>บันทึกขาดทุน</span></button></div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
       requestAnimationFrame(() => { car.scrollLeft = pos * car.clientWidth; });
     }
@@ -1989,7 +1996,7 @@ function renderWallets(){
   const b = balances(); const ws = walletList(), holds = cardHolds(b);
   $('walletTotal').textContent = baht(ws.reduce((a,w) => a + ownBal(w, b.get(w.name)||0), 0));
   $('walletList').innerHTML = ws.map(w => { const v = b.get(w.name)||0; if (isCard(w)) return creditRow(w, v);
-    return `<div class="wal${saveType(w) || holds.get(w.name) ? ' sv' : ''}">${wicHtml(w)}<span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button>${holds.get(w.name) ? `<div class="ccinfo"><small><span>กันไว้จ่ายบัตร</span> ${esc(baht(holds.get(w.name)))}</small><small><span>ใช้ได้อีก</span> ${esc(baht(v - holds.get(w.name)))}</small></div>` : ''}${retBtn(w)}</div>`; }).join('')
+    return `<div class="wal${saveType(w) || holds.get(w.name) ? ' sv' : ''}">${wicHtml(w)}<span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button>${holds.get(w.name) ? `<div class="ccinfo"><small><span>กันไว้จ่ายบัตร</span> ${esc(baht(holds.get(w.name)))}</small>${holds.inst.get(w.name) ? `<small><span>รวมผ่อนเดือนนี้</span> ${esc(baht(holds.inst.get(w.name)))}</small>` : ''}<small><span>ใช้ได้อีก</span> ${esc(baht(v - holds.get(w.name)))}</small></div>` : ''}${retBtn(w)}</div>`; }).join('')
     || '<div class="empty">ยังไม่มีกระเป๋า</div>';
   $('btnOrderWallets').hidden = ws.length < 2;
   renderLoans();
@@ -3130,8 +3137,8 @@ const OTHER = 'หมวดอื่นรวมกัน';
 const openGroups = new Set(); // กลุ่มที่กางอยู่ ไม่หุบเองตอนวาดใหม่
 // รายการจริงของหมวดหนึ่งในช่วงที่ดูอยู่ ใหม่สุดก่อน แตะเพื่อแก้ (วาดเมื่อกางเท่านั้น เพราะทั้งหมดอาจมีหลายพันรายการ)
 function catTxHtml(type, cat, max = 50){
-  const R = sumRange(), list = sortTx(liveTx().filter(t => t.type === type && t.cat === cat && t.date.slice(0, 7) >= R.from && t.date.slice(0, 7) <= R.to));
-  return list.slice(0, max).map(t => `<button type="button" class="ctx" data-tx="${esc(t.id)}"><span class="mid"><b${t.note ? ' data-raw' : ''}>${esc(t.note || t.cat || '(ไม่มีหมวด)')}</b><small><span>${esc(dayLabel(t.date))}</span> · <span>${esc(t.wallet)}</span></small></span><span class="amt">${esc(baht(t.amount))}</span></button>`).join('')
+  const R = sumRange(), list = sortTx(planTx().filter(t => t.type === type && t.cat === cat && t.date.slice(0, 7) >= R.from && t.date.slice(0, 7) <= R.to));
+  return list.slice(0, max).map(t => `<button type="button" class="ctx" data-tx="${esc(t.id)}"><span class="mid"><b${t.note ? ' data-raw' : ''}>${esc(t.note || t.cat || '(ไม่มีหมวด)')}</b><small><span>${esc(dayLabel(t.date))}</span> · <span>${esc(t.wallet)}</span>${instOf(t) ? ` · <span>งวดที่</span> ${instOf(t).k}/${instOf(t).n}` : ''}</small></span><span class="amt">${esc(baht(t.amount))}</span></button>`).join('')
     + (list.length > max ? `<button type="button" class="gedit" data-ctxmore="1"><span>ดูทั้งหมด</span> (${list.length})</button>` : '');
 }
 // กางหรือหุบกลุ่มและหมวดในหน้าสรุป
@@ -3176,7 +3183,7 @@ function sumRange(){
 const setMonth = ym => { S.month = ym; renderHistory(); renderSummary(); };
 // แตะชื่อเดือนหรือปีเพื่อกระโดดไปช่วงที่ต้องการ (byYear = เลือกทั้งปี)
 function periodDialog(byYear){
-  const now = today().slice(0, 7), has = new Set(liveTx().map(t => t.date.slice(0, byYear ? 4 : 7))); let y = +S.month.slice(0, 4), base = y - 7;
+  const now = today().slice(0, 7), has = new Set(planTx().map(t => t.date.slice(0, byYear ? 4 : 7))); let y = +S.month.slice(0, 4), base = y - 7;
   dialog(`<h3>${byYear ? 'เลือกปี' : 'เลือกเดือน'}</h3><div id="mpick" class="mpick"></div>
     <p>จุดเขียว = มีรายการ</p>
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="p:${now}">${byYear ? 'ปีนี้' : 'เดือนนี้'}</button></div>`, v => { if (s(v).startsWith('p:')) setMonth(v.slice(2)); });
@@ -3194,7 +3201,7 @@ let netPos = { sig: '', i: 0, x: null }; // เดือนที่เลือ
 function renderNet(){
   const R = sumRange(), byYear = !R.n, len = byYear ? 4 : 7, yTo = +R.to.slice(0, 4), n = byYear ? Math.min(12, yTo - R.from.slice(0, 4) + 1) : 12;
   const keys = Array.from({ length: n }, (_, i) => byYear ? String(yTo - n + 1 + i) : addMonths(R.to, i - 11));
-  const by = new Map(keys.map(k => [k, []])); liveTx().forEach(t => { const l = by.get(t.date.slice(0, len)); if (l) l.push(t); });
+  const by = new Map(keys.map(k => [k, []])); planTx().forEach(t => { const l = by.get(t.date.slice(0, len)); if (l) l.push(t); });
   netData = keys.map(k => ({ k, ...flows(by.get(k)) }));
   const has = k => netData.some(d => d[k] || d[k + 'Ret'] || d[k + 'Loss']);
   // แต่ละแท่ง: ชั้นที่ซ้อนขึ้นจากเส้นศูนย์ และชั้นที่หล่นลงใต้เส้นศูนย์
@@ -3335,7 +3342,7 @@ function renderSummary(){
   $('v-summary').classList.toggle('sumall', all); $('sumLbl').disabled = all; // ทั้งหมด: ไม่มีช่วงให้เลื่อน และไม่มีงบ (งบตั้งเป็นเดือนหรือปี)
   $('budgetSec').hidden = all;
   $('budgetTitle').textContent = whole ? 'งบประมาณทั้งปี' : 'งบประมาณเดือนนี้';
-  const ts = liveTx().filter(t => { const m = t.date.slice(0, 7); return m >= R.from && m <= R.to; });
+  const ts = planTx().filter(t => { const m = t.date.slice(0, 7); return m >= R.from && m <= R.to; });
   const F = flows(ts), ec = new Map(), ic = new Map();
   const addm = (m,k,v) => m.set(k, (m.get(k)||0) + v);
   ts.forEach(t => {
@@ -3406,7 +3413,7 @@ function periodOf(kind, f){
   return { from, to, label: dayLabel(from) + ' – ' + dayLabel(to), key: from + '_' + to };
 }
 function buildReport(pr){
-  const ts = liveTx().filter(t => t.date >= pr.from && t.date <= pr.to).sort((a,b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
+  const ts = planTx().filter(t => t.date >= pr.from && t.date <= pr.to).sort((a,b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
   const F = flows(ts), ec = new Map(), ic = new Map(), wl = new Map(), mo = new Map();
   const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
   const wadd = (k, i, o) => { const x = wl.get(k) || [0, 0]; x[0] += i; x[1] += o; wl.set(k, x); };
@@ -3565,8 +3572,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.27.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.27.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.27.1', '1 ม.ค. 2570', ['งวดผ่อนของเดือนหน้าและเดือนต่อ ๆ ไปขึ้นในประวัติ ปฏิทิน และสรุปของเดือนนั้นล่วงหน้า', 'รายการผ่อนมีป้ายบอกว่าเป็นงวดที่เท่าไหร่จากทั้งหมดกี่งวด', 'ยอดกันไว้จ่ายบัตรรวมค่างวดผ่อนของเดือนนี้แล้ว']],
   ['0.27.0', '1 ม.ค. 2570', ['ตัวน้องบนการ์ดมีให้เลือกเพิ่ม ทั้ง 12 นักษัตร รถ จรวด เรือ พระอาทิตย์ พระจันทร์ และดาว เลือกได้ที่ฟันเฟืองบนการ์ด', 'ตัวน้องบนการ์ดเล็กลงเล็กน้อย และขยับต่างกันตามแบบ เช่น เรือโคลงเบาๆ']],
   ['0.26.2', '1 ม.ค. 2570', ['ส่วน “ตามกระเป๋า” ในหน้าสรุปบอกรายรับและรายจ่ายของแต่ละกระเป๋า พร้อมยอดรวมที่ตรงกับกราฟ', 'เงินโอนและเงินจ่ายบิลบัตรแยกเป็นบรรทัดเล็ก ไม่ปนกับรายรับรายจ่าย']],
   ['0.26.1', '1 ม.ค. 2570', ['หลอดวงเงินบนการ์ดบัตรเครดิตเต็มตั้งแต่แรก แล้วลดลงตามที่ใช้ ฝั่งขวาบอกวงเงินเต็ม', 'คำว่า “วงเงินเหลือ” ย้ายจากข้างชื่อบัตรมาอยู่เหนือจำนวนเงิน']],
