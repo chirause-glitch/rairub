@@ -769,6 +769,15 @@ function loans(skip){
   m.forEach(o => { o.left = Math.round((o.lent - o.back) * 100) / 100; });
   return m;
 }
+// แก้หรือลบรายการให้ยืมแล้วยอดจะน้อยกว่าที่เขาคืนมาแล้วไหม: คืนข้อความเตือน ('' = ทำได้)  next = รายการหลังแก้ ไม่ใส่ = ลบ
+function loanShort(old, next){
+  if (!old || old.type !== T_LEND || old.deleted) return '';
+  const o = loans(old.id).get(old.cat) || { left: 0, back: 0 }, same = next && next.type === T_LEND && next.cat === old.cat ? next.amount : 0;
+  if (same >= old.amount || Math.round((o.left + same) * 100) >= 0) return '';
+  return old.cat + ' คืนมาแล้ว ' + baht(o.back) + (next ? ' ยอดให้ยืมต้องไม่น้อยกว่าที่คืน' : ' ลบรายการได้คืนก่อน');
+}
+// ชื่อเดิมที่ต่างแค่ตัวพิมพ์เล็กใหญ่ (Max / max) = คนเดียวกัน
+const samePerson = (name, skip) => { const m = loans(skip); return m.has(name) ? name : [...m.keys()].find(k => k.toLowerCase() === name.toLowerCase()) || name; };
 const loanList = () => [...loans().values()].sort((a, b) => (b.left > 0) - (a.left > 0) || b.last.localeCompare(a.last));
 const owing = () => loanList().filter(o => o.left > 0);
 const sumLeft = ls => ls.reduce((a, o) => a + o.left, 0);
@@ -783,6 +792,12 @@ function toTime(v){ if (typeof v === 'number' && v < 1) { const m = Math.round(v
 const walletIcon = w => cardCfg(w.id).icon || walletIconAuto(w);
 const wicHtml = w => cardCfg(w.id).noIcon ? '' : `<i class="wic">${iconHtml(walletIcon(w))}</i>`; // ปิดไอคอนได้รายกระเป๋า
 const walletIconAuto = w => { const t = s(w.type) + ' ' + s(w.name); return 'li:' + (/บัตร|เครดิต|card/i.test(t) ? 'credit-card' : /ธนาคาร|bank/i.test(t) ? 'landmark' : /ลงทุน|invest|投资/i.test(t) ? 'trending-up' : /ออม|sav/i.test(t) ? 'piggy-bank' : /เงินสด|cash/i.test(t) ? 'banknote' : 'wallet'); };
+// แก้รายการของกระเป๋าที่ลบไปแล้ว: ให้กระเป๋านั้นยังอยู่ให้เลือก เงินจะได้ไม่ย้ายไปกระเป๋าอื่นเอง
+function entryWallets(){
+  const ws = walletList(), t = S.editing && S.tx.get(S.editing); if (!t) return ws;
+  const names = [t.wallet, t.type === T_TRF ? t.toWallet : ''].filter((n, i, a) => n && a.indexOf(n) === i && !ws.some(w => w.name === n));
+  return [...ws, ...names.map(n => [...S.wallets.values()].find(w => w.name === n) || { id: n, name: n, type: '' })];
+}
 function renderEntry(){
   document.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.type === (isMove(S.type) ? T_TRF : S.type)));
   const isTrf = isMove(S.type), loan = isLoan(S.type);
@@ -792,7 +807,7 @@ function renderEntry(){
     $('cats').innerHTML = cats.map(c => `<button type="button" class="cat${c.name===S.cat?' on':''}" data-cat="${esc(c.name)}" style="${tint(c.color)};--fg:${inkOn(c.color||'#5a6390')}"><i>${catIcon(c.name, c.type)}</i><span>${esc(c.name)}</span></button>`).join('')
       + `<button type="button" class="cat add" data-mcat="1"><i>${iconHtml('li:pen-line')}</i><span>เพิ่ม/แก้หมวด</span></button>`;
   }
-  const ws = walletList();
+  const ws = entryWallets();
   if (!ws.some(w => w.name === S.wallet)) S.wallet = (ws[0]||{}).name || '';
   const wbtn = (w, attr, on) => `<button type="button" data-${attr}="${esc(w.name)}" class="${on?'on':''}">${wicHtml(w)}<span>${esc(w.name)}</span></button>`;
   $('walletChips').innerHTML = ws.map(w => `<button type="button" data-w="${esc(w.name)}" class="${w.name === S.wallet ? 'on' : ''}" aria-pressed="${w.name === S.wallet}">${wicHtml(w)}<span>${esc(w.name)}</span></button>`).join('');
@@ -872,7 +887,7 @@ function itemHtml(t, pend){
   const sign = t.type === T_INC || (isAdj && t.amount > 0) ? 'inc' : isTrf || loan ? '' : 'exp';
   const amt = isAdj ? baht(t.amount) : (t.type === T_INC ? '+' : t.type === T_EXP || loss ? '−' : '') + '฿' + nf.format(t.amount);
   const ins = instOf(t), sub = [isTrf || isAdj ? '' : t.wallet, t.note, isAdj ? t.wallet : ''].filter(Boolean).join(' · ');
-  return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="${tint(color)}">${loan?iconHtml(t.type===T_LEND?'li:hand-coins':'li:undo-2'):isTrf?'⇄':isAdj?'±':loss?iconHtml('li:trending-down'):catIcon(t.cat, t.type)}</i><span class="mid"><b>${loan ? `${t.type} · <span data-raw>${esc(t.cat)}</span>` : esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small>${ins ? `<small class="instag"><em><span>ผ่อน งวดที่</span> ${ins.k}/${ins.n}</em>${t.date > today() ? '<i>ล่วงหน้า</i>' : ''}</small>` : ''}</span><span class="amt ${sign}">${esc(amt)}</span></button>`;
+  return `<button type="button" class="item" data-tx="${esc(t.id)}"><i class="ic" style="${tint(color)}">${loan?iconHtml(t.type===T_LEND?'li:hand-coins':'li:undo-2'):isTrf?'⇄':isAdj?'±':loss?iconHtml('li:trending-down'):catIcon(t.cat, t.type)}</i><span class="mid${isTrf ? ' trfn' : ''}"><b>${loan ? `${t.type} · <span data-raw>${esc(t.cat)}</span>` : esc(title)}${pend.has(t.id)?'<span class="pend">รอซิงค์</span>':''}</b><small>${esc(sub)}</small>${ins ? `<small class="instag"><em><span>ผ่อน งวดที่</span> ${ins.k}/${ins.n}</em>${t.date > today() ? '<i>ล่วงหน้า</i>' : ''}</small>` : ''}</span><span class="amt ${sign}">${esc(amt)}</span></button>`;
 }
 function resetForm(){
   S.editing = null; S.inst = S.instRate = S.instPay = 0; $('amount').value = ''; $('note').value = ''; $('date').value = today(); $('time').value = ''; S.cat = ''; S.person = ''; updateAmt();
@@ -903,7 +918,7 @@ async function saveEntry_(){
   const gen = S.entryGen;
   const amount = parseAmount($('amount').value.replace(/[+\-]$/, ''));
   if (!(amount > 0)) { toast('ใส่จำนวนเงินก่อน'); $('amount').focus(); return; }
-  const loan = isLoan(S.type), person = S.person.replace(/\s+/g, ' ').trim();
+  const loan = isLoan(S.type), person = loan ? samePerson(S.person.replace(/\s+/g, ' ').trim(), S.editing) : '';
   if (!isMove(S.type) && !S.cat) { toast('เลือกหมวดก่อน'); return; }
   if (!S.wallet) { toast('ยังไม่มีกระเป๋า เพิ่มที่แท็บกระเป๋า'); return; }
   if (S.type === T_TRF && (!S.toWallet || S.toWallet === S.wallet)) { toast('เลือกกระเป๋าปลายทาง'); return; }
@@ -913,6 +928,7 @@ async function saveEntry_(){
   const base = S.editing ? { ...S.tx.get(S.editing) } : { id: uid(), createdAt: nowStamp(), status: 'บันทึกแล้ว', recId: '', deleted: false };
   Object.assign(base, { status: ST_OK, date: $('date').value || today(), type: S.type, amount, cat: loan ? person : S.type === T_TRF ? '' : S.cat,
     wallet: S.wallet, toWallet: S.type === T_TRF ? S.toWallet : '', note: $('note').value.trim(), time: $('time').value || (S.editing ? base.time || '' : nowStamp().slice(11, 16)), updatedAt: nowStamp() });
+  const short = S.editing && loanShort(S.tx.get(S.editing), base); if (short) { toast(short, true); return; }
   const was = !!S.editing && S.tx.get(S.editing).status !== ST_WAIT;
   const inst = canInst() && S.inst > 1 ? S.inst : 0;
   if (inst) await saveInst(base, inst, S.instRate, S.instPay); else await saveObj('tx', base);
@@ -2017,7 +2033,7 @@ function renderWallets(){
 }
 // เงินให้ยืม: ใครค้างเท่าไร แตะเพื่อดูประวัติและบันทึกตอนได้คืน
 function renderLoans(){
-  $('loanList').innerHTML = loanList().map(o => `<button type="button" class="wal${o.left > 0 ? '' : ' paid'}" data-loan="${esc(o.name)}"><span class="mid"><b data-raw>${esc(o.name)}</b><small>ให้ยืม ${esc(baht(o.lent))} · คืนแล้ว ${esc(baht(o.back))}</small></span><span class="bal">${o.left > 0 ? `${esc(baht(o.left))}<small>ค้างอยู่</small>` : '<small>คืนครบแล้ว</small>'}</span></button>`).join('')
+  $('loanList').innerHTML = loanList().map(o => `<button type="button" class="wal${o.left > 0 ? '' : ' paid'}" data-loan="${esc(o.name)}"><span class="mid"><b data-raw>${esc(o.name)}</b><small>ให้ยืม ${esc(baht(o.lent))} · คืนแล้ว ${esc(baht(o.back))}</small></span><span class="bal">${o.left > 0 ? `${esc(baht(o.left))}<small>ค้างอยู่</small>` : o.left < 0 ? `${esc(baht(-o.left))}<small>คืนเกิน</small>` : '<small>คืนครบแล้ว</small>'}</span></button>`).join('')
     || '<div class="empty">ยังไม่มีเงินให้ยืม กด + แล้วเลือก “โอน” จากนั้น “ให้ยืม”</div>';
 }
 function openLoan(type, o){
@@ -3606,8 +3622,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.28.2', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.28.3', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.28.3', '2 ม.ค. 2570', ['แก้หรือลบรายการให้ยืมจนยอดน้อยกว่าที่คืนมาแล้วไม่ได้ ยอดค้างจึงไม่ผิด', 'แก้รายการของกระเป๋าที่ลบไปแล้ว เงินไม่ย้ายไปกระเป๋าอื่นเอง', 'รายการโอนบอกชื่อกระเป๋าปลายทางครบ ไม่ถูกตัด', 'ชื่อคนยืมที่ต่างแค่ตัวพิมพ์เล็กใหญ่นับเป็นคนเดียวกัน']],
   ['0.28.2', '2 ม.ค. 2570', ['เอาปุ่มรูปแป้นคีย์บอร์ดและช่องพิมพ์ด่วนออกจากหน้าบันทึก']],
   ['0.28.1', '1 ม.ค. 2570', ['รายการล่าสุดในหน้าแรกแสดง 10 รายการของเดือนนี้เหมือนหน้าประวัติ รวมงวดผ่อนของเดือนนี้ที่ยังไม่ถึงวัน']],
   ['0.28.0', '1 ม.ค. 2570', ['ตัวเลขด้านบนของหน้าสรุปรวมเป็นการ์ดเดียว ไม่บอกยอดซ้ำ', 'แถบเลือกเดือน และรายเดือน ทั้งปี ทั้งหมด ค้างอยู่ด้านบนตอนเลื่อนลงมา', 'รายรับตามหมวดจัดกลุ่มได้เหมือนรายจ่าย', 'แตะเดือนไหนในกราฟแท่ง แม้เดือนที่ยังไม่มีรายการ ยอดแต่ละกระเป๋าด้านล่างเปลี่ยนตาม', '“ตามกระเป๋า” เปลี่ยนชื่อเป็น “รายรับรายจ่ายแต่ละกระเป๋า” และยอดรวมทุกกระเป๋าย้ายมาอยู่บนสุด']],
@@ -3949,7 +3966,7 @@ function bind(){
   $('btnSave').onclick = saveEntry;
   $('amount').addEventListener('keydown', e => { if (e.key === 'Enter') saveEntry(); });
   $('btnCancelEdit').onclick = () => { resetForm(); renderEntry(); };
-  $('btnDelete').onclick = () => { const id = S.editing; if (!id) return; const t = S.tx.get(id);
+  $('btnDelete').onclick = () => { const id = S.editing; if (!id) return; const t = S.tx.get(id), short = loanShort(t); if (short) return toast(short, true);
     dialog(`<h3>ลบรายการนี้?</h3><p>${esc(isLoan(t.type) ? t.type + ' ' + t.cat : t.cat || t.type)} ${esc(baht(t.amount))} · ${esc(dayLabel(t.date))}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v => { if (v === 'yes') deleteTx(id); }); };
   $('fab').onclick = $('tabAdd').onclick = () => { resetForm(); const hw = S.wallets.get(S.homeWal); if (hw && S.view === 'home') S.wallet = hw.name; openEntry(); renderEntry(); };
   let carT = null; $('homeCar').addEventListener('scroll', () => { clearTimeout(carT); carT = setTimeout(homeScrolled, 120); }, { passive: true });

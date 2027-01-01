@@ -2080,6 +2080,9 @@ Object.assign(DICT.zh, {"เดือนนี้ยังไม่มีรา�
 // 0.28.2
 Object.assign(DICT.en, {"เอาปุ่มรูปแป้นคีย์บอร์ดและช่องพิมพ์ด่วนออกจากหน้าบันทึก": "Removed the keyboard button and the quick-type box from the entry screen"});
 Object.assign(DICT.zh, {"เอาปุ่มรูปแป้นคีย์บอร์ดและช่องพิมพ์ด่วนออกจากหน้าบันทึก": "记账页移除了键盘按钮和快速输入框"});
+// 0.28.3
+Object.assign(DICT.en, {"คืนเกิน": "Overpaid", "คืนมาแล้ว": "has repaid", "ยอดให้ยืมต้องไม่น้อยกว่าที่คืน": "The loan can't be less than what was repaid", "ลบรายการได้คืนก่อน": "Delete the repayment first", "แก้หรือลบรายการให้ยืมจนยอดน้อยกว่าที่คืนมาแล้วไม่ได้ ยอดค้างจึงไม่ผิด": "A loan can no longer be edited or deleted below what was already repaid, so the amount owed stays right", "แก้รายการของกระเป๋าที่ลบไปแล้ว เงินไม่ย้ายไปกระเป๋าอื่นเอง": "Editing an entry from a deleted wallet no longer moves the money to another wallet", "รายการโอนบอกชื่อกระเป๋าปลายทางครบ ไม่ถูกตัด": "Transfers show the full destination wallet name", "ชื่อคนยืมที่ต่างแค่ตัวพิมพ์เล็กใหญ่นับเป็นคนเดียวกัน": "Borrower names that differ only in upper/lower case count as one person"});
+Object.assign(DICT.zh, {"คืนเกิน": "多还", "คืนมาแล้ว": "已还", "ยอดให้ยืมต้องไม่น้อยกว่าที่คืน": "借出金额不能少于已还金额", "ลบรายการได้คืนก่อน": "请先删除还款记录", "แก้หรือลบรายการให้ยืมจนยอดน้อยกว่าที่คืนมาแล้วไม่ได้ ยอดค้างจึงไม่ผิด": "借出记录不能改到或删到少于已还金额，欠款不再出错", "แก้รายการของกระเป๋าที่ลบไปแล้ว เงินไม่ย้ายไปกระเป๋าอื่นเอง": "编辑已删除钱包的记录时，钱不会再自动转到其他钱包", "รายการโอนบอกชื่อกระเป๋าปลายทางครบ ไม่ถูกตัด": "转账记录完整显示目标钱包名称", "ชื่อคนยืมที่ต่างแค่ตัวพิมพ์เล็กใหญ่นับเป็นคนเดียวกัน": "仅大小写不同的借款人姓名视为同一人"});
 const dict = DICT[LANG] || null;
 const TH = /[฀-๿]/;
 const RUN = /[฀-๿][฀-๿A-Za-z –—\/()…“”.,!?:%0-9-]*[฀-๿A-Za-z)…”]|[฀-๿]/g;
