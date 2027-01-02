@@ -48,16 +48,18 @@
     <!-- หน้าแรก -->
     <section id="v-home" class="view">
       <div class="bookrow"><button id="bookBtn" type="button" class="bookbtn" aria-label="สลับบัญชี"></button></div>
-      <div class="carwrap"><div id="homeCar" class="hcar"></div>
+      <div class="dcol dmain"><div class="carwrap"><div id="homeCar" class="hcar"></div>
         <button id="carPrev" type="button" class="harr l" aria-label="กระเป๋าก่อนหน้า">‹</button><button id="carNext" type="button" class="harr r" aria-label="กระเป๋าถัดไป">›</button></div>
-      <div id="homeDots" class="hdots"></div>
+      <div id="homeDots" class="hdots"></div></div>
+      <div class="dcol dside">
       <div id="homeNotices"></div>
       <div id="homeShared"></div>
       <div id="askBox" class="askbox"></div>
       <div id="homeGoals" class="hgoals"></div>
-      <div id="homePay" class="hgoals"></div>
+      <div id="homePay" class="hgoals"></div></div>
+      <div class="dcol dmain2">
       <div class="sechead"><h2 class="sub" id="homeListTitle">รายการล่าสุด</h2><button type="button" class="linkbtn" data-go="history">ดูทั้งหมด</button></div>
-      <div id="homeList" class="timeline"></div>
+      <div id="homeList" class="timeline"></div></div>
     </section>
     <button id="fab" class="fab" type="button" aria-label="บันทึกรายการใหม่"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 
@@ -93,6 +95,7 @@
 
     <!-- ประวัติ -->
     <section id="v-history" class="view" hidden>
+      <div class="dcol dside">
       <div class="monthbar">
         <button class="iconbtn" data-month="-1" aria-label="เดือนก่อน">‹</button>
         <button type="button" class="monthlbl" id="histLbl"></button>
@@ -101,16 +104,19 @@
       <div class="kpis two" id="histKpi"></div>
       <div class="hbar"><input id="search" type="search" placeholder="ค้นหา หมวด กระเป๋า โน้ต" class="search"><button id="btnCal" type="button" class="iconbtn calbtn" aria-label="ปฏิทิน"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button></div>
       <div id="cal" class="cal" hidden></div>
-      <div id="dayFilter" class="dayfilter" hidden><span id="dayFilterLbl"></span><button id="btnDayClear" type="button">ดูทั้งเดือน</button></div>
+      <div id="dayFilter" class="dayfilter" hidden><span id="dayFilterLbl"></span><button id="btnDayClear" type="button">ดูทั้งเดือน</button></div></div>
       <div id="historyList" class="timeline"></div>
     </section>
 
     <!-- กระเป๋า -->
     <section id="v-wallets" class="view" hidden>
+      <div class="dcol dmain">
       <div class="hero"><span>ยอดรวมทุกกระเป๋า</span><strong id="walletTotal">฿0</strong></div>
       <div id="walletList"></div>
       <button id="btnAddWallet" class="btn ghost wide">+ เพิ่มกระเป๋า</button>
       <button id="btnOrderWallets" class="btn ghost wide" hidden>⇅ เรียงลำดับกระเป๋าและบัตรหน้าแรก</button>
+      </div>
+      <div class="dcol dside">
       <h2 class="sub" id="loanHead">เงินให้ยืม</h2>
       <div id="loanList"></div>
       <h2 class="sub">เป้าหมายออม</h2>
@@ -119,6 +125,7 @@
       <h2 class="sub">กระเป๋าส่วนกลาง</h2>
       <div id="sharedList"></div>
       <div class="g2" style="margin-top:10px"><button id="btnNewShared" class="btn ghost">+ สร้างใหม่</button><button id="btnJoinShared" class="btn ghost">เข้าร่วมที่ถูกเชิญ</button></div>
+      </div>
     </section>
 
     <!-- กระเป๋าส่วนกลาง (ใบที่เปิดอยู่) -->
@@ -157,11 +164,14 @@
         </div>
         <div class="seg sumseg" id="sumSeg"></div>
       </div>
+      <div class="dcol dmain">
       <div class="bars flow" id="flow"></div>
       <div id="budgetSec"><div class="subrow"><h2 class="sub" id="budgetTitle">งบประมาณเดือนนี้</h2><button id="btnBudget" type="button" class="linkbtn">ตั้งงบ</button></div>
       <div id="budgetBars" class="bars"></div></div>
       <div class="subrow"><h2 class="sub">รายจ่ายตามหมวด</h2><button id="btnGroups" type="button" class="linkbtn">จัดกลุ่ม</button></div>
       <div id="expBars" class="bars"></div>
+      </div>
+      <div class="dcol dside">
       <div class="subrow"><h2 class="sub">รายรับตามหมวด</h2><button id="btnIncGroups" type="button" class="linkbtn">จัดกลุ่ม</button></div>
       <div id="incBars" class="bars"></div>
       <h2 class="sub" id="growTitle"></h2>
@@ -171,6 +181,7 @@
       <div class="subrow"><h2 class="sub">รายรับรายจ่ายแต่ละกระเป๋า</h2><button id="btnWalBack" type="button" class="linkbtn" hidden></button></div>
       <div id="walBars" class="bars"></div>
       <button id="btnExport" class="btn ghost wide">ส่งออก Excel / PDF</button>
+      </div>
     </section>
 
     <!-- รายการประจำ -->
@@ -185,10 +196,11 @@
 
   <canvas id="snow" aria-hidden="true" hidden></canvas>
   <nav class="tabs" id="tabs">
+    <div class="dbrand"><img src="icons/icon-192.png" alt="" width="36" height="36"><b>รายรับรายจ่าย</b></div>
     <canvas id="snowPile" aria-hidden="true" hidden></canvas>
     <button data-view="home" class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>หน้าแรก</button>
     <button data-view="history"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>ประวัติ</button>
-    <button id="tabAdd" class="tabadd" type="button" aria-label="บันทึกรายการใหม่" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i></button>
+    <button id="tabAdd" class="tabadd" type="button" aria-label="บันทึกรายการใหม่" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i><span class="dlbl">บันทึกรายการ</span></button>
     <button data-view="wallets"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M16 13h2M7 6l8-3 1 3"/></svg>กระเป๋า</button>
     <button data-view="rec"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13v4l2 1"/></svg>ต้องจ่าย</button>
     <button data-view="summary"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>สรุป</button>

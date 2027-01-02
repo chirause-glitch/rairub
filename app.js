@@ -1553,8 +1553,8 @@ function daysHtml(list, max = Infinity){
 function renderHistory(){
   $('histLbl').textContent = monthLabel(S.month);
   if (S.histDay && !S.histDay.startsWith(S.month)) S.histDay = '';
-  $('cal').hidden = !S.histCal; $('btnCal').classList.toggle('on', S.histCal);
-  if (S.histCal) renderCal();
+  const cal = S.histCal || WIDE.matches; $('cal').hidden = !cal; $('btnCal').classList.toggle('on', S.histCal);
+  if (cal) renderCal();
   $('dayFilter').hidden = !S.histDay; if (S.histDay) $('dayFilterLbl').textContent = 'เฉพาะ ' + dayLabel(S.histDay);
   const mts = planTx().filter(t => t.date.startsWith(S.month)), mi = sumOf(mts, T_INC), me_ = sumOf(mts, T_EXP);
   $('histKpi').innerHTML = `<div><span>${esc(TH_MONTHS[+S.month.slice(5)-1])} รายจ่าย</span><b class="exp">${baht(me_)}</b></div><div><span>${esc(TH_MONTHS[+S.month.slice(5)-1])} รายรับ</span><b class="inc">${baht(mi)}</b></div>`;
@@ -2022,7 +2022,7 @@ function cardDialog(id){
 const homePos = () => navCenter() && S.homeAdd ? walletList().length : walletList().findIndex(w => w.id === S.homeWal);
 function homeGo(i){ if (i < 0 || i > walletList().length - (navCenter() ? 0 : 1)) return; const car = $('homeCar'); car.scrollTo({ left: i * car.clientWidth, behavior: 'smooth' }); }
 function homeScrolled(){
-  const car = $('homeCar'), ws = walletList(); if (!ws.length || !car.clientWidth) return;
+  const car = $('homeCar'), ws = walletList(); if (WIDE.matches || !ws.length || !car.clientWidth) return; // จอคอมเห็นการ์ดทุกใบ ไม่มีการเลื่อน
   const raw = Math.round(car.scrollLeft / car.clientWidth), i = Math.max(0, Math.min(ws.length - 1, raw));
   const add = navCenter() && raw >= ws.length, was = !!S.homeAdd; S.homeAdd = add;
   if (ws[i].id !== S.homeWal) { S.homeWal = ws[i].id; localStorage.setItem('homeWal', S.homeWal); S.wallet = ws[i].name; renderHome(); }
@@ -3636,7 +3636,7 @@ const setMonth = ym => { S.month = ym; renderHistory(); keepSpot(renderSummary);
 // วาดหน้าสรุปใหม่โดยให้ส่วนที่กำลังดูอยู่ค้างที่เดิมบนจอ แม้ส่วนด้านบนจะสูงขึ้นหรือเตี้ยลง
 function keepSpot(draw){
   const v = $('v-summary'), y = window.scrollY; if (S.view !== 'summary' || y < 1) return draw();
-  const line = $('sumBar').getBoundingClientRect().bottom, el = [...v.children].find(x => x.id !== 'sumBar' && !x.hidden && x.getBoundingClientRect().bottom > line + 8), top = el && el.getBoundingClientRect().top;
+  const line = $('sumBar').getBoundingClientRect().bottom, el = [...v.querySelectorAll('.dcol>*')].find(x => !x.hidden && x.getBoundingClientRect().bottom > line + 8), top = el && el.getBoundingClientRect().top;
   v.style.paddingBottom = ''; draw();
   let to = y;
   if (el && !el.hidden) { const b = el.getBoundingClientRect(); to = window.scrollY + b.top - (top < line && top + b.height < line + 80 ? line + 48 : top); } // ส่วนนั้นสั้นลงจนพ้นจอ: กลับไปที่หัวของส่วนนั้น
@@ -3998,7 +3998,9 @@ const SHOW_MIC = false, SHOW_SCAN = false;
 // ตำแหน่งปุ่มบวก: 'float' = ลอยมุมขวา เมนู 6 ช่อง, 'center' = ปุ่มใหญ่กลางเมนู เหลือ 4 ช่อง
 // แบบ center: "กระเป๋า" และ "ประจำ" ออกจากเมนู เปิดจากตั้งค่าแทน กระเป๋าเปิดจากการ์ดใบสุดท้ายในหน้าแรกได้ด้วย
 const FROM_HOME = ['wallets', 'rec', 'shared'];
-const navCenter = () => localStorage.getItem('navMode') === 'center';
+// จอคอม: เมนูอยู่ซ้าย หน้าแบ่งเป็นสองฝั่ง (หน้าตาอยู่ท้าย app.css ความกว้างต้องตรงกัน) ตำแหน่งปุ่มบวกมีผลเฉพาะจอมือถือ
+const WIDE = matchMedia('screen and (min-width:1000px)');
+const navCenter = () => !WIDE.matches && localStorage.getItem('navMode') === 'center';
 function applyNav(){
   const c = navCenter(); document.body.classList.toggle('navcenter', c);
   $('tabAdd').hidden = !c; ['rec', 'wallets'].forEach(v => { document.querySelector(`#tabs [data-view=${v}]`).hidden = c; });
@@ -4039,8 +4041,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.31.1', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.32.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.32.0', '2 ม.ค. 2570', ['หน้าตาแบบใหม่เมื่อเปิดบนคอม เมนูอยู่ด้านซ้าย เนื้อหาแบ่งสองฝั่งใช้พื้นที่เต็มจอ หน้าแรกเห็นการ์ดกระเป๋าทุกใบพร้อมกัน', 'หน้าบันทึกบนคอม หมวดอยู่ซ้าย แป้นตัวเลขอยู่ขวา หน้าประวัติมีปฏิทินเปิดไว้ให้ตลอด', 'บนมือถือหน้าตาเหมือนเดิม']],
   ['0.31.1', '2 ม.ค. 2570', ['แก้หน้าเลือกไฟล์ชีตการลงทุนค้าง เปลี่ยนเป็นหน้าเลือกไฟล์ของ Google แบบเต็มหน้า เลือกแล้วกลับมาที่แอปเอง', 'หน้าต่างเลือกไฟล์ที่ซ้อนในแอปมีปุ่มปิดที่กดได้เสมอ']],
   ['0.31.0', '2 ม.ค. 2570', ['เชื่อม Google Sheet ที่จดการลงทุนไว้กับกระเป๋าประเภทลงทุนได้ ใช้ได้กับทุกแบบ ทั้งเหรียญ หุ้น และกองทุน', 'การ์ดลงทุนบอกเงินที่ลงทุนไปแล้ว และกำไรหรือขาดทุนตอนนี้ทั้งบาทและ % ตามชีต เลือกตัวเลขที่จะโชว์ได้ที่ฟันเฟือง', 'กำไรขาดทุนที่ยังไม่ขายเป็นแค่ตัวเลขให้ดู ไม่รวมในหน้าสรุป', 'ตัวเลขเดิม “กำไร/ขาดทุน” บนการ์ดลงทุน เปลี่ยนชื่อเป็น “กำไรที่ได้จริง”']],
   ['0.30.0', '2 ม.ค. 2570', ['จดเองแล้วตรงกับรายการประจำหรือค่างวดที่ยังไม่ได้จ่าย แอปถามครั้งเดียวว่าเป็นรอบนี้ใช่ไหม ตอบใช่แล้วไม่ขึ้นให้จ่ายซ้ำ', 'ลบกระเป๋าแล้วย้ายรายการประจำและบิลบัตรที่ใช้กระเป๋านั้นไปกระเป๋าอื่นได้ในครั้งเดียว', 'ยอด “ทั้งหมด” ในหน้าสรุปเท่ากับทุกปีรวมกัน รวมงวดผ่อนล่วงหน้า', 'ตัวเลข “เดือนนี้รูดไป” บนการ์ดบัตร และตัวเลขที่ผู้ช่วย AI ใช้ ตรงกับหน้าสรุป']],
@@ -4389,13 +4392,14 @@ function bind(){
   $('btnCancelEdit').onclick = () => { resetForm(); renderEntry(); };
   $('btnDelete').onclick = () => { const id = S.editing; if (!id) return; const t = S.tx.get(id), short = loanShort(t); if (short) return toast(short, true);
     dialog(`<h3>ลบรายการนี้?</h3><p>${esc(isLoan(t.type) ? t.type + ' ' + t.cat : t.cat || t.type)} ${esc(baht(t.amount))} · ${esc(dayLabel(t.date))}</p><div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn danger" value="yes">ลบ</button></div>`, v => { if (v === 'yes') deleteTx(id); }); };
-  $('fab').onclick = $('tabAdd').onclick = () => { resetForm(); const hw = S.wallets.get(S.homeWal); if (hw && S.view === 'home') S.wallet = hw.name; openEntry(); renderEntry(); };
+  $('fab').onclick = $('tabAdd').onclick = () => { if (S.view === 'entry' && !S.editing) return; resetForm(); const hw = S.wallets.get(S.homeWal); if (hw && S.view === 'home' && !WIDE.matches) S.wallet = hw.name; openEntry(); renderEntry(); };
   let carT = null; $('homeCar').addEventListener('scroll', () => { clearTimeout(carT); carT = setTimeout(homeScrolled, 120); }, { passive: true });
   $('carPrev').onclick = () => homeGo(homePos() - 1);
   $('carNext').onclick = () => homeGo(homePos() + 1);
   $('homeDots').onclick = e => { const d = e.target.closest('[data-hw]'); if (d) homeGo(+d.dataset.hw); };
   $('bookBtn').onclick = bookDialog;
   window.addEventListener('resize', () => { const car = $('homeCar'); car.dataset.sig = ''; $('homeNotices')._html = null; if (S.view === 'home') renderHome(); });
+  WIDE.addEventListener('change', () => { S.homeAdd = false; applyNav(); showView(S.view); renderAll(); });
   $('btnBack').onclick = () => { if (S.view !== 'entry') { showView(backTarget(S.view) || 'home'); renderAll(); window.scrollTo(0,0); return; } if (S.editing) resetForm(); closeEntry(); };
   document.addEventListener('click', e => {
     const it = e.target.closest('[data-tx]'); if (it) return startEdit(it.dataset.tx);
@@ -4441,7 +4445,7 @@ function bind(){
     if (e.target.closest('#btnShManage')) return shManageDialog(S.shOpen);
     const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'signin') startGoogle(); if (a === 'relogin') auth.login(); if (a === 'retry') scheduleSync(0); if (a === 'gorec') { S.payTab = 'm'; showView('rec'); renderRec(); renderBanners(); window.scrollTo(0,0); } }
   });
-  $('tabs').onclick = e => { const b = e.target.closest('[data-view]'); if (!b) return; showView(b.dataset.view); renderBanners(); window.scrollTo(0,0); };
+  $('tabs').onclick = e => { const b = e.target.closest('[data-view]'); if (!b) return; if (S.view === 'entry' && S.editing) resetForm(); showView(b.dataset.view); renderBanners(); window.scrollTo(0,0); };
   $('btnExport').onclick = exportDialog;
   $('btnBudget').onclick = () => budgetDialog(sumSpan() === 12);
   const topH = () => document.documentElement.style.setProperty('--toph', Math.floor(document.querySelector('.top').getBoundingClientRect().height) + 'px'); topH(); new ResizeObserver(topH).observe(document.querySelector('.top'), { box: 'border-box' });
