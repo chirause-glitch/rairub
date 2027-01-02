@@ -2084,7 +2084,7 @@ function invDialog(wid){
   const w = S.wallets.get(wid); if (!w) return;
   if (!w.inv) return dialog(`<h3>เชื่อม Google Sheet การลงทุน</h3>
     <p>แอปอ่านเฉพาะหน้าชื่อ “เชื่อมแอป” ในชีตของคุณ ตามช่องแบบนี้ หน้าอื่นไม่อ่านและไม่แก้</p>${invTable(w.name)}
-    <p>พอเลือกไฟล์แล้ว ถ้ายังไม่มีหน้านี้ แอปจะเพิ่มให้เองทันที หน้าเดิมของคุณไม่ถูกแก้</p>
+    <p>พอเลือกไฟล์แล้ว ถ้ายังไม่มีหน้านี้ แอปจะเพิ่มให้เองทันที หน้าเดิมของคุณไม่ถูกแก้</p><p>แอปจะพาไปหน้าเลือกไฟล์ของ Google เลือกไฟล์ กดอนุญาต แล้วจะกลับมาที่แอปเอง</p>
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">เลือกไฟล์ชีต</button></div>`, v => { if (v === 'ok') invPickFile(wid); });
   const v = invOf(w); if (!v.ok && v.err === 'num') return invFill(wid, v.fid);
   const hide = cardCfg(wid).hide, m = x => hide ? '••••' : esc(x), line = (a, b, c = '') => `<div><span>${a}</span><b data-raw class="${c}">${b}</b></div>`, all = balances().get(w.name) || 0, idle = v.ok ? Math.round((all - v.cost) * 100) / 100 : 0;
@@ -2103,15 +2103,41 @@ function invDialog(wid){
   });
 }
 async function invUnlink(wid){ await saveObj('wallets', { ...S.wallets.get(wid), inv: '' }); renderAll(); toast('เลิกเชื่อมแล้ว ชีตของคุณยังอยู่เหมือนเดิม'); }
-async function invPickFile(wid){
+// เลือกไฟล์: ไปหน้าเลือกไฟล์ของ Google แบบเต็มหน้าแล้วกลับมาเอง (?picked_file_ids=...) ไม่พึ่งคุกกี้ในกรอบซ้อน
+// หน้าต่างซ้อนในแอป (invPickInside) ค้างได้ถ้าเบราว์เซอร์บล็อกคุกกี้หรือล็อกอิน Google หลายบัญชี จึงเป็นแค่ทางสำรอง
+// ใช้ได้กับ scope drive.file อย่างเดียว ห้ามรวมกับ scope อื่น  code ที่ได้กลับมาไม่ใช้ เพราะสิทธิ์ผูกกับบัญชีและแอปอยู่แล้ว ใช้ token เดิมได้เลย
+function invPickFile(wid){
+  if (needGoogle()) return;
+  const st = uid(); sessionStorage.setItem('invPick', JSON.stringify({ wid, st }));
+  const p = new URLSearchParams({ client_id: CFG.GOOGLE_CLIENT_ID, redirect_uri: auth.redirectUri(), response_type: 'code', scope: 'https://www.googleapis.com/auth/drive.file',
+    state: st, prompt: 'consent', trigger_onepick: 'true', mimetypes: 'application/vnd.google-apps.spreadsheet' });
+  if (S.email) p.set('login_hint', S.email);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p);
+}
+// กลับมาจากหน้าเลือกไฟล์: เก็บผลไว้ก่อน เผื่อต้องล็อกอินใหม่ระหว่างทาง
+function invReturn(){
+  const q = new URLSearchParams(location.search); if (!q.get('state') || !(q.has('code') || q.has('error') || q.has('picked_file_ids'))) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  let p = null; try { p = JSON.parse(sessionStorage.getItem('invPick')); } catch {} sessionStorage.removeItem('invPick');
+  if (!p || p.st !== q.get('state')) return;
+  sessionStorage.setItem('invPicked', JSON.stringify({ wid: p.wid, fid: s(q.get('picked_file_ids')).split(',')[0].trim() }));
+}
+function invResume(){
+  if (S.mode !== 'google' || !auth.token()) return;
+  let p = null; try { p = JSON.parse(sessionStorage.getItem('invPicked')); } catch {} sessionStorage.removeItem('invPicked');
+  if (!p || !S.wallets.has(p.wid)) return;
+  if (p.fid) return invAttach(p.wid, p.fid);
+  invRetry(p.wid);
+}
+function invRetry(wid){
+  dialog(`<h3>ยังไม่ได้เลือกไฟล์</h3><p>กด “ลองอีกครั้ง” เลือกไฟล์ชีต แล้วกดอนุญาต แอปจะกลับมาเอง</p><p>ถ้าหน้านั้นไม่มีไฟล์ให้เลือก ให้ลองหน้าต่างแบบเดิม ถ้าค้างกดปุ่มปิดด้านบนได้</p>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn" value="in">หน้าต่างแบบเดิม</button><button class="btn primary" value="ok">ลองอีกครั้ง</button></div>`, v => { if (v === 'ok') invPickFile(wid); if (v === 'in') invPickInside(wid); });
+}
+async function invPickInside(wid){
   if (needGoogle()) return;
   if (!CFG.GOOGLE_API_KEY) { toast('ยังไม่ได้ใส่ API key ใน config.js'); return; }
   try { await loadPicker(); } catch { toast('โหลดหน้าต่างเลือกไฟล์ไม่ได้', true); return; }
-  const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
-  new google.picker.PickerBuilder().addView(view).setTitle(I18.T('เลือกไฟล์ชีตการลงทุน'))
-    .setOAuthToken(auth.token()).setDeveloperKey(CFG.GOOGLE_API_KEY).setAppId(CFG.GOOGLE_APP_ID || s(CFG.GOOGLE_CLIENT_ID).split('-')[0]).setLocale(I18.LANG === 'zh' ? 'zh-CN' : I18.LANG)
-    .setCallback(d => { if (d.action === google.picker.Action.PICKED && d.docs && d.docs[0]) invAttach(wid, d.docs[0].id); })
-    .build().setVisible(true);
+  showPicker(new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST), 'เลือกไฟล์ชีตการลงทุน', id => invAttach(wid, id));
 }
 async function invAttach(wid, fid){
   let made = false;
@@ -3223,6 +3249,19 @@ function loadPicker(){
     const sc = document.createElement('script'); sc.src = 'https://apis.google.com/js/api.js'; sc.onload = go; sc.onerror = () => rej(new Error('load')); document.head.appendChild(sc);
   });
 }
+// เปิดหน้าต่างเลือกไฟล์ พร้อมปุ่มปิดของแอปเอง: ถ้าหน้าต่างของ Google ค้าง ปุ่มยกเลิกข้างในจะกดไม่ได้
+function showPicker(view, title, onPick, onCancel){
+  let pk = null, done = false; const x = document.createElement('button');
+  const end = () => { if (done) return false; done = true; x.remove(); document.removeEventListener('keydown', esc_);
+    try { pk.setVisible(false); pk.dispose(); } catch {} document.querySelectorAll('.picker-dialog,.picker-dialog-bg').forEach(e => e.remove()); return true; };
+  const quit = () => { if (end() && onCancel) onCancel(); }, esc_ = e => { if (e.key === 'Escape') quit(); };
+  x.type = 'button'; x.className = 'pickx'; x.textContent = 'ปิดหน้าต่างเลือกไฟล์'; x.onclick = quit;
+  pk = new google.picker.PickerBuilder().addView(view).setTitle(I18.T(title))
+    .setOAuthToken(auth.token()).setDeveloperKey(CFG.GOOGLE_API_KEY).setAppId(CFG.GOOGLE_APP_ID || s(CFG.GOOGLE_CLIENT_ID).split('-')[0]).setLocale(I18.LANG === 'zh' ? 'zh-CN' : I18.LANG)
+    .setCallback(d => { if (d.action === google.picker.Action.CANCEL) return quit();
+      if (d.action === google.picker.Action.PICKED && d.docs && d.docs[0] && end()) onPick(d.docs[0].id); }).build();
+  pk.setVisible(true); document.body.append(x); document.addEventListener('keydown', esc_);
+}
 async function joinShared(onlyId){
   if (needGoogle()) return;
   if (!CFG.GOOGLE_API_KEY) { toast('ยังไม่ได้ใส่ API key ใน config.js'); return; }
@@ -3230,11 +3269,8 @@ async function joinShared(onlyId){
   const one = typeof onlyId === 'string' && onlyId;
   const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
   if (one) view.setFileIds(onlyId); else view.setOwnedByMe(false);
-  new google.picker.PickerBuilder().addView(view).setTitle(I18.T(one ? 'แตะไฟล์นี้ แล้วกดเลือก เพื่อเข้าร่วม' : 'เลือกไฟล์ “กระเป๋าส่วนกลาง - …” ที่มีคนแชร์ให้'))
-    .setOAuthToken(auth.token()).setDeveloperKey(CFG.GOOGLE_API_KEY).setAppId(CFG.GOOGLE_APP_ID || s(CFG.GOOGLE_CLIENT_ID).split('-')[0]).setLocale(I18.LANG === 'zh' ? 'zh-CN' : I18.LANG)
-    .setCallback(async d => { if (d.action === google.picker.Action.CANCEL && one) { joinRetryDialog(onlyId); return; }
-      if (d.action !== google.picker.Action.PICKED || !d.docs || !d.docs[0]) return; if (d.docs[0].id === onlyId) setPendingJoin(''); await attachShared(d.docs[0].id); })
-    .build().setVisible(true);
+  showPicker(view, one ? 'แตะไฟล์นี้ แล้วกดเลือก เพื่อเข้าร่วม' : 'เลือกไฟล์ “กระเป๋าส่วนกลาง - …” ที่มีคนแชร์ให้',
+    id => { if (id === onlyId) setPendingJoin(''); attachShared(id); }, () => { if (one) joinRetryDialog(onlyId); });
 }
 async function attachShared(sid){
   try {
@@ -4003,8 +4039,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.31.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.31.1', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.31.1', '2 ม.ค. 2570', ['แก้หน้าเลือกไฟล์ชีตการลงทุนค้าง เปลี่ยนเป็นหน้าเลือกไฟล์ของ Google แบบเต็มหน้า เลือกแล้วกลับมาที่แอปเอง', 'หน้าต่างเลือกไฟล์ที่ซ้อนในแอปมีปุ่มปิดที่กดได้เสมอ']],
   ['0.31.0', '2 ม.ค. 2570', ['เชื่อม Google Sheet ที่จดการลงทุนไว้กับกระเป๋าประเภทลงทุนได้ ใช้ได้กับทุกแบบ ทั้งเหรียญ หุ้น และกองทุน', 'การ์ดลงทุนบอกเงินที่ลงทุนไปแล้ว และกำไรหรือขาดทุนตอนนี้ทั้งบาทและ % ตามชีต เลือกตัวเลขที่จะโชว์ได้ที่ฟันเฟือง', 'กำไรขาดทุนที่ยังไม่ขายเป็นแค่ตัวเลขให้ดู ไม่รวมในหน้าสรุป', 'ตัวเลขเดิม “กำไร/ขาดทุน” บนการ์ดลงทุน เปลี่ยนชื่อเป็น “กำไรที่ได้จริง”']],
   ['0.30.0', '2 ม.ค. 2570', ['จดเองแล้วตรงกับรายการประจำหรือค่างวดที่ยังไม่ได้จ่าย แอปถามครั้งเดียวว่าเป็นรอบนี้ใช่ไหม ตอบใช่แล้วไม่ขึ้นให้จ่ายซ้ำ', 'ลบกระเป๋าแล้วย้ายรายการประจำและบิลบัตรที่ใช้กระเป๋านั้นไปกระเป๋าอื่นได้ในครั้งเดียว', 'ยอด “ทั้งหมด” ในหน้าสรุปเท่ากับทุกปีรวมกัน รวมงวดผ่อนล่วงหน้า', 'ตัวเลข “เดือนนี้รูดไป” บนการ์ดบัตร และตัวเลขที่ผู้ช่วย AI ใช้ ตรงกับหน้าสรุป']],
   ['0.29.2', '2 ม.ค. 2570', ['เงินที่ให้ยืมแล้วเขาไม่คืน กด “ไม่ได้คืนแล้ว” ที่ชื่อคนยืม ยอดที่เหลือจะเป็นรายจ่าย เงินในกระเป๋าไม่ถูกหักซ้ำ', 'ถ้าเขากลับมาคืนทีหลัง กดยกเลิกแล้วบันทึกได้คืนได้']],
@@ -4447,6 +4484,7 @@ function enterApp(){
   resetForm(); const backTo = sessionStorage.getItem('reopen'); sessionStorage.removeItem('reopen'); showView(backTo === 'settings' ? 'settings' : 'home'); renderAll(); if (S.mode === 'demo') runRecurring(); scheduleSync(0);
   setTimeout(billRemind, 1500); setInterval(ntTick, 4500);
   if (pendingJoin() && (S.mode !== 'google' || !auth.token())) handleJoin();
+  setTimeout(invResume, 0);
 }
 
 /* ---------- เริ่ม ---------- */
@@ -4462,6 +4500,7 @@ async function start(){
   }
   window.addEventListener('hashchange', () => { const id = location.hash.startsWith('#join=') && joinIdOf(location.hash); if (!id) return;
     history.replaceState(null, '', location.pathname); setPendingJoin(id); handleJoin(); });
+  invReturn();
   const r = auth.consumeRedirect();
   await loadLocal();
   if (S.email) rememberEmail(S.email);
