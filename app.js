@@ -2070,13 +2070,13 @@ function invOf(w){
 }
 const unitNf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
 const invPct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf.format(Math.abs(v)) + '%';
-const invTxt = (k, v) => !v || !v.ok ? (v && v.err === 'num' ? I18.T('รอกรอก') : '–') : k === 'up' ? signed(v.up) : k === 'upc' ? nf.format(Math.abs(v.upc)) + '%' : baht(v.cost);
-const invLbl = (k, v) => k === 'up' ? (v && v.ok ? (v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้') : 'กำไร/ขาดทุน') : k === 'upc' ? (v && v.ok ? (v.up < 0 ? 'ขาดทุนคิดเป็น' : 'กำไรคิดเป็น') : 'คิดเป็น %') : 'ลงทุนไปแล้ว'; // ชื่อช่อง % บอกกำไรหรือขาดทุนแล้ว ตัวเลขจึงไม่ใส่เครื่องหมาย
+const invTxt = (k, v) => !v || !v.ok ? (v && v.err === 'num' ? I18.T('รอกรอก') : '–') : k === 'up' ? signed(v.up) : k === 'upc' ? invPct(v.upc) : baht(v.cost);
+const invLbl = (k, v) => k === 'up' ? (v && v.ok ? (v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้') : 'กำไร/ขาดทุน') : k === 'upc' ? (v && v.ok ? (v.up < 0 ? 'ขาดทุนคิดเป็น' : 'กำไรคิดเป็น') : 'คิดเป็น %') : 'ลงทุนไปแล้ว';
 const INV_MSG = { tab: 'ไม่เจอหน้า “เชื่อมแอป” ในชีต อาจถูกลบหรือเปลี่ยนชื่อ', access: 'เปิดชีตนี้ไม่ได้ อาจถูกลบ หรือต้องเลือกไฟล์ใหม่ด้วยบัญชีนี้', row: 'ไม่เจอชื่อนี้ในหน้า “เชื่อมแอป” แล้ว', num: 'ช่องเงินที่ลงทุนไปแล้วหรือมูลค่าตอนนี้ยังไม่มีตัวเลข', wait: 'ยังไม่ได้อ่านชีต' };
 function invRow(w){
   if (saveType(w) !== 'ลงทุน') return '';
   const v = invOf(w), hide = cardCfg(w.id).hide;
-  return (v ? `<div class="ccinfo"><small>${v.ok ? `<span>${v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้'}</span> <span data-raw>${hide ? '••••' : esc(baht(Math.abs(v.up)) + ' (' + invPct(v.upc) + ')')}</span></small><small>ยังไม่ขาย` : INV_MSG[v.err]}</small></div>` : '')
+  return (v ? `<div class="ccinfo"><small>${v.ok ? `<span>${v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้'}</span> <span data-raw>${hide ? '••••' : esc(signed(v.up) + ' (' + invPct(v.upc) + ')')}</span></small><small>ยังไม่ขาย` : INV_MSG[v.err]}</small></div>` : '')
     + `<button type="button" class="retbtn" data-inv="${esc(w.id)}">${iconHtml('li:chart-line')}<span>${v ? 'ชีตการลงทุนที่เชื่อมไว้' : 'เชื่อม Google Sheet การลงทุน'}</span></button>`;
 }
 const invTable = name => `<div class="invtab"><table><tr><th></th>${INV_HEAD.map((h, i) => `<th>${'ABCDE'[i]}</th>`).join('')}</tr><tr><th>1</th>${INV_HEAD.map(h => `<td>${h}</td>`).join('')}</tr><tr><th>2</th><td data-raw>${esc(name)}</td><td>6,200</td><td>5,450</td><td>0.0031</td><td>BTC</td></tr></table></div>`;
