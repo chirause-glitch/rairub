@@ -20,6 +20,7 @@ const COLORS = ['#e8452c','#f08a24','#d6a400','#1f9d6b','#2aa7ad','#3b6fd8','#6b
 
 /* ---------- ชีต: ชื่อแท็บและคอลัมน์ ---------- */
 const CARD_HEAD = ['วงเงินบัตร','วันตัดรอบ','วันจ่ายบิล','จ่ายบิลจากกระเป๋า','หักเองตั้งแต่วันที่'];
+const INV_COL = 'ชีตการลงทุน'; // รหัสไฟล์|ชื่อการลงทุนในหน้า เชื่อมแอป
 const monthDay = v => { const n = Math.floor(num(v)); return n >= 1 && n <= 31 ? n : 0; };
 const TABS = {
   tx: { title: 'รายการ', last: 'N',
@@ -31,10 +32,10 @@ const TABS = {
     toRow: o => [o.id,o.name,o.type,o.color||'',o.order||0,o.hidden?1:0,o.budget||'',o.icon||'',o.group||'',o.budgetY||''],
     fromRow: r => ({id:s(r[0]),name:s(r[1]),type:s(r[2])||T_EXP,color:s(r[3]),order:num(r[4]),hidden:num(r[5])===1,budget:Math.max(0,num(r[6])),icon:s(r[7]).trim(),group:s(r[8]).trim(),budgetY:Math.max(0,num(r[9]))}) },
   // คอลัมน์ G เป็นสูตรยอดปัจจุบัน ห้ามเขียนทับ (null = ให้ Sheets ข้ามช่องนั้น)
-  wallets: { title: 'กระเป๋า', last: 'L',
-    head: ['id','ชื่อกระเป๋า','ประเภท','ยอดยกมา','ลำดับ','ซ่อน',null,...CARD_HEAD],
-    toRow: o => [o.id,o.name,o.type||'',o.opening||0,o.order||0,o.hidden?1:0,null,o.limit||'',o.close||'',o.due||'',o.payer||'',o.auto||''],
-    fromRow: r => ({id:s(r[0]),name:s(r[1]),type:s(r[2]),opening:num(r[3]),order:num(r[4]),hidden:num(r[5])===1,limit:Math.max(0,num(r[7])),close:monthDay(r[8]),due:monthDay(r[9]),payer:s(r[10]),auto:s(r[11])?toDate(r[11]):''}) }
+  wallets: { title: 'กระเป๋า', last: 'M',
+    head: ['id','ชื่อกระเป๋า','ประเภท','ยอดยกมา','ลำดับ','ซ่อน',null,...CARD_HEAD,INV_COL],
+    toRow: o => [o.id,o.name,o.type||'',o.opening||0,o.order||0,o.hidden?1:0,null,o.limit||'',o.close||'',o.due||'',o.payer||'',o.auto||'',o.inv||''],
+    fromRow: r => ({id:s(r[0]),name:s(r[1]),type:s(r[2]),opening:num(r[3]),order:num(r[4]),hidden:num(r[5])===1,limit:Math.max(0,num(r[7])),close:monthDay(r[8]),due:monthDay(r[9]),payer:s(r[10]),auto:s(r[11])?toDate(r[11]):'',inv:s(r[12]).trim()}) }
 };
 const REC_HEAD = ['id','รายการ','ประเภท','จำนวนเงิน','หมวด','กระเป๋า','รอบ','ทุกกี่','เริ่ม','สิ้นสุด','จำนวนงวด','โหมด','ครั้งถัดไป','ปิดใช้','กระเป๋าปลายทาง','โน้ต','จ่ายไปแล้วกี่งวด'];
 const ST_OK = 'บันทึกแล้ว', ST_WAIT = 'รอยืนยัน';
@@ -139,7 +140,7 @@ const kv = { get: k => idb.get('kv',k), set: (k,v) => idb.put('kv',v,k) };
 /* ---------- สถานะในหน่วยความจำ ---------- */
 const S = { mode:null, email:'', sheetId:'', tx:new Map(), cats:new Map(), wallets:new Map(), rec:new Map(), shared:new Map(), sh:new Map(), goals:new Map(), shOpen:'', shTab:'tx', queue:[],
   histCal:false, histDay:'', type:T_EXP, cat:'', person:'', wallet:'', toWallet:'', editing:null, view:'home', backTo:'home', homeWal: localStorage.getItem('homeWal') || '', month:today().slice(0,7),
-  syncing:false, syncErr:'', needLogin:false, lastSync:0 };
+  syncing:false, syncErr:'', needLogin:false, lastSync:0, inv:{} };
 
 async function loadLocal(){
   const [tx,cats,wallets,rec,shared,sh,goals,queue] = await Promise.all(['tx','cats','wallets','rec','shared','sh','goals','queue'].map(st=>idb.all(st)));
@@ -148,7 +149,7 @@ async function loadLocal(){
   S.tx = new Map(tx.map(o=>[o.id,o])); S.cats = new Map(cats.map(o=>[o.id,o])); S.rec = new Map(rec.map(o=>[o.id,o]));
   S.wallets = new Map(wallets.map(o=>[o.id,o])); S.queue = queue;
   S.mode = await kv.get('mode') || null; S.email = await kv.get('email') || ''; S.sheetId = await kv.get('sheetId') || '';
-  S.lastSync = await kv.get('lastSync') || 0; S.histCal = !!(await kv.get('histCal'));
+  S.lastSync = await kv.get('lastSync') || 0; S.histCal = !!(await kv.get('histCal')); S.inv = await kv.get('inv') || {};
 }
 const storeOf = kind => kind; // ชื่อ store ตรงกับ kind
 async function saveObj(kind, obj){
@@ -260,7 +261,7 @@ function formulas(){
   ];
 }
 // อัปเดตชีตที่สร้างด้วยเวอร์ชันก่อน (ทำซ้ำได้โดยไม่เสียข้อมูล)
-const SCHEMA = 11;
+const SCHEMA = 12;
 async function migrate(id){
   const cur = await kv.get('schema') || 1;
   if (cur >= SCHEMA) return;
@@ -296,6 +297,8 @@ async function migrate(id){
     await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'กระเป๋า'!H1", values: [CARD_HEAD] }] }) });
   if (cur < 11) // ยืมมา / คืนหนี้ ในสูตรยอดปัจจุบัน และจำนวนงวดที่จ่ายก่อนเริ่มใช้แอป
     await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'USER_ENTERED', data: formulas().slice(0, 2) }) });
+  if (cur < 12) // ชีตการลงทุนที่เชื่อมไว้ของกระเป๋าลงทุน
+    await api(SHEETS_API + '/' + id + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'กระเป๋า'!M1", values: [[INV_COL]] }] }) });
   await api(DRIVE_API + '/' + id + '?fields=id', { method:'PATCH', body: JSON.stringify({ appProperties: { schema: String(SCHEMA) } }) });
   await kv.set('schema', SCHEMA);
 }
@@ -322,6 +325,7 @@ async function sync(){
     await runRecurring();
     for (const sid of S.shared.keys()) if (!S.shared.get(sid).hidden) await syncShared(sid);
     notifyNews();
+    await pullInv();
     await autoBackup();
     S.lastSync = Date.now(); await kv.set('lastSync', S.lastSync);
     S.needLogin = false;
@@ -1786,17 +1790,17 @@ function renderHome(){
     let idx = ws.findIndex(w => w.id === S.homeWal); if (idx < 0) { idx = 0; S.homeWal = ws[0].id; }
     const addCard = navCenter(), onAdd = addCard && !!S.homeAdd, pos = onAdd ? ws.length : idx, last = ws.length - (addCard ? 0 : 1);
     const per = walletFigs();
-    const holds = cardHolds(b), sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + (holds.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id)) + (isCard(w) ? JSON.stringify([w.limit, cardFigs(w, b.get(w.name) || 0)]) : '')).join('|') + (addCard ? '|+' : '');
+    const holds = cardHolds(b), sig = ws.map(w => w.id + ':' + (b.get(w.name) || 0) + ':' + (holds.get(w.name) || 0) + ':' + JSON.stringify(per.get(w.name)) + JSON.stringify(cardCfg(w.id)) + (w.inv ? JSON.stringify([w.type, invOf(w)]) : '') + (isCard(w) ? JSON.stringify([w.limit, cardFigs(w, b.get(w.name) || 0)]) : '')).join('|') + (addCard ? '|+' : '');
     const car = $('homeCar');
     if (car.dataset.sig !== sig) {
       car.dataset.sig = sig;
       car.innerHTML = ws.map(w => { const real = b.get(w.name) || 0, p = per.get(w.name), cf = cardCfg(w.id); if (isCard(w)) return creditSlide(w, real, p, cf);
         const hold = holds.get(w.name) || 0, v = Math.round((real - hold) * 100) / 100; // ตัวเลขใหญ่ = เงินที่ใช้ได้หลังกันจ่ายบัตร
-        const st = saveType(w), names = figNames(st), figs = figShow(cf, st), num_ = (v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v));
+        const st = saveType(w), names = figsFor(w, st), figs = figPick(w, cf, st), iv = st === 'ลงทุน' ? invOf(w) : null, num_ = (v < 0 ? '−' : '') + '฿' + nf.format(Math.abs(v));
         const fig = k => k === 'pc' ? (p.pr > 0 ? (p.rt > 0 ? '+' : '') + nf.format(Math.round(p.rt / p.pr * 1000) / 10) + '%' : '–') : k === 'rt' || k === 'rm' ? signed(p[k]) : baht(p[k]);
         return `<div class="hero homehero hslide${cardBg(esc(cf.theme))}" data-wid="${esc(w.id)}">${cardFx(cf.fx)}${cardPet(w.id, cf) ? `<img class="cpet${petMove(cardPet(w.id, cf))}" src="icons/fe/${cardPet(w.id, cf)}.webp" alt="" width="60" height="60" draggable="false">` : ''}<button type="button" class="cgear" data-cset="${esc(w.id)}" aria-label="ปรับแต่งการ์ด ${esc(w.name)}">${GEAR}</button>
           <span>${wicHtml(w)}${esc(cf.label || w.name)}${!cf.label && w.type && w.type !== w.name ? ' · ' + esc(w.type) : ''}</span><strong class="${v < 0 && !cf.hide ? 'neg' : ''}${!cf.hide && num_.length > 11 ? ' long' : ''}"><b>${cf.hide ? '฿ ••••' : esc(num_)}</b>${eyeBtn(w.id, cf.hide)}</strong>${hold ? `<div class="hold">${cf.hide ? '<div><small>กันเงินไว้จ่ายบัตรแล้ว</small></div>' : `<div><small>ในบัญชี</small> <b>${esc(baht(real))}</b></div><div><small>กันไว้จ่ายบัตร</small> <b>${esc(baht(hold))}</b></div>`}</div>` : ''}
-          ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => `<div><small>${names[k]}</small><b>${cf.hide ? '••••' : esc(fig(k))}</b></div>`).join('')}</div>` : ''}${st ? `<div class="hret"><button type="button" data-ret="${esc(w.name)}" data-pl="gain">${iconHtml('li:trending-up')}<span>${st === 'ออม' ? 'บันทึกดอกเบี้ย' : 'บันทึกกำไร'}</span></button><button type="button" data-ret="${esc(w.name)}" data-pl="loss">${iconHtml('li:trending-down')}<span>บันทึกขาดทุน</span></button></div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
+          ${figs.length ? `<div class="hk" style="grid-template-columns:repeat(${figs.length},minmax(0,1fr))">${figs.map(k => INV_FIGS[k] && st === 'ลงทุน' ? `<button type="button" data-inv="${esc(w.id)}"><small>${invLbl(k, cf.hide ? null : iv)}</small><b data-raw>${cf.hide ? '••••' : esc(invTxt(k, iv))} ›</b></button>` : `<div><small>${names[k]}</small><b>${cf.hide ? '••••' : esc(fig(k))}</b></div>`).join('')}</div>` : ''}${st ? `<div class="hret"><button type="button" data-ret="${esc(w.name)}" data-pl="gain">${iconHtml('li:trending-up')}<span>${st === 'ออม' ? 'บันทึกดอกเบี้ย' : 'บันทึกกำไร'}</span></button><button type="button" data-ret="${esc(w.name)}" data-pl="loss">${iconHtml('li:trending-down')}<span>บันทึกขาดทุน</span></button></div>` : ''}</div>`; }).join('') + (addCard ? HOME_ADD : '');
       requestAnimationFrame(() => { car.scrollLeft = pos * car.clientWidth; });
     }
     { const th = cardCfg(ws[idx].id).theme || 'navy'; document.body.dataset.tint = isHex(th) ? 'custom' : th;
@@ -1889,12 +1893,20 @@ const CARD_FIGS = { mi: 'เดือนนี้รับ', mx: 'เดือ�
 // กระเป๋าออม/ลงทุนใช้ตัวเลขอีกชุด เก็บแยกใน cardCfg.showS (3 ตัวแรก = ค่าเริ่มต้น)
 const SAVE_FIGS = {
   'ออม': { pr: 'เงินต้น', rt: 'ดอกเบี้ยสะสม', add: 'เดือนนี้ออมเพิ่ม', rm: 'ดอกเบี้ยเดือนนี้', op: 'ยอดยกมา' },
-  'ลงทุน': { pr: 'เงินต้น', rt: 'กำไร/ขาดทุน', add: 'เดือนนี้ลงเพิ่ม', rm: 'กำไรเดือนนี้', pc: 'กำไรคิดเป็น %', op: 'ยอดยกมา' }
+  'ลงทุน': { pr: 'เงินต้น', rt: 'กำไรที่ได้จริง', add: 'เดือนนี้ลงเพิ่ม', rm: 'กำไรจริงเดือนนี้', pc: 'กำไรจริงเป็น %', op: 'ยอดยกมา' }
 };
 // บัตรเครดิต เก็บแยกใน cardCfg.showC
 const CARD_T = 'บัตรเครดิต', CC_FIGS = { bill: 'บิลที่ต้องจ่าย', next: 'รอบถัดไป', mx: 'เดือนนี้รูดไป', dx: 'วันนี้รูดไป', owe: 'ค้างทั้งหมด', inst: 'ผ่อนคงเหลือ', tr: 'เดือนนี้จ่ายบิล' };
 const figKind = w => isCard(w) ? CARD_T : saveType(w), figSlot = st => st === CARD_T ? 'showC' : st ? 'showS' : 'show';
 const figNames = st => st === CARD_T ? CC_FIGS : SAVE_FIGS[st] || CARD_FIGS;
+// ตัวเลขจากชีตที่เชื่อมไว้ มีให้ติ๊กเฉพาะกระเป๋าที่เชื่อมแล้ว (ดู invOf) ตัวเลขใหญ่บนการ์ด = เงินทั้งหมดในกระเป๋า ซึ่งอาจยังไม่ได้ลงทุนทั้งหมด
+const INV_FIGS = { put: 'เงินที่ลงทุนไปแล้ว', up: 'กำไร/ขาดทุนตอนนี้ (บาท)', upc: 'กำไร/ขาดทุนตอนนี้ (%)' };
+const figsFor = (w, st) => st === 'ลงทุน' && w.inv ? { ...INV_FIGS, ...SAVE_FIGS[st] } : figNames(st);
+function figPick(w, c, st){
+  if (st !== 'ลงทุน') return figShow(c, st);
+  const all = figsFor(w, st), f = (c.showS || []).filter(k => all[k]).slice(0, 3);
+  return f.length || (c.showS && !c.showS.length) ? f : w.inv ? Object.keys(INV_FIGS) : Object.keys(all).slice(0, 3);
+}
 const figShow = (c, st) => (st ? c[figSlot(st)] || Object.keys(figNames(st)).slice(0, 3) : c.show.map(k => k === 'sv' ? 'tr' : k)).filter(k => figNames(st)[k]).slice(0, 3); // sv = ชื่อเดิมก่อน 0.24
 // เอฟเฟกต์เทศกาลบนบัตร แยกจากสี ใช้กับสีไหนก็ได้ (cardCfg/shCfg .fx)
 const CARD_FX = { xmas: ['คริสต์มาส', ['tr','fall s1','fall s2','la','lb','rg']], ny: ['ปีใหม่', ['sk','fall cf','b1','b2','b3']] };
@@ -1941,6 +1953,8 @@ function bindTheme(f){
   });
 }
 const figChecks = (figs, on) => Object.entries(figs).map(([k, n]) => `<label class="chk"><input type="checkbox" name="show" value="${k}"${on.includes(k) ? ' checked' : ''}> ${n}</label>`).join('');
+// ตัวเลขจากชีตแยกกลุ่มสีฟ้าไว้บนสุด จะได้รู้ว่าเพิ่มมาหลังเชื่อมชีต
+const figChoices = (w, st, on) => st === 'ลงทุน' && w.inv ? `<div class="invfigs"><p>${iconHtml('li:chart-line')}<span>จากชีตที่เชื่อมไว้</span></p>${figChecks(INV_FIGS, on)}</div>${figChecks(SAVE_FIGS[st], on)}` : figChecks(figNames(st), on);
 const pickedFigs = f => [...f.querySelectorAll('[name=show]:checked')].map(x => x.value).slice(0, 3);
 // ครบ 3 แล้วแตะตัวใหม่ = แทนตัวที่เลือกไว้ก่อนสุด (ข้อความ toast อยู่ใต้หน้าต่าง มองไม่เห็น)
 let figSeq = [];
@@ -1975,6 +1989,7 @@ function cardDialog(id){
   const w = S.wallets.get(id); if (!w) return; const c = cardCfg(id);
   dialog(`<h3>ปรับแต่งการ์ด “${esc(w.name)}”</h3>
     ${isCard(w) ? '<button class="btn ghost wide" value="credit" formnovalidate>วงเงิน วันตัดรอบ และวันจ่ายบิล</button>' : ''}
+    ${saveType(w) === 'ลงทุน' ? `<button class="btn ghost wide" value="inv" formnovalidate>${w.inv ? 'ชีตการลงทุนที่เชื่อมไว้' : 'เชื่อม Google Sheet การลงทุน'}</button>` : ''}
     ${fxRadios(c.fx, c.theme)}
     <label class="chk"><input type="checkbox" name="wicon"${c.noIcon ? '' : ' checked'}> แสดงไอคอนหน้าชื่อกระเป๋า</label>
     <details class="cpdet" id="wicDet"${c.noIcon ? ' hidden' : ''}><summary><i class="wic" id="wicPrev">${iconHtml(walletIcon(w))}</i> เปลี่ยนไอคอนหน้าชื่อ</summary>${pickerHtml(walletIcon(w), isHex(c.theme) ? c.theme : '#3b6fd8')}</details>
@@ -1988,6 +2003,7 @@ function cardDialog(id){
     if (v === 'reset') { localStorage.removeItem(cardKey(id)); renderAll(); return; }
     if (v === 'order') return orderWalletsDialog();
     if (v === 'credit') return cardSetupDialog(id);
+    if (v === 'inv') return invDialog(id);
     if (v !== 'ok') return;
     const icon = f.icon.value.trim();
     const ty = f.type.value, show = { show: c.show, showS: c.showS, showC: c.showC, [figSlot(figKind({ type: ty }))]: pickedFigs(f) };
@@ -1998,7 +2014,7 @@ function cardDialog(id){
   });
   const f = $('dlgForm'); bindIconDetails(f); bindTheme(f); bindPets(f);
   // เปลี่ยนประเภทแล้ว ตัวเลขที่เลือกได้เปลี่ยนตาม
-  bindWalletType(f, () => { const st = figKind({ type: f.type.value }); $('cardFigs').innerHTML = figChecks(figNames(st), st === CARD_T ? cardShow(w, c) : figShow(c, st)); });
+  bindWalletType(f, () => { const st = figKind({ type: f.type.value }); $('cardFigs').innerHTML = figChoices(w, st, st === CARD_T ? cardShow(w, c) : figPick(w, c, st)); });
   f.wicon.onchange = () => { $('wicDet').hidden = !f.wicon.checked; };
   bindFigs(f);
 }
@@ -2013,6 +2029,119 @@ function homeScrolled(){
   else if (add !== was) renderHome();
 }
 
+/* ---------- ชีตการลงทุน ----------
+   แต่ละคนจดชีตไม่เหมือนกัน แอปจึงอ่านเฉพาะหน้าชื่อ INV_TAB คอลัมน์ A-E ตามลำดับใน INV_HEAD แถวละ 1 การลงทุน หน้าอื่นในชีตไม่อ่านและไม่แก้
+   กระเป๋าลงทุน 1 ใบผูกกับ 1 แถวที่ w.inv = "รหัสไฟล์|ชื่อในคอลัมน์ A"
+   กำไรขาดทุนที่ได้เป็นแค่ตัวเลขตอนนี้ ยังไม่ขาย: แสดงอย่างเดียว ห้ามนำไปรวมใน balances() flows() หรือหน้าสรุป */
+const INV_TAB = 'เชื่อมแอป', INV_HEAD = ['ชื่อการลงทุน', 'เงินที่ลงทุนไปแล้ว', 'มูลค่าตอนนี้', 'จำนวนที่ถือ', 'หน่วย'], INV_MS = 60000;
+// ช่องที่ว่างหรือสูตรขึ้น #N/A ต้องไม่กลายเป็น 0 ไม่อย่างนั้นจะขึ้นว่าขาดทุน 100%
+const invNum = v => { if (typeof v === 'number') return isFinite(v) ? v : NaN; const t = s(v).replace(/[฿,\s]|บาท|THB/gi, ''); return /^-?\d+(\.\d+)?$/.test(t) ? +t : NaN; };
+function invRows(values, old){
+  const at = Date.now(), seen = new Set();
+  return (values || []).slice(1).map(r => { const name = s(r[0]).trim(), cost = invNum(r[1]), val = invNum(r[2]), units = invNum(r[3]);
+    if (!name || seen.has(name)) return null; seen.add(name);
+    if (cost > 0 && val >= 0) return { name, cost, val, units: units > 0 ? units : 0, unit: s(r[4]).trim(), at, bad: false };
+    const was = (old || []).find(x => x.name === name && x.cost); // อ่านรอบนี้ไม่ได้: ใช้ตัวเลขรอบก่อน พร้อมบอกเวลาเดิม
+    return was ? { ...was, bad: true } : { name, cost: 0, val: 0, units: 0, unit: '', at: 0, bad: true }; }).filter(Boolean);
+}
+async function readInv(fid){
+  const r = await api(SHEETS_API + '/' + encodeURIComponent(fid) + '/values/' + rng(INV_TAB, 'A1:E50') + '?valueRenderOption=UNFORMATTED_VALUE');
+  return invRows(r.values, (S.inv[fid] || {}).rows);
+}
+const invErr = e => /^HTTP 400/.test(e.message) ? 'tab' : /^HTTP (403|404)/.test(e.message) ? 'access' : '';
+const invSplit = w => { const v = s(w.inv), i = v.indexOf('|'); return i < 0 ? [v, ''] : [v.slice(0, i), v.slice(i + 1)]; };
+const invFiles = () => [...new Set(walletList().filter(w => w.inv && saveType(w) === 'ลงทุน').map(w => invSplit(w)[0]))];
+async function pullInv(force){
+  const before = JSON.stringify(S.inv), next = {};
+  for (const fid of invFiles()) { const o = S.inv[fid] || { rows: [], at: 0, err: '' }; next[fid] = o;
+    if (!force && Date.now() - o.at < INV_MS) continue;
+    try { next[fid] = { rows: await readInv(fid), at: Date.now(), err: '' }; }
+    catch (e) { if (e instanceof AuthError) throw e; console.error(e); const k = invErr(e); if (k) next[fid] = { ...o, err: k }; } } // เน็ตหลุดหรือ Google ไม่ว่าง: ใช้ตัวเลขเดิมไปก่อน
+  S.inv = { ...S.inv, ...next }; // ระหว่างรออาจมีการเชื่อมไฟล์ใหม่ อย่าเขียนทับ
+  if (JSON.stringify(S.inv) === before) return;
+  await kv.set('inv', S.inv); renderHome(); renderWallets();
+}
+function invOf(w){
+  if (!w || !w.inv) return null;
+  const [fid, name] = invSplit(w), o = S.inv[fid], r = o && (o.rows.find(x => x.name === name) || (o.rows.length === 1 ? o.rows[0] : null)); // มีแถวเดียว: เปลี่ยนชื่อในชีตแล้วยังเจอ
+  if (!r || !r.cost) return { fid, name, err: (o && o.err) || (!o ? 'wait' : r ? 'num' : 'row') };
+  const up = Math.round((r.val - r.cost) * 100) / 100;
+  return { ...r, fid, err: o.err || (r.bad ? 'num' : ''), ok: true, up, upc: Math.round(up / r.cost * 1000) / 10 };
+}
+const unitNf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
+const invPct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf.format(Math.abs(v)) + '%';
+const invTxt = (k, v) => !v || !v.ok ? (v && v.err === 'num' ? I18.T('รอกรอก') : '–') : k === 'up' ? signed(v.up) : k === 'upc' ? invPct(v.upc) : baht(v.cost);
+const invLbl = (k, v) => k === 'up' ? (v && v.ok ? (v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้') : 'กำไร/ขาดทุน') : { upc: 'ยังไม่ขาย', put: 'ลงทุนไปแล้ว' }[k];
+const INV_MSG = { tab: 'ไม่เจอหน้า “เชื่อมแอป” ในชีต อาจถูกลบหรือเปลี่ยนชื่อ', access: 'เปิดชีตนี้ไม่ได้ อาจถูกลบ หรือต้องเลือกไฟล์ใหม่ด้วยบัญชีนี้', row: 'ไม่เจอชื่อนี้ในหน้า “เชื่อมแอป” แล้ว', num: 'ช่องเงินที่ลงทุนไปแล้วหรือมูลค่าตอนนี้ยังไม่มีตัวเลข', wait: 'ยังไม่ได้อ่านชีต' };
+function invRow(w){
+  if (saveType(w) !== 'ลงทุน') return '';
+  const v = invOf(w), hide = cardCfg(w.id).hide;
+  return (v ? `<div class="ccinfo"><small>${v.ok ? `<span>${v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้'}</span> <span data-raw>${hide ? '••••' : esc(baht(Math.abs(v.up)) + ' (' + invPct(v.upc) + ')')}</span></small><small>ยังไม่ขาย` : INV_MSG[v.err]}</small></div>` : '')
+    + `<button type="button" class="retbtn" data-inv="${esc(w.id)}">${iconHtml('li:chart-line')}<span>${v ? 'ชีตการลงทุนที่เชื่อมไว้' : 'เชื่อม Google Sheet การลงทุน'}</span></button>`;
+}
+const invTable = name => `<div class="invtab"><table><tr><th></th>${INV_HEAD.map((h, i) => `<th>${'ABCDE'[i]}</th>`).join('')}</tr><tr><th>1</th>${INV_HEAD.map(h => `<td>${h}</td>`).join('')}</tr><tr><th>2</th><td data-raw>${esc(name)}</td><td>6,200</td><td>5,450</td><td>0.0031</td><td>BTC</td></tr></table></div>`;
+function invDialog(wid){
+  const w = S.wallets.get(wid); if (!w) return;
+  if (!w.inv) return dialog(`<h3>เชื่อม Google Sheet การลงทุน</h3>
+    <p>แอปอ่านเฉพาะหน้าชื่อ “เชื่อมแอป” ในชีตของคุณ ตามช่องแบบนี้ หน้าอื่นไม่อ่านและไม่แก้</p>${invTable(w.name)}
+    <p>พอเลือกไฟล์แล้ว ถ้ายังไม่มีหน้านี้ แอปจะเพิ่มให้เองทันที หน้าเดิมของคุณไม่ถูกแก้</p>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">เลือกไฟล์ชีต</button></div>`, v => { if (v === 'ok') invPickFile(wid); });
+  const v = invOf(w); if (!v.ok && v.err === 'num') return invFill(wid, v.fid);
+  const hide = cardCfg(wid).hide, m = x => hide ? '••••' : esc(x), line = (a, b, c = '') => `<div><span>${a}</span><b data-raw class="${c}">${b}</b></div>`, all = balances().get(w.name) || 0, idle = v.ok ? Math.round((all - v.cost) * 100) / 100 : 0;
+  dialog(`<h3 data-raw>${esc(w.name)}</h3>
+    ${v.ok ? `<div class="invnow"><span>${v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้'} <i>ยังไม่ขาย</i></span><strong data-raw class="${hide ? '' : v.up < 0 ? 'exp' : 'inc'}">${m(signed(v.up))} <small>${m(invPct(v.upc))}</small></strong></div>
+    <div class="invrows">${line('เงินทั้งหมดในกระเป๋า', m(baht(all)))}${line('ลงทุนไปแล้ว', m(baht(v.cost)))}${idle > 0 ? line('ยังไม่ได้ลงทุน', m(baht(idle))) : ''}${line('ถ้าขายวันนี้', m(baht(v.val)))}${v.units ? line('ถืออยู่', m(unitNf.format(v.units) + (v.unit ? ' ' + v.unit : ''))) + line('ต้นทุนเฉลี่ยต่อหน่วย', m(baht(v.cost / v.units))) + line('ราคาตอนนี้ต่อหน่วย', m(baht(v.val / v.units))) : ''}${line('อ่านจากชีตล่าสุด', esc(fmtTime(new Date(v.at).toISOString())))}</div>
+    ${idle < 0 ? '<p>ในชีตลงทุนไว้มากกว่าเงินในกระเป๋านี้ อาจมีเงินที่ยังไม่ได้โอนเข้ามาในแอป</p>' : ''}<p>เป็นตัวเลขตามราคาวันนี้ ไม่นับเป็นรายรับหรือขาดทุนในหน้าสรุป ขายจริงเมื่อไรให้กดบันทึกกำไรหรือขาดทุนบนการ์ด</p>` : ''}
+    ${v.err ? `<p class="warn">${INV_MSG[v.err]}</p>${v.ok ? '<p>ตัวเลขด้านบนเป็นของรอบก่อน</p>' : ''}` : ''}
+    <div class="invact"><a class="btn invopen" href="${esc(sheetUrl(v.fid))}" target="_blank" rel="noopener">เปิดชีต</a><button class="btn primary" value="re">อ่านชีตอีกครั้ง</button><button class="btn" value="pick">เลือกไฟล์ใหม่</button><button class="btn" value="un">เลิกเชื่อม</button></div>
+    <button class="btn ghost wide" value="no">ปิด</button>`, async a => {
+    if (a === 'pick') return invPickFile(wid);
+    if (a === 'un') return invUnlink(wid);
+    if (a === 're') { if (needGoogle()) return; toast('กำลังอ่านชีต…');
+      try { await pullInv(true); } catch (e) { console.error(e); toast('อ่านชีตไม่ได้ ลองใหม่อีกครั้ง', true); return; }
+      invDialog(wid); }
+  });
+}
+async function invUnlink(wid){ await saveObj('wallets', { ...S.wallets.get(wid), inv: '' }); renderAll(); toast('เลิกเชื่อมแล้ว ชีตของคุณยังอยู่เหมือนเดิม'); }
+async function invPickFile(wid){
+  if (needGoogle()) return;
+  if (!CFG.GOOGLE_API_KEY) { toast('ยังไม่ได้ใส่ API key ใน config.js'); return; }
+  try { await loadPicker(); } catch { toast('โหลดหน้าต่างเลือกไฟล์ไม่ได้', true); return; }
+  const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
+  new google.picker.PickerBuilder().addView(view).setTitle(I18.T('เลือกไฟล์ชีตการลงทุน'))
+    .setOAuthToken(auth.token()).setDeveloperKey(CFG.GOOGLE_API_KEY).setAppId(CFG.GOOGLE_APP_ID || s(CFG.GOOGLE_CLIENT_ID).split('-')[0]).setLocale(I18.LANG === 'zh' ? 'zh-CN' : I18.LANG)
+    .setCallback(d => { if (d.action === google.picker.Action.PICKED && d.docs && d.docs[0]) invAttach(wid, d.docs[0].id); })
+    .build().setVisible(true);
+}
+async function invAttach(wid, fid){
+  let made = false;
+  const w = S.wallets.get(wid); if (!w) return;
+  let rows; toast('กำลังอ่านชีต…');
+  try { rows = await readInv(fid); }
+  catch (e) { console.error(e);
+    if (invErr(e) !== 'tab') { toast('อ่านชีตไม่ได้ ลองใหม่อีกครั้ง', true); return; }
+    // ยังไม่มีหน้านี้: เพิ่มให้เลย (บอกไว้ก่อนเลือกไฟล์แล้ว) ถ้ามีหน้าชื่อนี้อยู่ Google ไม่ยอมให้สร้างซ้ำ หน้าเดิมจึงไม่ถูกทับ
+    try { await api(SHEETS_API + '/' + encodeURIComponent(fid) + ':batchUpdate', { method:'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: INV_TAB, gridProperties: { frozenRowCount: 1 } } } }] }) });
+      await api(SHEETS_API + '/' + encodeURIComponent(fid) + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'" + INV_TAB + "'!A1", values: [INV_HEAD, [w.name]] }] }) }); }
+    catch (e2) { console.error(e2); toast('เพิ่มหน้าในชีตไม่ได้ ไฟล์นี้อาจให้ดูอย่างเดียว หรือเป็นไฟล์ Excel', true); return; }
+    rows = invRows([INV_HEAD, [w.name]]); made = true; }
+  const good = rows.filter(r => !r.bad);
+  const link = async (r, fill) => { S.inv = { ...S.inv, [fid]: { rows, at: Date.now(), err: '' } }; await kv.set('inv', S.inv);
+    const c = cardStore(wid); if (c.showS && !c.showS.some(k => INV_FIGS[k])) localStorage.setItem(cardKey(wid), JSON.stringify({ ...c, showS: Object.keys(INV_FIGS) })); // เชื่อมแล้วเห็นตัวเลขจากชีตทันที เปลี่ยนได้ที่ฟันเฟือง
+    await saveObj('wallets', { ...S.wallets.get(wid), inv: fid + '|' + r.name }); renderAll(); if (fill) return invFill(wid, fid, made); toast('เชื่อมชีตแล้ว'); invDialog(wid); };
+  if (!good.length) return link(rows.find(r => r.name === w.name) || rows[0] || { name: w.name }, true); // ยังไม่มีตัวเลข: เชื่อมไว้ก่อน กรอกเมื่อไรตัวเลขขึ้นเอง
+  const [lf, ln] = invSplit(w), cur = lf === fid && good.find(r => r.name === ln); if (cur) return link(cur);
+  if (good.length === 1) return link(good[0]);
+  dialog(`<h3>กระเป๋านี้คือการลงทุนไหน</h3><div class="invpick">${good.map((r, i) => `<label class="chk"><input type="radio" name="iv" value="${i}"${i === Math.max(0, good.findIndex(x => x.name === w.name)) ? ' checked' : ''}> <span data-raw>${esc(r.name)} · ${esc(baht(r.val))}</span></label>`).join('')}</div>
+    <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">เชื่อม</button></div>`, (v, f) => { if (v === 'ok') link(good[+f.querySelector('[name=iv]:checked').value]); });
+}
+function invFill(wid, fid, made){
+  const w = S.wallets.get(wid);
+  dialog(`<h3>${made ? 'เพิ่มหน้า “เชื่อมแอป” ให้แล้ว' : 'กรอกหน้า “เชื่อมแอป”'}</h3><p>ในชีต ที่ช่อง B2 พิมพ์ = แล้วแตะช่องยอดเงินที่ลงทุนไปแล้วในหน้าเดิมของคุณ กด Enter แล้วทำแบบเดียวกันกับมูลค่าตอนนี้ที่ช่อง C2 ทำครั้งเดียว หลังจากนั้นตัวเลขตามกันเอง</p>${invTable(w.name)}<p>พิมพ์ตัวเลขเองก็ได้ ส่วนจำนวนที่ถือกับหน่วยไม่ใส่ก็ได้ กรอกทีหลังได้ พอกรอกแล้วตัวเลขจะขึ้นบนการ์ดเอง</p>
+    <a class="btn ghost wide invopen" href="${esc(sheetUrl(fid))}" target="_blank" rel="noopener">เปิดชีต</a>
+    <div class="dact"><button class="btn" value="un">เลิกเชื่อม</button><button class="btn" value="no">ไว้ทีหลัง</button><button class="btn primary" value="ok">กรอกแล้ว อ่านเลย</button></div>`, v => { if (v === 'un') return invUnlink(wid); if (v === 'ok' && !needGoogle()) invAttach(wid, fid); });
+}
+
 /* ---------- UI: กระเป๋า ---------- */
 function creditRow(w, v){
   const c = cardFigs(w, v), li = [w.limit ? `<span>วงเงินเหลือ</span> ${esc(baht(c.left))}` : '', w.close && c.owe ? `<span>บิลที่ต้องจ่าย</span> ${esc(baht(c.bill))}${c.bill && c.due ? ' · ' + dueText(c) : ''}` : '', w.close && c.next ? `<span>รอบถัดไป</span> ${esc(baht(c.next))}` : '', c.inst ? `<span>ผ่อนที่ยังไม่ถึงงวด</span> ${esc(baht(c.inst))}` : ''].filter(Boolean);
@@ -2022,7 +2151,7 @@ function renderWallets(){
   const b = balances(); const ws = walletList(), holds = cardHolds(b);
   $('walletTotal').textContent = baht(ws.reduce((a,w) => a + ownBal(w, b.get(w.name)||0), 0));
   $('walletList').innerHTML = ws.map(w => { const v = b.get(w.name)||0; if (isCard(w)) return creditRow(w, v);
-    return `<div class="wal${saveType(w) || holds.get(w.name) ? ' sv' : ''}">${wicHtml(w)}<span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button>${holds.get(w.name) ? `<div class="ccinfo"><small><span>กันไว้จ่ายบัตร</span> ${esc(baht(holds.get(w.name)))}</small>${holds.inst.get(w.name) ? `<small><span>รวมผ่อนเดือนนี้</span> ${esc(baht(holds.inst.get(w.name)))}</small>` : ''}<small><span>ใช้ได้อีก</span> ${esc(baht(v - holds.get(w.name)))}</small></div>` : ''}${retBtn(w)}</div>`; }).join('')
+    return `<div class="wal${saveType(w) || holds.get(w.name) ? ' sv' : ''}">${wicHtml(w)}<span class="mid"><b>${esc(w.name)}</b><small>${esc(w.type||'')}${w.opening?' · ยอดยกมา '+esc(baht(w.opening)):''}</small></span><span class="bal ${v<0?'exp':''}">${esc(baht(v))}</span><button type="button" data-adj="${esc(w.id)}">ปรับยอด</button><button type="button" class="wdel" data-wdel="${esc(w.id)}" aria-label="ลบกระเป๋า ${esc(w.name)}">ลบ</button>${holds.get(w.name) ? `<div class="ccinfo"><small><span>กันไว้จ่ายบัตร</span> ${esc(baht(holds.get(w.name)))}</small>${holds.inst.get(w.name) ? `<small><span>รวมผ่อนเดือนนี้</span> ${esc(baht(holds.inst.get(w.name)))}</small>` : ''}<small><span>ใช้ได้อีก</span> ${esc(baht(v - holds.get(w.name)))}</small></div>` : ''}${invRow(w)}${retBtn(w)}</div>`; }).join('')
     || '<div class="empty">ยังไม่มีกระเป๋า</div>';
   $('btnOrderWallets').hidden = ws.length < 2;
   renderLoans();
@@ -3874,8 +4003,9 @@ let toastT;
 function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classList.toggle('warn', !!warn); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), warn ? 4000 : 2200); }
 
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
-const APP_VERSION = '0.30.0', APP_STAGE = 'ทดสอบ';
+const APP_VERSION = '0.31.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
+  ['0.31.0', '2 ม.ค. 2570', ['เชื่อม Google Sheet ที่จดการลงทุนไว้กับกระเป๋าประเภทลงทุนได้ ใช้ได้กับทุกแบบ ทั้งเหรียญ หุ้น และกองทุน', 'การ์ดลงทุนบอกเงินที่ลงทุนไปแล้ว และกำไรหรือขาดทุนตอนนี้ทั้งบาทและ % ตามชีต เลือกตัวเลขที่จะโชว์ได้ที่ฟันเฟือง', 'กำไรขาดทุนที่ยังไม่ขายเป็นแค่ตัวเลขให้ดู ไม่รวมในหน้าสรุป', 'ตัวเลขเดิม “กำไร/ขาดทุน” บนการ์ดลงทุน เปลี่ยนชื่อเป็น “กำไรที่ได้จริง”']],
   ['0.30.0', '2 ม.ค. 2570', ['จดเองแล้วตรงกับรายการประจำหรือค่างวดที่ยังไม่ได้จ่าย แอปถามครั้งเดียวว่าเป็นรอบนี้ใช่ไหม ตอบใช่แล้วไม่ขึ้นให้จ่ายซ้ำ', 'ลบกระเป๋าแล้วย้ายรายการประจำและบิลบัตรที่ใช้กระเป๋านั้นไปกระเป๋าอื่นได้ในครั้งเดียว', 'ยอด “ทั้งหมด” ในหน้าสรุปเท่ากับทุกปีรวมกัน รวมงวดผ่อนล่วงหน้า', 'ตัวเลข “เดือนนี้รูดไป” บนการ์ดบัตร และตัวเลขที่ผู้ช่วย AI ใช้ ตรงกับหน้าสรุป']],
   ['0.29.2', '2 ม.ค. 2570', ['เงินที่ให้ยืมแล้วเขาไม่คืน กด “ไม่ได้คืนแล้ว” ที่ชื่อคนยืม ยอดที่เหลือจะเป็นรายจ่าย เงินในกระเป๋าไม่ถูกหักซ้ำ', 'ถ้าเขากลับมาคืนทีหลัง กดยกเลิกแล้วบันทึกได้คืนได้']],
   ['0.29.1', '2 ม.ค. 2570', ['กราฟหน้าสรุปแยกให้ยืมและได้คืนเป็นแท่งสีส้มของตัวเอง ไม่ปนกับแท่งรายรับ', 'คำอธิบายสีใต้กราฟบอกชัดว่าเป็นของแท่งออมและลงทุน']],
@@ -4246,6 +4376,7 @@ function bind(){
     const dy = e.target.closest('[data-day]'); if (dy) { S.histDay = S.histDay === dy.dataset.day ? '' : dy.dataset.day; return renderHistory(); }
     const gl = e.target.closest('[data-goal]'); if (gl) return goalDialog(gl.dataset.goal);
     const rb = e.target.closest('[data-ret]'); if (rb) return retDialog(rb.dataset.ret, null, rb.dataset.pl);
+    const iv = e.target.closest('[data-inv]'); if (iv) return invDialog(iv.dataset.inv);
     const il = e.target.closest('[data-insts]'); if (il) return instListDialog(il.dataset.insts);
     const tu = e.target.closest('[data-topup]'); if (tu) return openTopup(tu.dataset.topup, +tu.dataset.miss);
     if (e.target.closest('[data-ntbudget]')) { S.month = today().slice(0, 7); S.sumKind = SUM_KINDS[0][0]; showView('summary'); renderSummary(); window.scrollTo(0, 0); return; }
