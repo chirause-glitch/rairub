@@ -2063,14 +2063,14 @@ async function pullInv(force){
 }
 function invOf(w){
   if (!w || !w.inv) return null;
-  const [fid, name] = invSplit(w), o = S.inv[fid], r = o && o.rows.find(x => x.name === name);
+  const [fid, name] = invSplit(w), o = S.inv[fid], r = o && (o.rows.find(x => x.name === name) || (o.rows.length === 1 ? o.rows[0] : null)); // มีแถวเดียว: เปลี่ยนชื่อในชีตแล้วยังเจอ
   if (!r || !r.cost) return { fid, name, err: (o && o.err) || (!o ? 'wait' : r ? 'num' : 'row') };
   const up = Math.round((r.val - r.cost) * 100) / 100;
   return { ...r, fid, err: o.err || (r.bad ? 'num' : ''), ok: true, up, upc: Math.round(up / r.cost * 1000) / 10 };
 }
 const unitNf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
 const invPct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf.format(Math.abs(v)) + '%';
-const invTxt = (k, v) => !v || !v.ok ? '–' : k === 'up' ? signed(v.up) : k === 'upc' ? invPct(v.upc) : baht(v.cost);
+const invTxt = (k, v) => !v || !v.ok ? (v && v.err === 'num' ? I18.T('รอกรอก') : '–') : k === 'up' ? signed(v.up) : k === 'upc' ? invPct(v.upc) : baht(v.cost);
 const invLbl = (k, v) => k === 'up' ? (v && v.ok ? (v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้') : 'กำไร/ขาดทุน') : { upc: 'ยังไม่ขาย', put: 'ลงทุนไปแล้ว' }[k];
 const INV_MSG = { tab: 'ไม่เจอหน้า “เชื่อมแอป” ในชีต อาจถูกลบหรือเปลี่ยนชื่อ', access: 'เปิดชีตนี้ไม่ได้ อาจถูกลบ หรือต้องเลือกไฟล์ใหม่ด้วยบัญชีนี้', row: 'ไม่เจอชื่อนี้ในหน้า “เชื่อมแอป” แล้ว', num: 'ช่องเงินที่ลงทุนไปแล้วหรือมูลค่าตอนนี้ยังไม่มีตัวเลข', wait: 'ยังไม่ได้อ่านชีต' };
 function invRow(w){
@@ -2086,7 +2086,8 @@ function invDialog(wid){
     <p>แอปอ่านเฉพาะหน้าชื่อ “เชื่อมแอป” ในชีตของคุณ ตามช่องแบบนี้ หน้าอื่นไม่อ่านและไม่แก้</p>${invTable(w.name)}
     <p>พอเลือกไฟล์แล้ว ถ้ายังไม่มีหน้านี้ แอปจะเพิ่มให้เองทันที หน้าเดิมของคุณไม่ถูกแก้</p>
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">เลือกไฟล์ชีต</button></div>`, v => { if (v === 'ok') invPickFile(wid); });
-  const v = invOf(w), hide = cardCfg(wid).hide, m = x => hide ? '••••' : esc(x), line = (a, b, c = '') => `<div><span>${a}</span><b data-raw class="${c}">${b}</b></div>`, all = balances().get(w.name) || 0, idle = v.ok ? Math.round((all - v.cost) * 100) / 100 : 0;
+  const v = invOf(w); if (!v.ok && v.err === 'num') return invFill(wid, v.fid);
+  const hide = cardCfg(wid).hide, m = x => hide ? '••••' : esc(x), line = (a, b, c = '') => `<div><span>${a}</span><b data-raw class="${c}">${b}</b></div>`, all = balances().get(w.name) || 0, idle = v.ok ? Math.round((all - v.cost) * 100) / 100 : 0;
   dialog(`<h3 data-raw>${esc(w.name)}</h3>
     ${v.ok ? `<div class="invnow"><span>${v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้'} <i>ยังไม่ขาย</i></span><strong data-raw class="${hide ? '' : v.up < 0 ? 'exp' : 'inc'}">${m(signed(v.up))} <small>${m(invPct(v.upc))}</small></strong></div>
     <div class="invrows">${line('เงินทั้งหมดในกระเป๋า', m(baht(all)))}${line('ลงทุนไปแล้ว', m(baht(v.cost)))}${idle > 0 ? line('ยังไม่ได้ลงทุน', m(baht(idle))) : ''}${line('ถ้าขายวันนี้', m(baht(v.val)))}${v.units ? line('ถืออยู่', m(unitNf.format(v.units) + (v.unit ? ' ' + v.unit : ''))) + line('ต้นทุนเฉลี่ยต่อหน่วย', m(baht(v.cost / v.units))) + line('ราคาตอนนี้ต่อหน่วย', m(baht(v.val / v.units))) : ''}${line('อ่านจากชีตล่าสุด', esc(fmtTime(new Date(v.at).toISOString())))}</div>
@@ -2095,12 +2096,13 @@ function invDialog(wid){
     <div class="invact"><a class="btn invopen" href="${esc(sheetUrl(v.fid))}" target="_blank" rel="noopener">เปิดชีต</a><button class="btn primary" value="re">อ่านชีตอีกครั้ง</button><button class="btn" value="pick">เลือกไฟล์ใหม่</button><button class="btn" value="un">เลิกเชื่อม</button></div>
     <button class="btn ghost wide" value="no">ปิด</button>`, async a => {
     if (a === 'pick') return invPickFile(wid);
-    if (a === 'un') { await saveObj('wallets', { ...S.wallets.get(wid), inv: '' }); renderAll(); toast('เลิกเชื่อมแล้ว ชีตของคุณยังอยู่เหมือนเดิม'); return; }
+    if (a === 'un') return invUnlink(wid);
     if (a === 're') { if (needGoogle()) return; toast('กำลังอ่านชีต…');
       try { await pullInv(true); } catch (e) { console.error(e); toast('อ่านชีตไม่ได้ ลองใหม่อีกครั้ง', true); return; }
       invDialog(wid); }
   });
 }
+async function invUnlink(wid){ await saveObj('wallets', { ...S.wallets.get(wid), inv: '' }); renderAll(); toast('เลิกเชื่อมแล้ว ชีตของคุณยังอยู่เหมือนเดิม'); }
 async function invPickFile(wid){
   if (needGoogle()) return;
   if (!CFG.GOOGLE_API_KEY) { toast('ยังไม่ได้ใส่ API key ใน config.js'); return; }
@@ -2112,6 +2114,7 @@ async function invPickFile(wid){
     .build().setVisible(true);
 }
 async function invAttach(wid, fid){
+  let made = false;
   const w = S.wallets.get(wid); if (!w) return;
   let rows; toast('กำลังอ่านชีต…');
   try { rows = await readInv(fid); }
@@ -2121,21 +2124,22 @@ async function invAttach(wid, fid){
     try { await api(SHEETS_API + '/' + encodeURIComponent(fid) + ':batchUpdate', { method:'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: INV_TAB, gridProperties: { frozenRowCount: 1 } } } }] }) });
       await api(SHEETS_API + '/' + encodeURIComponent(fid) + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'" + INV_TAB + "'!A1", values: [INV_HEAD, [w.name]] }] }) }); }
     catch (e2) { console.error(e2); toast('เพิ่มหน้าในชีตไม่ได้ ไฟล์นี้อาจให้ดูอย่างเดียว หรือเป็นไฟล์ Excel', true); return; }
-    return invFill(wid, fid, true); }
+    rows = invRows([INV_HEAD, [w.name]]); made = true; }
   const good = rows.filter(r => !r.bad);
-  if (!good.length) return invFill(wid, fid);
-  const link = async r => { S.inv = { ...S.inv, [fid]: { rows, at: Date.now(), err: '' } }; await kv.set('inv', S.inv);
+  const link = async (r, fill) => { S.inv = { ...S.inv, [fid]: { rows, at: Date.now(), err: '' } }; await kv.set('inv', S.inv);
     const c = cardStore(wid); if (c.showS && !c.showS.some(k => INV_FIGS[k])) localStorage.setItem(cardKey(wid), JSON.stringify({ ...c, showS: Object.keys(INV_FIGS) })); // เชื่อมแล้วเห็นตัวเลขจากชีตทันที เปลี่ยนได้ที่ฟันเฟือง
-    await saveObj('wallets', { ...S.wallets.get(wid), inv: fid + '|' + r.name }); renderAll(); toast('เชื่อมชีตแล้ว'); invDialog(wid); };
+    await saveObj('wallets', { ...S.wallets.get(wid), inv: fid + '|' + r.name }); renderAll(); if (fill) return invFill(wid, fid, made); toast('เชื่อมชีตแล้ว'); invDialog(wid); };
+  if (!good.length) return link(rows.find(r => r.name === w.name) || rows[0] || { name: w.name }, true); // ยังไม่มีตัวเลข: เชื่อมไว้ก่อน กรอกเมื่อไรตัวเลขขึ้นเอง
+  const [lf, ln] = invSplit(w), cur = lf === fid && good.find(r => r.name === ln); if (cur) return link(cur);
   if (good.length === 1) return link(good[0]);
   dialog(`<h3>กระเป๋านี้คือการลงทุนไหน</h3><div class="invpick">${good.map((r, i) => `<label class="chk"><input type="radio" name="iv" value="${i}"${i === Math.max(0, good.findIndex(x => x.name === w.name)) ? ' checked' : ''}> <span data-raw>${esc(r.name)} · ${esc(baht(r.val))}</span></label>`).join('')}</div>
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">เชื่อม</button></div>`, (v, f) => { if (v === 'ok') link(good[+f.querySelector('[name=iv]:checked').value]); });
 }
 function invFill(wid, fid, made){
   const w = S.wallets.get(wid);
-  dialog(`<h3>${made ? 'เพิ่มหน้า “เชื่อมแอป” ให้แล้ว' : 'กรอกหน้า “เชื่อมแอป”'}</h3><p>ในชีต ที่ช่อง B2 พิมพ์ = แล้วแตะช่องยอดเงินที่ลงทุนไปแล้วในหน้าเดิมของคุณ กด Enter แล้วทำแบบเดียวกันกับมูลค่าตอนนี้ที่ช่อง C2 ทำครั้งเดียว หลังจากนั้นตัวเลขตามกันเอง</p>${invTable(w.name)}<p>จำนวนที่ถือกับหน่วยไม่ใส่ก็ได้</p>
+  dialog(`<h3>${made ? 'เพิ่มหน้า “เชื่อมแอป” ให้แล้ว' : 'กรอกหน้า “เชื่อมแอป”'}</h3><p>ในชีต ที่ช่อง B2 พิมพ์ = แล้วแตะช่องยอดเงินที่ลงทุนไปแล้วในหน้าเดิมของคุณ กด Enter แล้วทำแบบเดียวกันกับมูลค่าตอนนี้ที่ช่อง C2 ทำครั้งเดียว หลังจากนั้นตัวเลขตามกันเอง</p>${invTable(w.name)}<p>พิมพ์ตัวเลขเองก็ได้ ส่วนจำนวนที่ถือกับหน่วยไม่ใส่ก็ได้ กรอกทีหลังได้ พอกรอกแล้วตัวเลขจะขึ้นบนการ์ดเอง</p>
     <a class="btn ghost wide invopen" href="${esc(sheetUrl(fid))}" target="_blank" rel="noopener">เปิดชีต</a>
-    <div class="dact"><button class="btn" value="no">ไว้ทีหลัง</button><button class="btn primary" value="ok">กรอกแล้ว อ่านเลย</button></div>`, v => { if (v === 'ok' && !needGoogle()) invAttach(wid, fid); });
+    <div class="dact"><button class="btn" value="un">เลิกเชื่อม</button><button class="btn" value="no">ไว้ทีหลัง</button><button class="btn primary" value="ok">กรอกแล้ว อ่านเลย</button></div>`, v => { if (v === 'un') return invUnlink(wid); if (v === 'ok' && !needGoogle()) invAttach(wid, fid); });
 }
 
 /* ---------- UI: กระเป๋า ---------- */
