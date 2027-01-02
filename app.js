@@ -1899,13 +1899,13 @@ const SAVE_FIGS = {
 const CARD_T = 'บัตรเครดิต', CC_FIGS = { bill: 'บิลที่ต้องจ่าย', next: 'รอบถัดไป', mx: 'เดือนนี้รูดไป', dx: 'วันนี้รูดไป', owe: 'ค้างทั้งหมด', inst: 'ผ่อนคงเหลือ', tr: 'เดือนนี้จ่ายบิล' };
 const figKind = w => isCard(w) ? CARD_T : saveType(w), figSlot = st => st === CARD_T ? 'showC' : st ? 'showS' : 'show';
 const figNames = st => st === CARD_T ? CC_FIGS : SAVE_FIGS[st] || CARD_FIGS;
-// ตัวเลขจากชีตที่เชื่อมไว้ มีให้ติ๊กเฉพาะกระเป๋าที่เชื่อมแล้ว (ดู invOf)
-const INV_FIGS = { up: 'กำไร/ขาดทุนตอนนี้ (ยังไม่ขาย)', upc: 'กำไร/ขาดทุนตอนนี้ เป็น %', mv: 'ถ้าขายวันนี้ได้เท่าไร', un: 'จำนวนที่ถืออยู่' };
+// ตัวเลขจากชีตที่เชื่อมไว้ มีให้ติ๊กเฉพาะกระเป๋าที่เชื่อมแล้ว (ดู invOf) ตัวเลขใหญ่บนการ์ด = เงินทั้งหมดในกระเป๋า ซึ่งอาจยังไม่ได้ลงทุนทั้งหมด
+const INV_FIGS = { put: 'เงินที่ลงทุนไปแล้ว', up: 'กำไร/ขาดทุนตอนนี้ (บาท)', upc: 'กำไร/ขาดทุนตอนนี้ (%)' };
 const figsFor = (w, st) => st === 'ลงทุน' && w.inv ? { ...INV_FIGS, ...SAVE_FIGS[st] } : figNames(st);
 function figPick(w, c, st){
   if (st !== 'ลงทุน') return figShow(c, st);
   const all = figsFor(w, st), f = (c.showS || []).filter(k => all[k]).slice(0, 3);
-  return f.length || (c.showS && !c.showS.length) ? f : w.inv ? ['pr', 'up', 'upc'] : Object.keys(all).slice(0, 3);
+  return f.length || (c.showS && !c.showS.length) ? f : w.inv ? Object.keys(INV_FIGS) : Object.keys(all).slice(0, 3);
 }
 const figShow = (c, st) => (st ? c[figSlot(st)] || Object.keys(figNames(st)).slice(0, 3) : c.show.map(k => k === 'sv' ? 'tr' : k)).filter(k => figNames(st)[k]).slice(0, 3); // sv = ชื่อเดิมก่อน 0.24
 // เอฟเฟกต์เทศกาลบนบัตร แยกจากสี ใช้กับสีไหนก็ได้ (cardCfg/shCfg .fx)
@@ -1953,6 +1953,8 @@ function bindTheme(f){
   });
 }
 const figChecks = (figs, on) => Object.entries(figs).map(([k, n]) => `<label class="chk"><input type="checkbox" name="show" value="${k}"${on.includes(k) ? ' checked' : ''}> ${n}</label>`).join('');
+// ตัวเลขจากชีตแยกกลุ่มสีฟ้าไว้บนสุด จะได้รู้ว่าเพิ่มมาหลังเชื่อมชีต
+const figChoices = (w, st, on) => st === 'ลงทุน' && w.inv ? `<div class="invfigs"><p>${iconHtml('li:chart-line')}<span>จากชีตที่เชื่อมไว้</span></p>${figChecks(INV_FIGS, on)}</div>${figChecks(SAVE_FIGS[st], on)}` : figChecks(figNames(st), on);
 const pickedFigs = f => [...f.querySelectorAll('[name=show]:checked')].map(x => x.value).slice(0, 3);
 // ครบ 3 แล้วแตะตัวใหม่ = แทนตัวที่เลือกไว้ก่อนสุด (ข้อความ toast อยู่ใต้หน้าต่าง มองไม่เห็น)
 let figSeq = [];
@@ -2012,7 +2014,7 @@ function cardDialog(id){
   });
   const f = $('dlgForm'); bindIconDetails(f); bindTheme(f); bindPets(f);
   // เปลี่ยนประเภทแล้ว ตัวเลขที่เลือกได้เปลี่ยนตาม
-  bindWalletType(f, () => { const st = figKind({ type: f.type.value }); $('cardFigs').innerHTML = figChecks(figsFor(w, st), st === CARD_T ? cardShow(w, c) : figPick(w, c, st)); });
+  bindWalletType(f, () => { const st = figKind({ type: f.type.value }); $('cardFigs').innerHTML = figChoices(w, st, st === CARD_T ? cardShow(w, c) : figPick(w, c, st)); });
   f.wicon.onchange = () => { $('wicDet').hidden = !f.wicon.checked; };
   bindFigs(f);
 }
@@ -2031,7 +2033,7 @@ function homeScrolled(){
    แต่ละคนจดชีตไม่เหมือนกัน แอปจึงอ่านเฉพาะหน้าชื่อ INV_TAB คอลัมน์ A-E ตามลำดับใน INV_HEAD แถวละ 1 การลงทุน หน้าอื่นในชีตไม่อ่านและไม่แก้
    กระเป๋าลงทุน 1 ใบผูกกับ 1 แถวที่ w.inv = "รหัสไฟล์|ชื่อในคอลัมน์ A"
    กำไรขาดทุนที่ได้เป็นแค่ตัวเลขตอนนี้ ยังไม่ขาย: แสดงอย่างเดียว ห้ามนำไปรวมใน balances() flows() หรือหน้าสรุป */
-const INV_TAB = 'เชื่อมแอป', INV_HEAD = ['ชื่อการลงทุน', 'เงินที่ลงไป', 'มูลค่าตอนนี้', 'จำนวนที่ถือ', 'หน่วย'], INV_MS = 60000;
+const INV_TAB = 'เชื่อมแอป', INV_HEAD = ['ชื่อการลงทุน', 'เงินที่ลงทุนไปแล้ว', 'มูลค่าตอนนี้', 'จำนวนที่ถือ', 'หน่วย'], INV_MS = 60000;
 // ช่องที่ว่างหรือสูตรขึ้น #N/A ต้องไม่กลายเป็น 0 ไม่อย่างนั้นจะขึ้นว่าขาดทุน 100%
 const invNum = v => { if (typeof v === 'number') return isFinite(v) ? v : NaN; const t = s(v).replace(/[฿,\s]|บาท|THB/gi, ''); return /^-?\d+(\.\d+)?$/.test(t) ? +t : NaN; };
 function invRows(values, old){
@@ -2068,9 +2070,9 @@ function invOf(w){
 }
 const unitNf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
 const invPct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf.format(Math.abs(v)) + '%';
-const invTxt = (k, v) => !v || !v.ok ? '–' : k === 'up' ? signed(v.up) : k === 'upc' ? invPct(v.upc) : k === 'mv' ? baht(v.val) : v.units ? unitNf.format(v.units) + (v.unit ? ' ' + v.unit : '') : '–';
-const invLbl = (k, v) => k === 'up' ? (v && v.ok ? (v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้') : 'กำไร/ขาดทุน') : { upc: 'ยังไม่ขาย', mv: 'ถ้าขายวันนี้', un: 'ถืออยู่' }[k];
-const INV_MSG = { tab: 'ไม่เจอหน้า “เชื่อมแอป” ในชีต อาจถูกลบหรือเปลี่ยนชื่อ', access: 'เปิดชีตนี้ไม่ได้ อาจถูกลบ หรือต้องเลือกไฟล์ใหม่ด้วยบัญชีนี้', row: 'ไม่เจอชื่อนี้ในหน้า “เชื่อมแอป” แล้ว', num: 'ช่องเงินที่ลงไปหรือมูลค่าตอนนี้ยังไม่มีตัวเลข', wait: 'ยังไม่ได้อ่านชีต' };
+const invTxt = (k, v) => !v || !v.ok ? '–' : k === 'up' ? signed(v.up) : k === 'upc' ? invPct(v.upc) : baht(v.cost);
+const invLbl = (k, v) => k === 'up' ? (v && v.ok ? (v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้') : 'กำไร/ขาดทุน') : { upc: 'ยังไม่ขาย', put: 'ลงทุนไปแล้ว' }[k];
+const INV_MSG = { tab: 'ไม่เจอหน้า “เชื่อมแอป” ในชีต อาจถูกลบหรือเปลี่ยนชื่อ', access: 'เปิดชีตนี้ไม่ได้ อาจถูกลบ หรือต้องเลือกไฟล์ใหม่ด้วยบัญชีนี้', row: 'ไม่เจอชื่อนี้ในหน้า “เชื่อมแอป” แล้ว', num: 'ช่องเงินที่ลงทุนไปแล้วหรือมูลค่าตอนนี้ยังไม่มีตัวเลข', wait: 'ยังไม่ได้อ่านชีต' };
 function invRow(w){
   if (saveType(w) !== 'ลงทุน') return '';
   const v = invOf(w), hide = cardCfg(w.id).hide;
@@ -2082,13 +2084,13 @@ function invDialog(wid){
   const w = S.wallets.get(wid); if (!w) return;
   if (!w.inv) return dialog(`<h3>เชื่อม Google Sheet การลงทุน</h3>
     <p>แอปอ่านเฉพาะหน้าชื่อ “เชื่อมแอป” ในชีตของคุณ ตามช่องแบบนี้ หน้าอื่นไม่อ่านและไม่แก้</p>${invTable(w.name)}
-    <p>ต้องมีเงินที่ลงไปกับมูลค่าตอนนี้ ส่วนจำนวนที่ถือกับหน่วยไม่ใส่ก็ได้ ถ้ายังไม่มีหน้านี้ แอปสร้างให้ได้</p>
+    <p>พอเลือกไฟล์แล้ว ถ้ายังไม่มีหน้านี้ แอปจะเพิ่มให้เองทันที หน้าเดิมของคุณไม่ถูกแก้</p>
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">เลือกไฟล์ชีต</button></div>`, v => { if (v === 'ok') invPickFile(wid); });
-  const v = invOf(w), hide = cardCfg(wid).hide, m = x => hide ? '••••' : esc(x), line = (a, b, c = '') => `<div><span>${a}</span><b data-raw class="${c}">${b}</b></div>`, pr = (walletFigs().get(w.name) || { pr: 0 }).pr;
+  const v = invOf(w), hide = cardCfg(wid).hide, m = x => hide ? '••••' : esc(x), line = (a, b, c = '') => `<div><span>${a}</span><b data-raw class="${c}">${b}</b></div>`, all = balances().get(w.name) || 0, idle = v.ok ? Math.round((all - v.cost) * 100) / 100 : 0;
   dialog(`<h3 data-raw>${esc(w.name)}</h3>
     ${v.ok ? `<div class="invnow"><span>${v.up < 0 ? 'ขาดทุนตอนนี้' : 'กำไรตอนนี้'} <i>ยังไม่ขาย</i></span><strong data-raw class="${hide ? '' : v.up < 0 ? 'exp' : 'inc'}">${m(signed(v.up))} <small>${m(invPct(v.upc))}</small></strong></div>
-    <div class="invrows">${line('ถ้าขายวันนี้', m(baht(v.val)))}${line('เงินที่ลงไปในชีต', m(baht(v.cost)))}${Math.abs(pr - v.cost) >= 1 ? line('เงินต้นในแอป', m(baht(pr))) : ''}${v.units ? line('ถืออยู่', m(invTxt('un', v))) + line('ต้นทุนเฉลี่ยต่อหน่วย', m(baht(v.cost / v.units))) + line('ราคาตอนนี้ต่อหน่วย', m(baht(v.val / v.units))) : ''}${line('อ่านจากชีตล่าสุด', esc(fmtTime(new Date(v.at).toISOString())))}</div>
-    <p>เป็นตัวเลขตามราคาวันนี้ ไม่นับเป็นรายรับหรือขาดทุนในหน้าสรุป ขายจริงเมื่อไรให้กดบันทึกกำไรหรือขาดทุนบนการ์ด</p>` : ''}
+    <div class="invrows">${line('เงินทั้งหมดในกระเป๋า', m(baht(all)))}${line('ลงทุนไปแล้ว', m(baht(v.cost)))}${idle > 0 ? line('ยังไม่ได้ลงทุน', m(baht(idle))) : ''}${line('ถ้าขายวันนี้', m(baht(v.val)))}${v.units ? line('ถืออยู่', m(unitNf.format(v.units) + (v.unit ? ' ' + v.unit : ''))) + line('ต้นทุนเฉลี่ยต่อหน่วย', m(baht(v.cost / v.units))) + line('ราคาตอนนี้ต่อหน่วย', m(baht(v.val / v.units))) : ''}${line('อ่านจากชีตล่าสุด', esc(fmtTime(new Date(v.at).toISOString())))}</div>
+    ${idle < 0 ? '<p>ในชีตลงทุนไว้มากกว่าเงินในกระเป๋านี้ อาจมีเงินที่ยังไม่ได้โอนเข้ามาในแอป</p>' : ''}<p>เป็นตัวเลขตามราคาวันนี้ ไม่นับเป็นรายรับหรือขาดทุนในหน้าสรุป ขายจริงเมื่อไรให้กดบันทึกกำไรหรือขาดทุนบนการ์ด</p>` : ''}
     ${v.err ? `<p class="warn">${INV_MSG[v.err]}</p>${v.ok ? '<p>ตัวเลขด้านบนเป็นของรอบก่อน</p>' : ''}` : ''}
     <div class="invact"><a class="btn invopen" href="${esc(sheetUrl(v.fid))}" target="_blank" rel="noopener">เปิดชีต</a><button class="btn primary" value="re">อ่านชีตอีกครั้ง</button><button class="btn" value="pick">เลือกไฟล์ใหม่</button><button class="btn" value="un">เลิกเชื่อม</button></div>
     <button class="btn ghost wide" value="no">ปิด</button>`, async a => {
@@ -2115,25 +2117,23 @@ async function invAttach(wid, fid){
   try { rows = await readInv(fid); }
   catch (e) { console.error(e);
     if (invErr(e) !== 'tab') { toast('อ่านชีตไม่ได้ ลองใหม่อีกครั้ง', true); return; }
-    return dialog(`<h3>ชีตนี้ยังไม่มีหน้า “เชื่อมแอป”</h3><p>ให้แอปเพิ่มหน้านี้ในชีตของคุณไหม แอปใส่แค่หัวตารางกับชื่อการลงทุน หน้าเดิมไม่ถูกแก้</p>${invTable(w.name)}
-      <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">เพิ่มหน้าให้</button></div>`, async v => { if (v !== 'ok' || needGoogle()) return;
-      try { await api(SHEETS_API + '/' + encodeURIComponent(fid) + ':batchUpdate', { method:'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: INV_TAB, gridProperties: { frozenRowCount: 1 } } } }] }) });
-        await api(SHEETS_API + '/' + encodeURIComponent(fid) + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'" + INV_TAB + "'!A1", values: [INV_HEAD, [w.name]] }] }) }); }
-      catch (e2) { console.error(e2); toast('เพิ่มหน้าในชีตไม่ได้ ไฟล์นี้อาจให้ดูอย่างเดียว', true); return; }
-      invFill(wid, fid); }); }
+    // ยังไม่มีหน้านี้: เพิ่มให้เลย (บอกไว้ก่อนเลือกไฟล์แล้ว) ถ้ามีหน้าชื่อนี้อยู่ Google ไม่ยอมให้สร้างซ้ำ หน้าเดิมจึงไม่ถูกทับ
+    try { await api(SHEETS_API + '/' + encodeURIComponent(fid) + ':batchUpdate', { method:'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: INV_TAB, gridProperties: { frozenRowCount: 1 } } } }] }) });
+      await api(SHEETS_API + '/' + encodeURIComponent(fid) + '/values:batchUpdate', { method:'POST', body: JSON.stringify({ valueInputOption:'RAW', data: [{ range: "'" + INV_TAB + "'!A1", values: [INV_HEAD, [w.name]] }] }) }); }
+    catch (e2) { console.error(e2); toast('เพิ่มหน้าในชีตไม่ได้ ไฟล์นี้อาจให้ดูอย่างเดียว หรือเป็นไฟล์ Excel', true); return; }
+    return invFill(wid, fid, true); }
   const good = rows.filter(r => !r.bad);
   if (!good.length) return invFill(wid, fid);
   const link = async r => { S.inv = { ...S.inv, [fid]: { rows, at: Date.now(), err: '' } }; await kv.set('inv', S.inv);
-    const c = cardCfg(wid); // เคยเลือกตัวเลขบนการ์ดเอง: ใส่กำไรขาดทุนตอนนี้แทนตัวสุดท้าย จะได้เห็นทันที
-    if (c.showS && c.showS.length && !c.showS.some(k => INV_FIGS[k])) localStorage.setItem(cardKey(wid), JSON.stringify({ ...cardStore(wid), showS: [...c.showS.slice(0, 2), 'up'] }));
+    const c = cardStore(wid); if (c.showS && !c.showS.some(k => INV_FIGS[k])) localStorage.setItem(cardKey(wid), JSON.stringify({ ...c, showS: Object.keys(INV_FIGS) })); // เชื่อมแล้วเห็นตัวเลขจากชีตทันที เปลี่ยนได้ที่ฟันเฟือง
     await saveObj('wallets', { ...S.wallets.get(wid), inv: fid + '|' + r.name }); renderAll(); toast('เชื่อมชีตแล้ว'); invDialog(wid); };
   if (good.length === 1) return link(good[0]);
   dialog(`<h3>กระเป๋านี้คือการลงทุนไหน</h3><div class="invpick">${good.map((r, i) => `<label class="chk"><input type="radio" name="iv" value="${i}"${i === Math.max(0, good.findIndex(x => x.name === w.name)) ? ' checked' : ''}> <span data-raw>${esc(r.name)} · ${esc(baht(r.val))}</span></label>`).join('')}</div>
     <div class="dact"><button class="btn" value="no">ยกเลิก</button><button class="btn primary" value="ok">เชื่อม</button></div>`, (v, f) => { if (v === 'ok') link(good[+f.querySelector('[name=iv]:checked').value]); });
 }
-function invFill(wid, fid){
+function invFill(wid, fid, made){
   const w = S.wallets.get(wid);
-  dialog(`<h3>กรอกหน้า “เชื่อมแอป”</h3><p>ในชีต ที่ช่อง B2 พิมพ์ = แล้วแตะช่องยอดเงินที่ลงไปในหน้าเดิมของคุณ กด Enter แล้วทำแบบเดียวกันกับมูลค่าตอนนี้ที่ช่อง C2 ทำครั้งเดียว หลังจากนั้นตัวเลขตามกันเอง</p>${invTable(w.name)}
+  dialog(`<h3>${made ? 'เพิ่มหน้า “เชื่อมแอป” ให้แล้ว' : 'กรอกหน้า “เชื่อมแอป”'}</h3><p>ในชีต ที่ช่อง B2 พิมพ์ = แล้วแตะช่องยอดเงินที่ลงทุนไปแล้วในหน้าเดิมของคุณ กด Enter แล้วทำแบบเดียวกันกับมูลค่าตอนนี้ที่ช่อง C2 ทำครั้งเดียว หลังจากนั้นตัวเลขตามกันเอง</p>${invTable(w.name)}<p>จำนวนที่ถือกับหน่วยไม่ใส่ก็ได้</p>
     <a class="btn ghost wide invopen" href="${esc(sheetUrl(fid))}" target="_blank" rel="noopener">เปิดชีต</a>
     <div class="dact"><button class="btn" value="no">ไว้ทีหลัง</button><button class="btn primary" value="ok">กรอกแล้ว อ่านเลย</button></div>`, v => { if (v === 'ok' && !needGoogle()) invAttach(wid, fid); });
 }
@@ -4001,7 +4001,7 @@ function toast(msg, warn){ const t = $('toast'); t.textContent = msg; t.classLis
 /* ---------- เวอร์ชันและมีอะไรใหม่ ---------- */
 const APP_VERSION = '0.31.0', APP_STAGE = 'ทดสอบ';
 const CHANGELOG = [
-  ['0.31.0', '2 ม.ค. 2570', ['เชื่อม Google Sheet ที่จดการลงทุนไว้กับกระเป๋าประเภทลงทุนได้ ใช้ได้กับทุกแบบ ทั้งเหรียญ หุ้น และกองทุน', 'การ์ดลงทุนบอกกำไรหรือขาดทุนตอนนี้ตามราคาในชีต เลือกตัวเลขที่จะโชว์ได้ที่ฟันเฟือง', 'กำไรขาดทุนที่ยังไม่ขายเป็นแค่ตัวเลขให้ดู ไม่รวมในหน้าสรุป', 'ตัวเลขเดิม “กำไร/ขาดทุน” บนการ์ดลงทุน เปลี่ยนชื่อเป็น “กำไรที่ได้จริง”']],
+  ['0.31.0', '2 ม.ค. 2570', ['เชื่อม Google Sheet ที่จดการลงทุนไว้กับกระเป๋าประเภทลงทุนได้ ใช้ได้กับทุกแบบ ทั้งเหรียญ หุ้น และกองทุน', 'การ์ดลงทุนบอกเงินที่ลงทุนไปแล้ว และกำไรหรือขาดทุนตอนนี้ทั้งบาทและ % ตามชีต เลือกตัวเลขที่จะโชว์ได้ที่ฟันเฟือง', 'กำไรขาดทุนที่ยังไม่ขายเป็นแค่ตัวเลขให้ดู ไม่รวมในหน้าสรุป', 'ตัวเลขเดิม “กำไร/ขาดทุน” บนการ์ดลงทุน เปลี่ยนชื่อเป็น “กำไรที่ได้จริง”']],
   ['0.30.0', '2 ม.ค. 2570', ['จดเองแล้วตรงกับรายการประจำหรือค่างวดที่ยังไม่ได้จ่าย แอปถามครั้งเดียวว่าเป็นรอบนี้ใช่ไหม ตอบใช่แล้วไม่ขึ้นให้จ่ายซ้ำ', 'ลบกระเป๋าแล้วย้ายรายการประจำและบิลบัตรที่ใช้กระเป๋านั้นไปกระเป๋าอื่นได้ในครั้งเดียว', 'ยอด “ทั้งหมด” ในหน้าสรุปเท่ากับทุกปีรวมกัน รวมงวดผ่อนล่วงหน้า', 'ตัวเลข “เดือนนี้รูดไป” บนการ์ดบัตร และตัวเลขที่ผู้ช่วย AI ใช้ ตรงกับหน้าสรุป']],
   ['0.29.2', '2 ม.ค. 2570', ['เงินที่ให้ยืมแล้วเขาไม่คืน กด “ไม่ได้คืนแล้ว” ที่ชื่อคนยืม ยอดที่เหลือจะเป็นรายจ่าย เงินในกระเป๋าไม่ถูกหักซ้ำ', 'ถ้าเขากลับมาคืนทีหลัง กดยกเลิกแล้วบันทึกได้คืนได้']],
   ['0.29.1', '2 ม.ค. 2570', ['กราฟหน้าสรุปแยกให้ยืมและได้คืนเป็นแท่งสีส้มของตัวเอง ไม่ปนกับแท่งรายรับ', 'คำอธิบายสีใต้กราฟบอกชัดว่าเป็นของแท่งออมและลงทุน']],
